@@ -21,7 +21,8 @@
 | **Search the web for URLs** | `occam_search` → probe/transcode | Default DuckDuckGo; pass `handle` or `url` (`S1` is latest-search only) |
 | **Get structured fields (price, author, …)** | `occam_playbook_resolve` → `occam_extract_knowledge` | Needs a playbook with `knowledge_schema` |
 | **Use a site's tuned extract recipe** | `occam_playbook_resolve` → `occam_transcode` | `playbook_policy=auto` (default) |
-| **Fix a hard site (draft a playbook)** | `occam_transcode` fails → if hints say `heal_needs_full`, `occam_client_capabilities({profile:"full"})` → `tools/list` → `occam_playbook_heal` → lint → save | Needs `full` surface; local only |
+| **One page (default reader)** | `occam` with just `url` | Slim default; widen to `researcher` for full `occam_transcode` knobs |
+| **Fix a hard site (draft a playbook)** | Extract fails → if hints say `heal_needs_full`, `occam_client_capabilities({profile:"full"})` → `tools/list` → `occam_playbook_heal` → lint → save | Needs `full` surface; local only |
 | **Look up evidence blocks for one sentence** | `occam_claim_check` | Evidence/support lookup + Merkle membership; you judge support vs refute — does **not** prove the claim |
 | **Heuristic citation-support assessment** | `occam_attest` | Status classifier over retrieved blocks — **not** cryptographic attestation |
 | **Verify a signed extraction** | `occam_verify` | Integrity check against a key; optional live drift |
@@ -50,7 +51,9 @@ fragment-free page.
 On success, optional `quality.verdict` may be `short_quality` or `rich` — both are usable. Do not treat a short body as failure.
 
 For a direct npm `/package/<name>` permalink blocked by the presentation site, the bundled playbook
-may return public latest-version registry metadata instead. Check `backend=npm_registry_package` and
+may return public latest-version registry metadata instead. Stack Overflow `/questions/{id}`
+permalinks use the Stack Exchange API (`backend=stackexchange_question`) when HTML is Cloudflare-walled.
+Check `backend=npm_registry_package` and
 `url.finalUrl` for the actual source; this is not a browser bypass and does not guarantee README text.
 
 For an exact crates.io `/crates/<name>` permalink, the bundled playbook may resolve the latest

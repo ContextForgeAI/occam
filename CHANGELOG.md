@@ -8,6 +8,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Added
 
+- **Stack Exchange question adapter:** `/questions/{id}` permalinks on Stack Overflow (and
+  sibling SE sites) fetch via the public API (`backend=stackexchange_question`) when HTML is
+  Cloudflare-walled — closes the WRB Tier-2 SO gap without a CAPTCHA unlocker.
+- **`OCCAM_EVIDENCE_MCP=1`:** registers `occam_verify` + canary tools (opt-in, like watch/crawl).
+- **ADR-0019:** deferred promote of `occam_crawl` into default reader after WRB ≥40/48.
 - **`OCCAM_CONNECT_ONLY`:** non-interactive opt-in to connect one (or comma-list) Tier-A host when
   several are detected — same consent model as `occam connect --only`. `OCCAM_CONNECT_ALL=1`
   wins if both are set. Does not reuse `OCCAM_HOST` (legacy snippet only).
@@ -25,6 +30,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Changed
 
+- **Power pivot (A→B + evidence-2):** product north star is local acquisition power, not
+  proof-of-read. Slim default **`reader` = 5 tools** (`client_capabilities`, `occam`, `search`,
+  `digest`, `map`). `occam_transcode` / `probe` / `extract_knowledge` move to **`researcher`+**.
+  Core catalog **15** tools (verify/canary removed from always-on). Receipts **default off**;
+  enable with `OCCAM_EVIDENCE_MCP=1` or explicit `OCCAM_RECEIPTS=1`.
 - **Default search fan-out:** when both `OCCAM_SEARCH_PROVIDER` and `OCCAM_SEARCH_PROVIDERS` are
   unset, Occam uses cautious **duckduckgo+mojeek** (`provider=fanout`). Explicit singular
   `OCCAM_SEARCH_PROVIDER=duckduckgo` keeps one arm; `OCCAM_SEARCH_PROVIDERS=keyless` still expands
@@ -35,6 +45,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
   `occam_playbook_heal` (typical `reader`), failure `agentHints` point to
   `occam_client_capabilities(profile=full)` → `tools/list` → heal; locked surfaces get
   `heal_unavailable` instead of a dead heal suggestion.
+- **Opt-in tools/list fix:** env-gated tools (crawl/watch/batch/evidence/…) are advertised when
+  their flag is on — `SessionToolSurface` no longer profile-filters them away.
 - **`OCCAM_PROFILE` is boot default only** — no longer pins the session. Exam + runtime switches
   respect **`OCCAM_PROFILE_LOCK`** instead (aligns with contract hosts that set `OCCAM_PROFILE=full`
   for fingerprint without locking agents out of switches). Product default remains **`reader`**;

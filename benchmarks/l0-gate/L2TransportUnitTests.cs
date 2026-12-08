@@ -138,7 +138,8 @@ internal static class L2TransportUnitTests
         var names = OccamMcpServerRegistration.OccamToolNames;
         assert("transport tool count", names.Length == OccamMcpServerRegistration.OccamToolNames.Length);
         assert("transport tool includes occam_search", names.Contains("occam_search"));
-        assert("transport tool includes occam_verify", names.Contains("occam_verify"));
+        assert("transport tool omits occam_verify (evidence opt-in)", !names.Contains("occam_verify"));
+        assert("transport tool omits canary (evidence opt-in)", !names.Contains("occam_canary_issue"));
         assert("transport tool includes occam_claim_check", names.Contains("occam_claim_check"));
         assert("transport tool includes occam_attest", names.Contains("occam_attest"));
         assert("transport tool includes occam_playbook_lint", names.Contains("occam_playbook_lint"));

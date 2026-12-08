@@ -40,16 +40,16 @@ several authoring/attest tools.
 |---------|--------------:|
 | `minimal` | 1 |
 | `basic` | 3 |
-| `reader` (**default**) | **11** |
-| `researcher` | **12** |
-| `auditor` | **15** |
-| `full` | **18** |
+| `reader` (**default**) | **5** |
+| `researcher` | **9** |
+| `auditor` | **12** |
+| `full` | **15** |
 | invalid value | → `reader` + stderr warning |
 
 Source: `Transport/OccamToolProfile.cs`. Profiles filter **tools/list**, not handler behavior.
-Opt-in tools ignore profiles entirely when their env gate is on.
+Opt-in tools (`OCCAM_EVIDENCE_MCP`, crawl, watch, …) ignore profiles entirely when their env gate is on.
 
-`reader` includes `occam_verify` and canary tools — verify pubkey and profile expectations explicitly.
+Slim `reader` is capabilities + `occam` + `search` + `digest` + `map`. Evidence tools are **not** in the core catalog.
 
 ### Transports
 
@@ -93,7 +93,7 @@ signing policy. Opt-in tools are not profile-filtered at all.
 
 ## Limitations
 
-- Default `reader` is **11/18** of the core catalog (~61%); `full` is all **18** before opt-in gates.
+- Default `reader` is **5/15** of the core catalog; `full` is all **15** before opt-in gates (evidence/crawl/…).
 - Canonical launcher is stdio-only; WS/Remote/BatchServer require direct binary flags.
 - Server instructions may mention tools without stating env gates — check registration + env.
 - `model_id` / `suggestedProfile` from client_capabilities are advisory echoes unless the operator acts.

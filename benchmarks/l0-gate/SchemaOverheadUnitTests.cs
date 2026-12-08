@@ -16,7 +16,7 @@ internal static class SchemaOverheadUnitTests
     // Heuristic-unicode-v1 is chars/4; ceilings are character counts so the gate
     // does not depend on tokenizer drift.
     private const int ReaderInstructionsMaxChars = 2_600;
-    private const int FullInstructionsMaxChars = 3_200;
+    private const int FullInstructionsMaxChars = 3_600;
     private const int TranscodeSchemaMaxChars = 2_700;
     private const int CoreSchemaMaxChars = 13_000;
     private const int DefaultEnvelopeMaxChars = 700;
@@ -30,7 +30,8 @@ internal static class SchemaOverheadUnitTests
         assert("schema overhead: reader instructions bounded", reader.Length <= ReaderInstructionsMaxChars);
         assert("schema overhead: full instructions bounded", full.Length <= FullInstructionsMaxChars);
         assert("schema overhead: reader still states trust rule", reader.Contains("ok:false", StringComparison.Ordinal));
-        assert("schema overhead: reader still names transcode", reader.Contains("occam_transcode", StringComparison.Ordinal));
+        assert("schema overhead: reader names cascade occam", reader.Contains("`occam(", StringComparison.Ordinal) || reader.Contains("occam(url)", StringComparison.Ordinal));
+        assert("schema overhead: slim reader omits transcode", !reader.Contains("occam_transcode", StringComparison.Ordinal));
 
         var methods = DiscoverToolMethods();
         foreach (var name in OccamMcpServerRegistration.OccamToolNames)

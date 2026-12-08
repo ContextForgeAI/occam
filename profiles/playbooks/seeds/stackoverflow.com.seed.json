@@ -10,7 +10,8 @@
     "preferred_backend": "http_then_browser"
   },
   "extract": {
+    "sourceAdapter": "stackexchange_question",
     "contentSelectors": ["#question", ".s-prose", "#answers-header", "#answers"]
   },
-  "agent_notes": "Question permalinks — default http_then_browser often http_403 (Cloudflare). cf_clearance cookie paste does not fix workers. Optional: session_profile with probe User-Agent + backend_policy=http (see docs/09-troubleshooting.md). Prefer direct /questions/ URLs over tag or home listings."
+  "agent_notes": "Question permalinks use the public Stack Exchange API adapter (backend=stackexchange_question) — HTML often http_403 (Cloudflare). Prefer /questions/{id}/… URLs. Tag/home listings stay on the normal HTTP→browser ladder."
 }

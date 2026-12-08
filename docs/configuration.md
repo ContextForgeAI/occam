@@ -109,7 +109,7 @@ or the MCP response.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `OCCAM_RECEIPTS` | on | `off`/`0`/`false` disables signing |
+| `OCCAM_RECEIPTS` | off | Unset → follows `OCCAM_EVIDENCE_MCP`. Explicit `1`/`on`/`true` enables; `off`/`0`/`false` disables |
 | `OCCAM_KEYS_ROOT` | `~/.occam/keys/` | ECDSA P-256 key directory |
 | `OCCAM_TIME_ANCHOR` | off | `1` requests RFC3161 token from TSA |
 | `OCCAM_TSA_URL` | — | TSA endpoint (required when time anchor on) |
@@ -126,7 +126,7 @@ checkable tasks and maps the score to a tool surface. Offline CLI grading is alw
 |-------|------|---------|-------|
 | 0–1 | `weak` | `minimal` | 1 |
 | 2–3 | `medium` (default *exam* result) | `basic` | 3 |
-| 4 | `strong` | `full` | 18 |
+| 4 | `strong` | `full` | 15 core (+ evidence if `OCCAM_EVIDENCE_MCP=1`) |
 
 A client that never sat the exam is treated as exam-tier `medium` in the cache API
 (`ExamResult.Default`). That value is **not** auto-applied to a live MCP session.
@@ -203,7 +203,8 @@ Notes that matter:
 |----------|---------|
 | `OCCAM_SEARCH_PROVIDER` | Unset **and** `OCCAM_SEARCH_PROVIDERS` unset → default fan-out `duckduckgo`+`mojeek` (`provider=fanout`). Explicit singular: `duckduckgo` \| `mojeek` \| `qwant` \| `startpage` \| `bing` \| `searxng` \| `brave` \| `tavily` \| `external_cli`. `off` \| `none` → `search_unconfigured`. **Ignored when `OCCAM_SEARCH_PROVIDERS` is set.** |
 | `OCCAM_SEARCH_PROVIDERS` | Optional CSV fan-out. **Wins over** singular. Token **`keyless`** → all built-in HTML SERPs without key/URL (`duckduckgo`,`mojeek`,`qwant`,`startpage`,`bing`). Example: `keyless` or `duckduckgo,brave`. Response `provider=fanout` + `providersUsed[]`. |
-| `OCCAM_CRAWL_MCP` | `1` enables experimental `occam_crawl` (ADR-0018). Off by default; not in `reader`. |
+| `OCCAM_CRAWL_MCP` | `1` enables experimental `occam_crawl` (ADR-0018). Off by default; not in `reader`. Future default promote: [ADR-0019](adr/0019-crawl-default-promote.md). |
+| `OCCAM_EVIDENCE_MCP` | `1` registers `occam_verify` + canary tools and turns Receipt v1 on (unless `OCCAM_RECEIPTS=off`). Off by default — evidence is not the default product surface. |
 | `OCCAM_SEARCH_URL` | Required for SearXNG base URL |
 | `OCCAM_SEARCH_API_KEY` | Required for Brave/Tavily |
 | `OCCAM_SEARCH_TIMEOUT_MS` | HttpClient ceiling. Default `20000` (1k–120k) |
@@ -307,10 +308,10 @@ Opt-in tools above are independent — still require their own flags.
 |-------|--------------------|
 | `minimal` | `occam` only — one tool, so tool selection cannot go wrong |
 | `basic` | `occam`, `occam_digest`, `occam_search` — read one page, read several, find pages |
-| `reader` (default) | `occam_client_capabilities`, `occam`, `occam_transcode`, `occam_probe`, `occam_digest`, `occam_map`, `occam_search`, `occam_extract_knowledge`, `occam_verify`, `occam_canary_issue`, `occam_canary_verify` |
-| `researcher` | reader + `occam_claim_check` |
+| `reader` (default) | `occam_client_capabilities`, `occam`, `occam_search`, `occam_digest`, `occam_map` |
+| `researcher` | reader + `occam_transcode`, `occam_probe`, `occam_extract_knowledge`, `occam_claim_check` |
 | `auditor` | researcher + `occam_attest`, `occam_dataset_export`, `occam_playbook_lint` |
-| `full` | All eighteen (includes playbook resolve/heal/save) |
+| `full` | All fifteen core tools (includes playbook resolve/heal/save). Evidence tools need `OCCAM_EVIDENCE_MCP=1` |
 
 Surfaces are nested: widening a profile never removes a tool a narrower one had. Each profile also
 gets its own `instructions` text, and no profile's instructions name a tool it does not expose —

@@ -47,7 +47,9 @@ This page is the **public shipped log**. Detailed engineering backlog lives in l
 | External CLI search / PDF OCR | Partial: keyless DuckDuckGo default; optional `OCCAM_SEARCH_PROVIDER=external_cli`, opt-in `OCCAM_PDF_OCR` — third-party binaries not bundled |
 | Resumable crawl MCP (`OCCAM_CRAWL_MCP`) | **Opt-in experimental** — `OCCAM_CRAWL_MCP=1` → `occam_crawl` ([ADR-0018](adr/0018-crawl-mcp.md)); else map+digest |
 | CAPTCHA unlocker / residential proxy | **Rejected** — permanent non-goal; soft challenge → `try_browser`, hard CAPTCHA → stop + operator `session_profile` |
-| Default `OCCAM_PROFILE=full` | **Rejected** — product default stays `reader`; runtime `profile=` or boot env for authoring; contract may spawn `full` for fingerprint only |
+| Default `OCCAM_PROFILE=full` | **Rejected** — product default stays slim `reader` (5 tools); runtime `profile=` or boot env for authoring; contract may spawn `full` for fingerprint only |
+| Evidence as default moat (verify/canary/receipts-on) | **Rejected** — opt-in via `OCCAM_EVIDENCE_MCP=1`; product north star is local acquisition power |
+| Promote crawl into default reader | **Deferred** — [ADR-0019](adr/0019-crawl-default-promote.md) after WRB fetch ≥40/48 |
 
 ---
 

@@ -1,8 +1,8 @@
 ---
 name: occam
 description: >-
-  Live web extraction via FF-Occam MCP — transcode URLs to Markdown, multi-URL
-  digest, probe, playbooks, signed receipts. Use when you need real page content
+  Live web extraction via FF-Occam MCP — local keyless fetch to Markdown,
+  multi-URL digest, search/map, playbooks. Use when you need real page content
   from public URLs. Requires ff-occam MCP server wired. On ok:false content is
   unknown — never substitute model memory.
 license: AGPL-3.0-or-later
@@ -41,7 +41,7 @@ Activate this skill when the user or task involves:
 1. **MCP host installed from the release tarball only.** Source builds are **not** supported for agents.
    Use `get-ff-occam.sh` / `.ps1` (Node 20+, no .NET SDK). If the tarball is missing — **STOP** and tell the user; do **not** run `dotnet build` / `publish` / `run`.
 2. **MCP wired** — stdio server with **`OCCAM_HOME`** set (non-empty `env`). Hermes: `scripts/occam-wrapper.sh` + reload MCP.
-3. **Smoke check** — `occam smoke`, `tools/list`, or `node scripts/hermes-smoke.mjs` → **18** core tools when profile is `full` (smoke default); **11** under `reader`. See `docs/MCP_MAP.md`. Do not treat a stale “15” (old filter that skipped cascade `occam`) as the catalog size.
+3. **Smoke check** — `occam smoke`, `tools/list`, or `node scripts/hermes-smoke.mjs` → **15** core tools when profile is `full` (smoke default); **5** under slim `reader`. Evidence tools (`occam_verify` / canary) need `OCCAM_EVIDENCE_MCP=1`. See `docs/MCP_MAP.md`.
 4. **Call discipline** — use your harness MCP tool interface (`CallMcpTool`, native tool calling, Hermes MCP bridge, etc.). Tool names are always `occam_<verb>`.
 
 If MCP is unavailable, stop and tell the user to follow [references/install.md](references/install.md). Do not guess page content.
@@ -54,15 +54,14 @@ If MCP is unavailable, stop and tell the user to follow [references/install.md](
 |--------|---------|--------------|
 | `ok: true` | Live extract succeeded | Use `markdown` / structured fields; cite `url.final` |
 | `ok: false` | Content **unknown** | Read `failure.code`; follow [references/failure-codes.md](references/failure-codes.md) |
-| `receipt.signed` | Integrity of extract bytes **relative to a local key** — not truth, origin, or trusted time | Optional offline check via `occam_verify` |
+| `receipt.signed` | Integrity of extract bytes **relative to a local key** — not truth, and **not** proof the model understood the page | Only when host enabled evidence (`OCCAM_EVIDENCE_MCP=1` / `OCCAM_RECEIPTS=1`) |
 
-Never invent markdown for a failed URL. Soft challenge (`try_browser`): call `occam_transcode` first; then optional `session_profile`. Hard CAPTCHA → stop — **no CAPTCHA unlocker** in Occam (permanent non-goal).
+Never invent markdown for a failed URL. Soft challenge (`try_browser`): call `occam` / `occam_transcode` first; then optional `session_profile`. Hard CAPTCHA → stop — **no CAPTCHA unlocker** in Occam (permanent non-goal).
 
-**Profiles:** product default stays boot `reader` = 11 tools (not `full`). Widen **without restart**:
-`occam_client_capabilities({ profile: "full" })`. If response has `mustRelistTools` /
+**Profiles:** product default stays boot slim `reader` = **5** tools (not `full`). Widen **without restart**:
+`occam_client_capabilities({ profile: "researcher"|"full" })`. If response has `mustRelistTools` /
 `listChangedSent` / `suggestedNext:"tools/list"` — **call `tools/list` before any other Occam
-tool** (heal/save will fail or be invisible on a stale list). Playbook heal/lint/save need `full`.
-Freeze only with `OCCAM_PROFILE_LOCK=1`.
+tool**. Playbook heal/lint/save need `full`. Freeze only with `OCCAM_PROFILE_LOCK=1`.
 
 ---
 
@@ -70,20 +69,17 @@ Freeze only with `OCCAM_PROFILE_LOCK=1`.
 
 | Goal | Tool | Notes |
 |------|------|-------|
-| Read one page | `occam_transcode` | Only `url` required; `focus_query`+fit = prune, not full topic coverage |
-| Cheap pre-check | `occam_probe` | Soft challenge → still transcode (`try_browser`) |
+| Read one page | `occam` | Default reader; only `url` required |
+| Full-knob read | `occam_transcode` | Needs `researcher`+; `focus_query`+fit = prune, not full topic coverage |
+| Cheap pre-check | `occam_probe` | Needs `researcher`+; soft challenge → still fetch (`try_browser`) |
 | Several pages | `occam_digest` | ≤8 URLs; per-URL merge — not LLM cross-page synthesis |
 | Discover URLs | `occam_map` → `occam_digest` | `source=sitemap` then `homepage` fallback |
 | Site crawl (opt-in) | `occam_crawl` | Needs `OCCAM_CRAWL_MCP=1`; resume_token for continuation |
-| Web search → fetch | `occam_search` → transcode/digest | Default DDG+Mojeek fan-out; `OCCAM_SEARCH_PROVIDERS=keyless` for all 5 HTML arms |
-| Structured fields | `occam_playbook_resolve` → `occam_extract_knowledge` | Schema required in playbook |
-| Site-tuned extract | `occam_playbook_resolve` → `occam_transcode` | `playbook_policy=auto` (default) |
-| Fix hard site | heal → lint → save | Needs `full`. If hints say `heal_needs_full` → `occam_client_capabilities({profile:"full"})` → `tools/list` → heal |
-| Cite one sentence | `occam_claim_check` | Retrieves cited blocks + membership proof; legacy `proven` ≠ page truth |
-| Batch citations | `occam_attest` | Heuristic citation assessment (`status`); **not** cryptographic attestation |
-| Offline receipt check | `occam_verify` | Integrity vs key; no re-fetch required in offline mode |
-| Prove a page was read | `occam_canary_issue` → transcode → `occam_canary_verify` | Quote sentinel only after fetch |
-| Auditable URL set | `occam_dataset_export` | 1–20 URLs + manifest signature |
+| Web search → fetch | `occam_search` → `occam`/`occam_digest` | Default DDG+Mojeek fan-out; `OCCAM_SEARCH_PROVIDERS=keyless` for all 5 HTML arms |
+| Structured fields | `occam_playbook_resolve` → `occam_extract_knowledge` | Needs `full` / `researcher`; schema required in playbook |
+| Fix hard site | heal → lint → save | Needs `full`. If hints say `heal_needs_full` → `profile:"full"` → `tools/list` → heal |
+| Evidence / receipts | `occam_verify` / canary | **Host flag** `OCCAM_EVIDENCE_MCP=1` — not a proof-of-understanding moat |
+| Cite / attest / export | claim_check / attest / dataset_export | `researcher` / `auditor` profiles |
 
 Full decision guide: [references/tool-picker.md](references/tool-picker.md). Copy-paste flows: [references/recipes.md](references/recipes.md).
 
@@ -94,8 +90,9 @@ Full decision guide: [references/tool-picker.md](references/tool-picker.md). Cop
 ### Read one article
 
 ```
-occam_probe({ url })                    # optional
-occam_transcode({ url, fit_markdown: true, focus_query: "…" })  # tokens optional
+occam({ url })                          # default reader
+# or after profile=researcher:
+# occam_transcode({ url, fit_markdown: true, focus_query: "…" })
 ```
 
 **Focus honesty:** `focus_query` + `fit_markdown` = budget prune, not “everything about X”.

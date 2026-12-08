@@ -2,7 +2,7 @@
 
 **What you'll do:** look up every MCP tool, parameter, and response shape.
 
-**Eighteen core tools** are always registered (surface **frozen** — see [MCP_MAP](MCP_MAP.md) / AGENTS.md). **Opt-in tools** require env flags — see [Opt-in tools](#opt-in-tools).
+**Fifteen core tools** are always registered (surface **frozen** — see [MCP_MAP](MCP_MAP.md) / AGENTS.md). Default slim **`reader`** exposes five. **Opt-in tools** (including evidence verify/canary) require env flags — see [Opt-in tools](#opt-in-tools).
 
 All tools return a **JSON string** (camelCase). Unless noted, `ok: false` means content is unknown.
 
@@ -288,7 +288,7 @@ Open-web search → result URLs. Default cautious fan-out duckduckgo+mojeek
 
 ## 11. `occam_verify`
 
-Verify or cite a receipt without trusting the host.
+**Opt-in:** requires `OCCAM_EVIDENCE_MCP=1`. Verify or cite a receipt without trusting the host.
 
 ### Parameters
 
@@ -376,7 +376,7 @@ Build a signed dataset from 1–20 URLs.
 
 ## 16. `occam_canary_issue`
 
-Mint a proof-of-read canary URL + session. **Never returns the sentinel** — fetch `url` then verify.
+**Opt-in:** requires `OCCAM_EVIDENCE_MCP=1`. Mint a canary URL + session. **Never returns the sentinel** — fetch `url` then verify. Integrity/sentinel checks are **not** proof the model understood the page.
 
 ### Parameters
 
@@ -393,7 +393,7 @@ Mint a proof-of-read canary URL + session. **Never returns the sentinel** — fe
 
 ## 17. `occam_canary_verify`
 
-Adjudicate a claimed sentinel for a canary session.
+**Opt-in:** requires `OCCAM_EVIDENCE_MCP=1`. Adjudicate a claimed sentinel for a canary session.
 
 ### Parameters
 
@@ -411,6 +411,10 @@ Adjudicate a claimed sentinel for a canary session.
 ## Opt-in tools
 
 Enable via host environment before starting MCP.
+
+### Evidence (`OCCAM_EVIDENCE_MCP=1`)
+
+Registers `occam_verify`, `occam_canary_issue`, `occam_canary_verify`. Also turns Receipt v1 on unless `OCCAM_RECEIPTS=off`. See sections 11 / 16 / 17 above.
 
 ### Batch (`OCCAM_BATCH_MCP=1`)
 

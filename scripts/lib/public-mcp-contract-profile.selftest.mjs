@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Gate: `occam contract` / check-public-mcp-contract.mjs must default OCCAM_PROFILE
- * to full so the fingerprint corpus (18-tool catalog) matches the spawned host.
- * Product default is reader (11); leaving profile unset used to fail published 1.3.0.
+ * to full so the fingerprint corpus (15-tool core catalog) matches the spawned host.
+ * Product default is slim reader (5); leaving profile unset used to fail published 1.3.0.
  *
  * Marker: PUBLIC_MCP_CONTRACT_PROFILE_OK
  */

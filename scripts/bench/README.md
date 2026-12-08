@@ -63,8 +63,9 @@ node scripts/bench/run-wrb.mjs --verbose
 #   OCCAM_FORCE_DOTNET_RUN=1 OCCAM_WRB_RETAIN_COMPILE=1
 node scripts/bench/run-wrb.mjs --fetch-only --verbose --output occam-p1.json
 
-# external CLI live-only (scripts/bench/wrb/external_cli.py forces --archive off)
-node scripts/bench/run-wrb.mjs --runner=external_cli --verbose
+# external CLI live-only (DonSeTch ≥5.x: no --archive flag; fetch is live by default)
+# Set EXTERNAL_SEARCH_PATH to the competitor .exe (not the npm .ps1 shim) on Windows.
+node scripts/bench/run-wrb.mjs --runner=external_cli --fetch-only --verbose
 
 # Compare the two saved results
 node scripts/bench/compare-wrb.mjs \
