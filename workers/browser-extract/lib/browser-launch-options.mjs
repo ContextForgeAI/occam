@@ -66,21 +66,23 @@ export function detectSystemBrowserChannel(opts = {}) {
     const pf = env.ProgramFiles || "C:\\Program Files";
     const pf86 = env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
     const local = env.LOCALAPPDATA || join(home, "AppData", "Local");
+    // Prefer Edge before Chrome on Windows: Edge ships with the OS, and some
+    // DataDome walls (e.g. leboncoin.fr) clear on msedge when chrome channel fails.
     candidates.push(
-      {
-        channel: "chrome",
-        paths: [
-          join(pf, "Google", "Chrome", "Application", "chrome.exe"),
-          join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
-          join(local, "Google", "Chrome", "Application", "chrome.exe"),
-        ],
-      },
       {
         channel: "msedge",
         paths: [
           join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
           join(pf, "Microsoft", "Edge", "Application", "msedge.exe"),
           join(local, "Microsoft", "Edge", "Application", "msedge.exe"),
+        ],
+      },
+      {
+        channel: "chrome",
+        paths: [
+          join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+          join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+          join(local, "Google", "Chrome", "Application", "chrome.exe"),
         ],
       },
       {

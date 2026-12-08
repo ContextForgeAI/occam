@@ -101,18 +101,13 @@ agent-answer-quality score.
 ### Known honest misses / anti-bot notes (2026-08-30)
 
 - `https://www.leboncoin.fr/`: HTTP and **bundled Playwright Chromium** still
-  receive a short DataDome `http_403` shell (~771 bytes). **System Edge**
-  (`OCCAM_BROWSER_CHANNEL=msedge`) opens the real page on this machine
-  (2026-12-08 one-shot: `ok:true`, probe «leboncoin»). **System Chrome**
-  (`OCCAM_BROWSER_CHANNEL=chrome`) still failed here (`extraction_failed`) —
-  do not assume every installed Chromium channel clears DataDome. Multilingual
-  CMP dismiss plus consent-dialog HTML strip keep Readability off the French
-  cookie wall so the homepage Markdown includes listings chrome (e.g. « Déposer
-  une annonce »), not CMP prose. No site-specific host branch and no public
-  sanctioned adapter. WRB fetch-only without forcing `msedge` may still TN
-  LebonCoin (Occam 40/48 vs DonSeTch 41/48 on 2026-12-08). Reuters remains an
-  honest miss. Browser-path CMP dismiss is time-budgeted so a miss does not
-  dominate successful-fetch latency tails.
+  receive a short DataDome `http_403` shell (~771 bytes). On Windows, prefer-system
+  auto-detect now picks **Edge before Chrome** (`msedge` cleared LebonCoin here;
+  `OCCAM_BROWSER_CHANNEL=chrome` still failed with `extraction_failed` on
+  2026-12-08). Multilingual CMP dismiss plus consent-dialog HTML strip keep
+  Readability off the French cookie wall so the homepage Markdown includes
+  listings chrome (e.g. « Déposer une annonce »), not CMP prose. No site-specific
+  host branch and no public sanctioned adapter. Reuters remains an honest miss.
 - `https://www.reuters.com/technology/artificial-intelligence/`: HTTP and
   browser both received a 401 CloudFront shell (about 771 bytes). Reuters'
   public topic sitemap names this category but contains no category articles;

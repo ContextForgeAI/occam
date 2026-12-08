@@ -73,6 +73,7 @@ assert.equal(usesSystemBrowser(), false);
 delete process.env.OCCAM_BROWSER_CHANNEL;
 process.env.OCCAM_BROWSER_PREFER_SYSTEM = "1";
 const fakeChromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+const fakeEdgePath = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 assert.equal(
   detectSystemBrowserChannel({
     platform: "win32",
@@ -81,6 +82,16 @@ assert.equal(
     existsSync: (path) => path === fakeChromePath,
   }),
   "chrome",
+);
+assert.equal(
+  detectSystemBrowserChannel({
+    platform: "win32",
+    env: { ProgramFiles: "C:\\Program Files", "ProgramFiles(x86)": "C:\\Program Files (x86)" },
+    home: "C:\\Users\\dev",
+    existsSync: (path) => path === fakeEdgePath || path === fakeChromePath,
+  }),
+  "msedge",
+  "Windows prefer-system picks Edge before Chrome when both are installed",
 );
 assert.equal(
   detectSystemBrowserChannel({
