@@ -7,8 +7,10 @@ import {
   createSerialRateLimiter,
   renderCratesReadmeHtml,
   renderSourceAdapterPayload,
+  renderStackExchangeQuestion,
   resolveCratesReadmeRequest,
   resolveSourceAdapter,
+  resolveStackExchangeQuestionRequest,
   selectLatestNonYankedVersion,
   sparseIndexUrlForCrate,
   staticCratesReadmeUrl,
@@ -18,6 +20,45 @@ import { resetSeedCache } from "./playbook-seed.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 process.env.OCCAM_HOME = root;
 resetSeedCache();
+
+const so = resolveSourceAdapter(
+  "https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python",
+);
+assert.equal(so?.adapterName, "stackexchange_question");
+assert.equal(so?.eager, true);
+assert.deepEqual(
+  resolveStackExchangeQuestionRequest(
+    "https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python",
+  ),
+  {
+    site: "stackoverflow",
+    questionId: "231767",
+    questionApiUrl:
+      "https://api.stackexchange.com/2.3/questions/231767?order=desc&sort=activity&site=stackoverflow&filter=withbody&pagesize=1",
+    answersApiUrl:
+      "https://api.stackexchange.com/2.3/questions/231767/answers?order=desc&sort=votes&site=stackoverflow&filter=withbody&pagesize=8",
+    indexUrl:
+      "https://api.stackexchange.com/2.3/questions/231767?order=desc&sort=activity&site=stackoverflow&filter=withbody&pagesize=1",
+  },
+);
+assert.equal(resolveStackExchangeQuestionRequest("https://stackoverflow.com/tags/python"), null);
+assert.equal(
+  resolveStackExchangeQuestionRequest("https://example.com/questions/231767/x"),
+  null,
+);
+const soMarkdown = renderStackExchangeQuestion(
+  {
+    items: [{
+      title: "What does the yield keyword do?",
+      body: "<p>Does <code>yield</code> pause?</p>",
+    }],
+  },
+  [{ score: 10, is_accepted: true, body: "<p>Yes, <code>yield</code> suspends.</p>" }],
+  "https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python",
+);
+assert.match(soMarkdown, /yield/i);
+assert.match(soMarkdown, /Answer \(accepted\)/);
+assert.match(soMarkdown, /Stack Exchange API/);
 
 const unscoped = resolveSourceAdapter("https://www.npmjs.com/package/react");
 assert.equal(unscoped?.adapterName, "npm_registry_package");

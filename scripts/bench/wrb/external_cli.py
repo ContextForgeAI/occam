@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""External CLI WRB adapter with archive=off (live-fetch only).
+"""External CLI WRB adapter (live-fetch only).
 
-WRB's upstream runner omits --archive, so the CLI default archive=auto can
-credit Wayback snapshots. This overlay keeps the same fetch/search/crawl
-shape and forces archive=off for a fair live comparison.
+DonSeTch ≥5.x removed `--archive`; fetch is live by default (no Wayback credit).
+Older 3.x overlays used `--archive off` — that flag now errors and yields 0/48.
 
 BYO binary: set EXTERNAL_SEARCH_PATH (or OCCAM_EXTERNAL_SEARCH_PATH) to the
 operator-installed CLI; default looks for `external_cli` on PATH.
@@ -52,10 +51,10 @@ class Runner(BaseRunner):
     name = "external_cli"
 
     def fetch(self, url, max_chars=5000):
+        # DonSeTch ≥5.x dropped --archive; live fetch is the default (no Wayback credit).
         stdout, stderr, latency, rc = run_cmd([
             EXTERNAL_SEARCH_PATH, "fetch", url,
             "--max-chars", str(max_chars),
-            "--archive", "off",
             "--deadline-ms", str(int(FETCH_TIMEOUT_S * 1000)),
         ], timeout=FETCH_TIMEOUT_S)
 

@@ -7,18 +7,16 @@ import { VERIFICATION_LEVELS } from "./verification.mjs";
 
 const REQUEST_TIMEOUT_MS = 60_000;
 
-// Every supported OCCAM_PROFILE includes this reader baseline. Verify tool
-// identity instead of a historical full-profile count: reader exposes 8 tools,
+// Every supported OCCAM_PROFILE includes this slim-reader baseline. Verify tool
+// identity instead of a historical full-profile count: reader exposes 6 tools,
 // while researcher, auditor, full, and opt-in surfaces legitimately expose more.
 export const REQUIRED_BASELINE_TOOLS = Object.freeze([
   "occam_client_capabilities",
-  "occam_transcode",
-  "occam_probe",
+  "occam",
+  "occam_search",
   "occam_digest",
   "occam_map",
-  "occam_search",
-  "occam_extract_knowledge",
-  "occam_verify",
+  "occam_crawl",
 ]);
 
 /**

@@ -1,6 +1,6 @@
 # Choosing a tool
 
-**What you'll do:** pick the right `occam_*` tool from your goal — without memorizing all fifteen names.
+**What you'll do:** pick the right `occam_*` tool from your goal — without memorizing all sixteen names.
 
 ---
 
@@ -21,7 +21,8 @@
 | **Search the web for URLs** | `occam_search` → probe/transcode | Default DuckDuckGo; pass `handle` or `url` (`S1` is latest-search only) |
 | **Get structured fields (price, author, …)** | `occam_playbook_resolve` → `occam_extract_knowledge` | Needs a playbook with `knowledge_schema` |
 | **Use a site's tuned extract recipe** | `occam_playbook_resolve` → `occam_transcode` | `playbook_policy=auto` (default) |
-| **Fix a hard site (draft a playbook)** | `occam_transcode` fails → if hints say `heal_needs_full`, `occam_client_capabilities({profile:"full"})` → `tools/list` → `occam_playbook_heal` → lint → save | Needs `full` surface; local only |
+| **One page (default reader)** | `occam` with just `url` | Slim default; widen to `researcher` for full `occam_transcode` knobs |
+| **Fix a hard site (draft a playbook)** | Extract fails → if hints say `heal_needs_full`, `occam_client_capabilities({profile:"full"})` → `tools/list` → `occam_playbook_heal` → lint → save | Needs `full` surface; local only |
 | **Look up evidence blocks for one sentence** | `occam_claim_check` | Evidence/support lookup + Merkle membership; you judge support vs refute — does **not** prove the claim |
 | **Heuristic citation-support assessment** | `occam_attest` | Status classifier over retrieved blocks — **not** cryptographic attestation |
 | **Verify a signed extraction** | `occam_verify` | Integrity check against a key; optional live drift |
@@ -50,7 +51,9 @@ fragment-free page.
 On success, optional `quality.verdict` may be `short_quality` or `rich` — both are usable. Do not treat a short body as failure.
 
 For a direct npm `/package/<name>` permalink blocked by the presentation site, the bundled playbook
-may return public latest-version registry metadata instead. Check `backend=npm_registry_package` and
+may return public latest-version registry metadata instead. Stack Overflow `/questions/{id}`
+permalinks use the Stack Exchange API (`backend=stackexchange_question`) when HTML is Cloudflare-walled.
+Check `backend=npm_registry_package` and
 `url.finalUrl` for the actual source; this is not a browser bypass and does not guarantee README text.
 
 For an exact crates.io `/crates/<name>` permalink, the bundled playbook may resolve the latest
@@ -133,10 +136,10 @@ If you drive occam from a small local model — or any agent that drifts into pl
 
 | `OCCAM_PROFILE` | Exposes | Hides (unless `full`) |
 |-----------------|---------|------------------------|
-| `reader` | `occam_client_capabilities`, `occam_transcode`, `occam_probe`, `occam_map`, `occam_digest`, `occam_extract_knowledge`, `occam_search`, `occam_verify` | playbook authoring, attest/dataset |
-| `researcher` (recommended for coding agents) | reader + `occam_claim_check` | heal/save/resolve/lint/attest/dataset |
+| `reader` | `occam_client_capabilities`, `occam`, `occam_search`, `occam_digest`, `occam_map`, `occam_crawl` | full-knob transcode/probe/extract, playbook authoring, attest/dataset, evidence |
+| `researcher` (recommended for coding agents) | reader + `occam_transcode`, `occam_probe`, `occam_extract_knowledge`, `occam_claim_check` | heal/save/resolve/lint/attest/dataset |
 | `auditor` | researcher + `occam_attest`, `occam_dataset_export`, `occam_playbook_lint` | heal/save/resolve |
-| `full` | all fifteen | — |
+| `full` | all sixteen | — |
 
 Boot default: MCP host env, e.g. `"OCCAM_PROFILE": "researcher"`. **Runtime (no restart):**
 `occam_client_capabilities({ "profile": "full" })` then re-list after `list_changed`.
@@ -144,7 +147,7 @@ Details: [configuration.md](configuration.md#tool-surface-profile-occam_profile)
 
 **Client budget:** at session start call `occam_client_capabilities` with your context window (or set `OCCAM_CLIENT_CONTEXT_TOKENS`) so later reads without `max_tokens` stay within what you can hold — see [configuration.md](configuration.md#client-context-budget-occam_client_context_tokens).
 
-Smaller models also emit cleaner tool calls with a narrow set: on the full fifteen, an 8B model sometimes wrote the call as prose instead of a structured tool call; on a single tool it was reliable. Larger tool-calling models stay structured across the full set but still benefit from a role-scoped surface.
+Smaller models also emit cleaner tool calls with a narrow set: on the full sixteen, an 8B model sometimes wrote the call as prose instead of a structured tool call; on a single tool it was reliable. Larger tool-calling models stay structured across the full set but still benefit from a role-scoped surface.
 
 ---
 

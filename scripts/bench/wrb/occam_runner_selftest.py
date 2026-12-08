@@ -67,14 +67,23 @@ for line in sys.stdin:
                     {"title": "Result", "url": "https://example.com", "snippet": "needle"}
                 ],
             }
-        elif name == "occam_map" and args["source"] == "sitemap":
-            payload = {"ok": False, "failureCode": "sitemap_not_found"}
-        elif name == "occam_map":
+        elif name == "occam_crawl":
             payload = {
                 "ok": True,
-                "links": [
-                    {"url": "https://example.com/docs", "title": "Docs"}
+                "seedUrl": args.get("url"),
+                "pages": [
+                    {
+                        "url": "https://example.com/docs",
+                        "title": "Docs",
+                        "markdown": "# Docs\nneedle",
+                        "ok": True,
+                    }
                 ],
+                "requested": 1,
+                "succeeded": 1,
+                "failed": 0,
+                "resumeToken": None,
+                "remaining": 0,
             }
         else:
             payload = {"ok": False}
@@ -126,8 +135,9 @@ def main() -> None:
                 "https://example.com", focus="docs", max_pages=4
             )
             assert crawled["success"] is True
-            assert crawled["mode"] == "occam_map_proxy"
+            assert crawled["mode"] == "occam_crawl"
             assert crawled["pages"][0]["url"] == "https://example.com/docs"
+            assert "needle" in crawled["pages"][0]["content"]
             runner.close()
     finally:
         if old_command is None:

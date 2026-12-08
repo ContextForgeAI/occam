@@ -56,9 +56,10 @@ public sealed class SessionToolSurface
     /// </summary>
     public bool IsExposed(string toolName)
     {
-        if (string.Equals(toolName, ExamSubmitToolName, StringComparison.Ordinal))
+        // Env-gated tools are registered outside the profile catalog; advertise them when enabled.
+        if (OccamOptInTools.IsOptInTool(toolName))
         {
-            return true;
+            return OccamOptInTools.IsEnabled(toolName);
         }
 
         string profile;

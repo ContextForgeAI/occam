@@ -7,15 +7,15 @@ using OccamMcp.Core.Routing;
 namespace OccamMcp.Core.Tools;
 
 /// <summary>
-/// Env-gated crawl MCP (ADR-0018). Opt-in: <c>OCCAM_CRAWL_MCP=1</c>. Not in default reader surface.
+/// Resumable same-domain crawl (ADR-0018; default reader via ADR-0019). Soft cap 32 pages/call.
 /// </summary>
 [McpServerToolType]
 public sealed class OccamCrawlTool(ICrawlService crawl)
 {
     [McpServerTool(Name = "occam_crawl"), Description(
-        "EXPERIMENTAL resumable same-domain crawl: discover links from a seed (sitemap→homepage), "
-        + "then transcode up to max_pages. Pass resume_token from a prior response to continue. "
-        + "Opt-in — host must set OCCAM_CRAWL_MCP=1. Not a CAPTCHA unlocker; use session_profile for gated sites.")]
+        "Resumable same-domain crawl: discover links from a seed (sitemap→homepage), "
+        + "then transcode up to max_pages (cap 32/call). Pass resume_token from a prior response to continue. "
+        + "Not a CAPTCHA unlocker; use session_profile for gated sites.")]
     public async Task<string> Crawl(
         [Description("Seed URL to map and crawl. Required unless resume_token is set.")] string? url = null,
         [Description("Opaque resume token from a prior occam_crawl (caller-held queue).")] string? resume_token = null,

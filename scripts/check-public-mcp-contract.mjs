@@ -16,7 +16,7 @@
  * Exit 0 on PASS. Marker: PUBLIC_MCP_CONTRACT_OK
  *
  * OCCAM_PROFILE: host spawns use profile=full unless OCCAM_PROFILE is already set.
- * The fingerprint corpus is the full 18-tool catalog. The product default is reader (11).
+ * The fingerprint corpus is the full 16-tool core catalog. The product default is slim reader (6).
  */
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -111,7 +111,7 @@ function contractHostEnv() {
     ...process.env,
     OCCAM_HOME: root,
     OCCAM_BANNER: "0",
-    // Fingerprint corpus is the full 18-tool catalog. Product default is reader (11).
+    // Fingerprint corpus is the full 16-tool core catalog. Product default is slim reader (6).
     OCCAM_PROFILE: resolveContractHostProfile(process.env.OCCAM_PROFILE),
   };
 }

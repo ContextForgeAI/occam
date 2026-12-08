@@ -72,7 +72,7 @@ Install behavior follows the **release manifest contract** (not the version stri
 3. Extracts to staging. Self-contained installs check the platform host, `VERSION`, inner manifest, and bundled runtime helpers before replacing `OCCAM_INSTALL_DIR` (default `~/.local/share/ff-occam`). An existing target must itself be a consistent Occam release for the current RID (inner `layout: level-b` markers); source checkouts, links/reparse points, and unknown directories are refused before processes stop or files move
 4. **Self-contained:** uses only helpers inside that verified archive (no mutable post-install executable helper overlay). **Legacy Level B:** may refresh operator CLI helpers from the repository overlay. Canonical bootstrap URLs are **tag-pinned** (`v1.3.0`); tip-of-tree `main` raw URL remains optional for operators who want the newest installer text
 5. Runs **doctor** (`--skip-build`) — repairs worker npm deps (resolve-check, not mere `node_modules` existence) + Playwright when needed (quiet by default). Manual repair: `occam install-workers`
-6. Verifies the Occam host (`verify-install` + smoke) — expect the profile's required tool identities (default `reader` = **11**; `full` = **18**)
+6. Verifies the Occam host (`verify-install` + smoke) — expect the profile's required tool identities (default `reader` = **6**; `full` = **16**)
 7. Writes operator defaults to `~/.occam/onboard.json` (no second `OCCAM_HOME` prompt)
 8. Installs a user-scoped **`occam`** launcher (`~/.local/bin`; Windows: `occam.cmd` + `occam.ps1`) and prepends that directory to the **User** PATH (and the current shell PATH) so `occam` resolves immediately after install. Existing launchers are replaced only when they exactly match an Occam-generated current or previous-release launcher; unrelated same-named files stop the install, and multi-file launcher updates roll back as one transaction
 9. Runs **`occam connect`** — detects AI/MCP hosts; one host auto-connects; multiple hosts confirm first (or `OCCAM_CONNECT_ALL=1` for automation)
@@ -118,7 +118,7 @@ occam smoke
 occam smoke
 ```
 
-Expect **exit 0**. Tool count follows `OCCAM_PROFILE` (default `reader` = **11**; `full` = **18**).
+Expect **exit 0**. Tool count follows `OCCAM_PROFILE` (default `reader` = **6**; `full` = **16**).
 
 Later upgrades (idempotent — no download when already current):
 

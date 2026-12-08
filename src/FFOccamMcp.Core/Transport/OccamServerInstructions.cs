@@ -46,35 +46,33 @@ public static class OccamServerInstructions
         same tool `profile:"full"`; if mustRelistTools/listChangedSent — call tools/list BEFORE any
         other Occam tool (no MCP restart; LOCK=1 freezes).
 
-        DEFAULT: one page → `occam(url)` or `occam_transcode(url)`. Else opt-in. Several URLs → one
-        `occam_digest`, not N× `occam`.
+        DEFAULT: one page → `occam(url)`. Several URLs → one `occam_digest`, not N× `occam`.
+        No URLs yet → `occam_search`. Site links → `occam_map`. Widen with `profile:"researcher"` or
+        `profile:"full"` for knobs/authoring.
         """;
 
     private const string TranscodeOptIns =
         """
-        occam_transcode OPT-INS (token economy, not a codec picker):
+        occam_transcode OPT-INS (on researcher/full; token economy, not a codec picker):
         - Budget/focus → `max_tokens` or `fit_markdown:true` + `focus_query` (weak/incomplete → follow nextStep; do not invent).
         - Less link noise → `compact_links` / `compact_block_links`; media → `include_media_refs:true`.
         - Tables → `json_tables`. Feeds → `json_feed`. RAG → `json_blocks` (+ optional `rank_blocks`).
-        - Cheap re-check → `if_none_match` / `diff_against`. Soft challenge → still transcode (`try_browser`); then `session_profile`. Hard CAPTCHA → stop. `/llms.txt` → `prefer_llms_txt:true`.
+        - Cheap re-check → `if_none_match` / `diff_against`. Soft challenge → still try browser; then `session_profile`. Hard CAPTCHA → stop. `/llms.txt` → `prefer_llms_txt:true`.
         """;
 
     private const string ReaderPick =
         """
-        PICK THE TOOL:
-        - Session start → `occam_client_capabilities` once (budget and/or `profile:"full"`).
-        - One page → `occam` (cascade) or `occam_transcode` for full opt-ins.
-        - Worth fetching? Cheap check → `occam_probe` (`recommendation.extractability` 0–1).
-        - Several URLs → `occam_digest` (not N separate reads). List a site's links → `occam_map`. No URLs yet → `occam_search`.
+        PICK THE TOOL (slim reader):
+        - Session start → `occam_client_capabilities` once (budget and/or `profile:"researcher"|"full"`).
+        - One page → `occam(url)` (cascade). Several URLs → `occam_digest`. Site links → `occam_map`. Site crawl → `occam_crawl` (resume_token; cap 32/call). No URLs → `occam_search`.
         - Search hits: pass `handle` or `url`; `S1` is latest search only.
-        - Typed fields from a page (needs a playbook) → `occam_extract_knowledge`.
-        - Prove a page was read → `occam_canary_issue` → `occam_transcode(url)` → `occam_canary_verify` (quote the sentinel only if you fetched it).
+        - Need probe / full transcode knobs / extract_knowledge → `profile:"researcher"` then tools/list.
         """;
 
     private const string ResearcherPickExtra =
         """
+        - Full-knob page read → `occam_transcode`. Worth fetching? → `occam_probe`. Typed fields → `occam_extract_knowledge`.
         - "Does this page back up THIS claim?" → `occam_claim_check` (provable blocks + citation proof, or `found:false`).
-        - Trust or prove a prior result → `occam_verify` (offline signature / live drift).
         """;
 
     private const string AuditorPickExtra =
@@ -88,17 +86,17 @@ public static class OccamServerInstructions
         PICK THE TOOL:
         - Session start → `occam_client_capabilities` once (budget and/or `profile`).
         - One page → `occam` (cascade) or `occam_transcode`. Worth fetching? → `occam_probe`.
-        - Several URLs → `occam_digest` (not N× transcode). Site links → `occam_map`. Web search → `occam_search`.
+        - Several URLs → `occam_digest` (not N× transcode). Site links → `occam_map`. Site crawl → `occam_crawl`. Web search → `occam_search`.
         - Search hits: pass `handle` or `url`; `S1` is latest search only.
         - Typed fields (needs playbook) → `occam_extract_knowledge`.
-        - Claim retrieval → `occam_claim_check`. Report citations (`status`) → `occam_attest`. Prove a receipt → `occam_verify`.
-        - Prove a page was read → `occam_canary_issue` → fetch → `occam_canary_verify`.
+        - Claim retrieval → `occam_claim_check`. Report citations (`status`) → `occam_attest`.
         - Auditable URL set → `occam_dataset_export`. Draft/fix a site recipe → `occam_playbook_heal` → lint → `occam_playbook_save` (only when authoring; never on short_quality successes).
+        - Evidence (opt-in host flag OCCAM_EVIDENCE_MCP=1): `occam_verify` / canary — integrity vs a key, not proof the model understood the page.
         """;
 
     private const string ReceiptsFooter =
         """
-        RECEIPTS: successes may carry `receipt.signed` — optional proof for later `occam_verify`; not required for ordinary reading.
+        RECEIPTS: off by default. OCCAM_EVIDENCE_MCP=1 or OCCAM_RECEIPTS=1 enables signing; not required for ordinary reading.
         """;
 
     /// <summary>
@@ -154,7 +152,7 @@ public static class OccamServerInstructions
         """;
 
     private static readonly string ReaderText =
-        TrustAndDefault + "\n" + ReaderPick + "\n" + TranscodeOptIns + "\n" + ReceiptsFooter;
+        TrustAndDefault + "\n" + ReaderPick + "\n" + ReceiptsFooter;
 
     private static readonly string ResearcherText =
         TrustAndDefault + "\n" + ReaderPick + ResearcherPickExtra + "\n" + TranscodeOptIns + "\n" + ReceiptsFooter;

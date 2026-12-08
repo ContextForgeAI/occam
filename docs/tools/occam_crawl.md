@@ -1,11 +1,11 @@
 # occam_crawl
 
-**Status:** EXPERIMENTAL · enable with `OCCAM_CRAWL_MCP=1`  
-**Contract:** runtime `tools/list` when the flag is set · [ADR-0018](../adr/0018-crawl-mcp.md)
+**Status:** STABLE (core; default `reader`) · [ADR-0018](../adr/0018-crawl-mcp.md) · [ADR-0019](../adr/0019-crawl-default-promote.md)  
+**Contract:** runtime `tools/list` · [tools-reference §6a](../tools-reference.md#6a-occam_crawl)
 
 Same-domain crawl: discover links from a seed (`sitemap` then `homepage` fallback), then transcode up to `max_pages`. Pass `resume_token` from a prior response to continue the queue. Optional `jsonl` of page rows.
 
-Not a CAPTCHA unlocker. Soft challenges still follow probe → transcode → optional `session_profile`.
+Not a CAPTCHA unlocker. Soft challenges still follow probe → transcode → optional `session_profile`. Soft cap **32** pages per call.
 
 ## Parameters
 
@@ -23,5 +23,5 @@ Not a CAPTCHA unlocker. Soft challenges still follow probe → transcode → opt
 
 ## Related
 
-- [experimental.md](../experimental.md)
+- [experimental.md](../experimental.md) (historical; crawl is no longer opt-in)
 - [occam_map](occam_map.md) · [occam_digest](occam_digest.md)

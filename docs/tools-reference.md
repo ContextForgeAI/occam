@@ -2,7 +2,7 @@
 
 **What you'll do:** look up every MCP tool, parameter, and response shape.
 
-**Eighteen core tools** are always registered (surface **frozen** — see [MCP_MAP](MCP_MAP.md) / AGENTS.md). **Opt-in tools** require env flags — see [Opt-in tools](#opt-in-tools).
+**Sixteen core tools** are always registered (surface **frozen** — see [MCP_MAP](MCP_MAP.md) / AGENTS.md). Default slim **`reader`** exposes six (includes `occam_crawl`). **Opt-in tools** (evidence verify/canary and experimental extras) require env flags — see [Opt-in tools](#opt-in-tools).
 
 All tools return a **JSON string** (camelCase). Unless noted, `ok: false` means content is unknown.
 
@@ -215,6 +215,33 @@ the first link returns `ok: false`, `failureCode: "timeout"`.
 
 ---
 
+## 6a. `occam_crawl`
+
+Resumable same-domain crawl (core; default `reader`). Discover links from a seed (sitemap→homepage), then transcode up to `max_pages` (soft cap **32**/call). Pass `resume_token` to continue. Not a CAPTCHA unlocker. ADR: [0018](adr/0018-crawl-mcp.md), [0019](adr/0019-crawl-default-promote.md).
+
+### Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `url` | string? | null | Seed URL (required unless `resume_token`) |
+| `resume_token` | string? | null | Caller-held queue token from a prior response |
+| `max_pages` | int | `8` | Pages this call (1–32) |
+| `max_links` | int | `32` | Discovery cap (1–64) |
+| `map_source` | string | `sitemap` | `sitemap` or `homepage` |
+| `backend_policy` | string | `http_then_browser` | Extract policy |
+| `focus_query` | string? | null | Per-page focus |
+| `fit_markdown` | bool | `true` | BM25 prune per page |
+| `per_url_max_tokens` | int? | null | Per-URL budget (min 128) |
+| `session_profile` | string? | null | Cookies / login profile |
+| `playbook_policy` | string | `auto` | `off` \| `auto` |
+| `include_jsonl` | bool | `true` | Embed JSONL of page results |
+
+### Success response
+
+`ok`, `seedUrl`, `pages[]`, `requested`, `succeeded`, `failed`, `resumeToken`, `remaining`, optional `jsonl`
+
+---
+
 ## 7. `occam_playbook_heal`
 
 Capture DOM skeleton, selector candidates, and optional mechanical `draftPlaybookJson` after a failed transcode.
@@ -288,7 +315,7 @@ Open-web search → result URLs. Default cautious fan-out duckduckgo+mojeek
 
 ## 11. `occam_verify`
 
-Verify or cite a receipt without trusting the host.
+**Opt-in:** requires `OCCAM_EVIDENCE_MCP=1`. Verify or cite a receipt without trusting the host.
 
 ### Parameters
 
@@ -376,7 +403,7 @@ Build a signed dataset from 1–20 URLs.
 
 ## 16. `occam_canary_issue`
 
-Mint a proof-of-read canary URL + session. **Never returns the sentinel** — fetch `url` then verify.
+**Opt-in:** requires `OCCAM_EVIDENCE_MCP=1`. Mint a canary URL + session. **Never returns the sentinel** — fetch `url` then verify. Integrity/sentinel checks are **not** proof the model understood the page.
 
 ### Parameters
 
@@ -393,7 +420,7 @@ Mint a proof-of-read canary URL + session. **Never returns the sentinel** — fe
 
 ## 17. `occam_canary_verify`
 
-Adjudicate a claimed sentinel for a canary session.
+**Opt-in:** requires `OCCAM_EVIDENCE_MCP=1`. Adjudicate a claimed sentinel for a canary session.
 
 ### Parameters
 
@@ -411,6 +438,10 @@ Adjudicate a claimed sentinel for a canary session.
 ## Opt-in tools
 
 Enable via host environment before starting MCP.
+
+### Evidence (`OCCAM_EVIDENCE_MCP=1`)
+
+Registers `occam_verify`, `occam_canary_issue`, `occam_canary_verify`. Also turns Receipt v1 on unless `OCCAM_RECEIPTS=off`. See sections 11 / 16 / 17 above.
 
 ### Batch (`OCCAM_BATCH_MCP=1`)
 

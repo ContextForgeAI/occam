@@ -14,101 +14,80 @@
 | Empty shell, HTML chrome, or invented text | Live acquire → compact Markdown **or** typed `ok:false` |
 | Agent guesses missing pages from training | **`ok:false` = content unknown** — never substitute memory |
 | Raw HTML burns the context window | Token budget + focus prune (**not** a LLM summarizer) |
-| No integrity of what was returned | Optional **Receipt v1** → `occam_verify` (integrity vs a key — not truth) |
-| One opaque “read” | Ladder: HTTP → browser; probe / map / search / digest |
+| One opaque “read” | Ladder: HTTP → browser; search / map / digest; public API adapters where HTML is walled |
 | Silent length = “bad page” | `thin_extract` ≠ `short_quality` success |
 
-Default one-page call: **`occam_transcode` with only `url`**. Everything else is opt-in.
+Default one-page call on slim **`reader`**: **`occam(url)`**. Full knobs: widen to `researcher` / `full` then `occam_transcode`.
 
 ---
 
 ## Skills (product)
 
-Tools matter as finished abilities, not as an eighteen-card catalog.
+Tools matter as finished abilities, not as a large catalog.
 
-1. **Read under a budget** — honesty contract (`ok:false` = unknown; `thin_extract` ≠ `short_quality`) + token contract (`occam_client_capabilities` ~20% of context, or explicit `max_tokens` / focus) + acquisition ladder (HTTP → browser) + discovery (probe / map / search) + many URLs (`occam_digest`) + cheap re-reads (`if_none_match` / `diff_against`). One-call facade: `occam`. Full knobs: `occam_transcode`.  
-2. **Learn a site recipe** — when default extract fails: heal → lint → save (`OCCAM_PROFILE=full`), then reuse via resolve / transcode / `occam_extract_knowledge`. `agent_notes` guide the agent; they are not automatic arithmetic.  
-3. **Bind evidence** — Receipt v1 + `occam_verify` (integrity vs a key — not truth); `occam_claim_check` / `occam_attest` (heuristic citation aids); canary proof-of-read; `occam_dataset_export`.  
-4. **Size the tool surface** (opt-in) — `OCCAM_EXAM_MCP=1` grades a **submitted behaviour record** and may change `tools/list`; not an autonomous exam.  
+1. **Local web power under a budget** — honesty (`ok:false` = unknown; `thin_extract` ≠ `short_quality`) + token contract (`occam_client_capabilities` ~20% of context, or explicit `max_tokens` / focus) + acquisition ladder (HTTP → browser; Stack Exchange / npm / crates API adapters) + discovery (search / map) + many URLs (`occam_digest`). One-call facade: `occam`.  
+2. **Learn a site recipe** — when default extract fails: heal → lint → save (`OCCAM_PROFILE=full`), then reuse via resolve / transcode / `occam_extract_knowledge`.  
+3. **Optional evidence** — Receipt v1 + `occam_verify` / canary only when the host sets **`OCCAM_EVIDENCE_MCP=1`**. Integrity vs a local key is **not** proof that the model understood the page (unmeasured vs hallucination).  
+4. **Size the tool surface** (opt-in) — `OCCAM_EXAM_MCP=1` grades a **submitted behaviour record** and may change `tools/list`.
 
-Also: **local-first** defaults (SSRF / private URL blocks); Cosign on *releases* ≠ page truth. Opt-in batch / watch / crosscheck / atlas / browser actions stay behind env flags — [experimental](experimental.md).
+Also: **local-first** defaults (SSRF / private URL blocks); Cosign on *releases* ≠ page truth. Opt-in batch / watch / crosscheck / atlas / browser actions / crawl stay behind env flags — [experimental](experimental.md).
 
 ---
 
-## Knobs agents actually use (not a “compression codec” param)
+## Knobs agents actually use
 
-There is **no** public MCP parameter to pick a knowledge codec (`compact-markdown` / `knowledge-json` exist in-process for benches/extensions; live path is **markdown passthrough**). Token economy is these knobs:
-
-### Budget and focus
-
-| Knob | Tool | Effect |
-|------|------|--------|
-| `occam_client_capabilities(context_tokens=…)` | once / session | Ambient output budget |
-| `max_tokens` / `per_url_max_tokens` | transcode / digest | Hard whole-response / per-URL cap |
-| `fit_markdown` + `focus_query` | transcode (off by default) / digest (**on** by default) | BM25 paragraph prune |
-| `toc` / `section` / `must_contain` | transcode | Structural / needle focus |
-| `compact_links` / `compact_block_links` / `include_media_refs` | transcode | Strip link destinations; set `include_media_refs:true` for image/video URLs |
-
-### Structure and change
+### Budget and focus (on `occam` / `occam_transcode` when exposed)
 
 | Knob | Effect |
 |------|--------|
-| `json_blocks` / `json_tables` / `json_feed` / semantic chunks | Sidecars sharing the same budget |
-| `rank_blocks` | Salience vs `focus_query` on blocks |
-| `if_none_match` | Cheap `unchanged:true` vs prior `contentHash` |
-| `diff_against` / `delta_only` | Block-level delta |
-| `cache_ttl_s > 0` | Opt-in **local** replay (not a CDN) |
+| `occam_client_capabilities(context_tokens=…)` | Ambient output budget |
+| `max_tokens` / `fit_markdown` + `focus_query` | Hard cap / BM25 prune |
+| `toc` / `section` / `must_contain` | Structural / needle focus |
 
-### Reach and recipes
+### Reach
 
 | Surface | When |
 |---------|------|
 | `backend_policy` | Force `http` / `browser` / `http_then_browser` |
 | `session_profile` | Operator cookies for login walls (no CAPTCHA solve) |
-| `playbook_policy` / playbook tools | Site recipe overlay / authoring |
-| `occam_search` | Default DDG+Mojeek fan-out; `OCCAM_SEARCH_PROVIDERS=keyless` → all five HTML arms |
-| PDF OCR | Operator env `OCCAM_PDF_OCR*` — not bundled; else PDF via browser extract |
-| Soft anti-bot | Probe `try_browser` → `occam_transcode`; then optional `session_profile` |
-| Hard CAPTCHA | **Permanent non-goal** — no CAPTCHA unlocker / residential proxy / paid solver in core. Stop + operator `session_profile` only |
-| Crawl (opt-in) | `OCCAM_CRAWL_MCP=1` → `occam_crawl` (map→transcode, resume_token) |
+| `occam_search` | Default DDG+Mojeek fan-out; `OCCAM_SEARCH_PROVIDERS=keyless` → five HTML arms |
+| Hard CAPTCHA | **Permanent non-goal** — stop + operator `session_profile` only |
+| Crawl | `occam_crawl` in default `reader` (soft cap 32/call; [ADR-0019](adr/0019-crawl-default-promote.md)) |
 
 ---
 
 ## Occam vs generic scrapers (honesty)
 
-Occam wins on **signed receipts**, **probe gating**, **playbooks**, **token-aware compile**. It is **not** a residential unlocker and will **not** ship a CAPTCHA solver. Change detection is caller-held (`if_none_match` / `diff_against`); opt-in `occam_watch` for stateful watch. Install for agents: **release tarball**, not .NET SDK. Product default stays **`reader` = 11 tools** (not `full`); widen mid-session with `occam_client_capabilities(profile=…)` or boot `OCCAM_PROFILE=full` for authoring. `occam_digest` merges per-URL extracts — not cross-page LLM synthesis.
+Occam competes on **local keyless acquisition**, **typed failures**, **token-aware compile**, and **playbooks** — not on “we proved the agent read the page.” It is **not** a residential unlocker and will **not** ship a CAPTCHA solver. Product default stays **`reader` = 6 tools**; widen mid-session with `occam_client_capabilities(profile=…)` or boot `OCCAM_PROFILE=full` for authoring.
 
 ---
 
 ## Tool map (one line each)
 
-| Goal | Tool |
-|------|------|
+| Goal | Tool / flag |
+|------|-------------|
 | Size later reads | `occam_client_capabilities` |
-| Worth fetching? | `occam_probe` |
-| One page | `occam_transcode` |
+| One page | `occam` (default reader) |
 | Many URLs | `occam_digest` |
 | Site links | `occam_map` |
 | Open web URLs | `occam_search` |
-| Typed fields | `occam_extract_knowledge` |
-| Integrity / cite | `occam_verify` · `occam_claim_check` · `occam_attest` |
-| Corpus export | `occam_dataset_export` |
-| Site recipe | `occam_playbook_*` (authoring — needs `OCCAM_PROFILE=full`) |
-| Opt-in extras | watch / batch / crosscheck / atlas / browser_interact / exam_submit — [experimental](experimental.md) |
+| Full-knob read / probe / typed fields | `profile=researcher` → `occam_transcode` / `occam_probe` / `occam_extract_knowledge` |
+| Site recipe | `occam_playbook_*` (`full`) |
+| Evidence | `OCCAM_EVIDENCE_MCP=1` → `occam_verify` / canary |
+| Opt-in extras | watch / batch / crosscheck / atlas / browser_interact / crawl / exam — [experimental](experimental.md) |
 
-Default profile **`reader`** exposes **11** day-to-day tools; `full` exposes all **18** core tools. Runtime `tools/list` is authoritative.
+Default profile **`reader`** exposes **6** day-to-day tools; `full` exposes **16** core tools. Runtime `tools/list` is authoritative.
 
 ---
 
 ## Do not overclaim
 
-- Receipts = integrity vs a key — **not** truth, identity, origin authenticity, or trusted time.  
+- Receipts / canary = integrity or sentinel checks vs a key — **not** that the model read or understood the page.  
 - Attest / claim_check = heuristic retrieval aids — **not** general NLI truth.  
-- Exam MCP = grade of a submitted record — **not** the host running the four tasks for the agent.  
+- Exam MCP = grade of a submitted record — **not** the host running tasks for the agent.  
 - Crosscheck = comparison — **not** consensus proof.  
-- npm = experimental RC — **not** GA install.  
-- Cosign = release authenticity under policy — **not** page-content truth.  
-- No public live codec selector yet.
+- Cosign = release authenticity — **not** page-content truth.  
+- No CAPTCHA unlocker.
 
 ---
 
@@ -116,12 +95,9 @@ Default profile **`reader`** exposes **11** day-to-day tools; `full` exposes all
 
 ```text
 Read docs/why-occam.md (or https://contextforgeai.github.io/occam/why-occam/) then llms.txt.
-Do not treat Occam as generic fetch. Use honesty + token knobs + receipts as listed.
-Default: occam_transcode(url). Several URLs: occam_digest. On ok:false never invent page text.
+Do not treat Occam as generic fetch. Prefer local power + honesty failures + token knobs.
+Default reader: occam(url) / occam_digest / occam_search / occam_map.
+On ok:false never invent page text. Evidence tools need OCCAM_EVIDENCE_MCP=1 — optional, not a trust moat.
 ```
 
-## Next
-
-- Agents: [`llms.txt`](https://raw.githubusercontent.com/ContextForgeAI/occam/main/llms.txt) · [Ask AI](ask-ai.md) · [Task router](choosing-a-tool.md)  
-- Humans: [Quick Start](quick-start.md) · [What is Occam?](what-is-occam.md) · [Materialization](materialization.md)  
-- Depth: [Handbook honesty](handbook/02-honesty-contract.md) · [Token contract](handbook/07-materialization-token-contract.md)
+Deep links: [choosing a tool](choosing-a-tool.md) · [configuration](configuration.md) · [tools index](tools/index.md) · [experimental](experimental.md)

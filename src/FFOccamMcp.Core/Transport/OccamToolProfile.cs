@@ -4,8 +4,8 @@ namespace OccamMcp.Core.Transport;
 
 /// <summary>
 /// Role-scoped MCP tool surface via <c>OCCAM_PROFILE</c>. Default <see cref="Reader"/> exposes
-/// eleven day-to-day tools; <see cref="Full"/> keeps all eighteen core tools. Narrower profiles
-/// hide playbook-authoring (and other) tools so agents do not drift into heal/save on a simple read.
+/// five day-to-day web tools (+ capabilities); <see cref="Full"/> keeps the core catalog.
+/// Evidence tools (<c>occam_verify</c> / canary) are env-gated via <c>OCCAM_EVIDENCE_MCP</c>, not profiles.
 /// </summary>
 public static class OccamToolProfile
 {
@@ -43,23 +43,25 @@ public static class OccamToolProfile
         "occam_search",
     ];
 
+    /// <summary>
+    /// Slim default: capabilities + five web actions (DonSeTch-class agent UX + crawl).
+    /// Full-knob transcode / probe / extract / playbooks / evidence stay off this surface.
+    /// </summary>
     private static readonly string[] ReaderTools =
     [
         "occam_client_capabilities",
         "occam",
-        "occam_transcode",
-        "occam_probe",
+        "occam_search",
         "occam_digest",
         "occam_map",
-        "occam_search",
-        "occam_extract_knowledge",
-        "occam_verify",
-        "occam_canary_issue",
-        "occam_canary_verify",
+        "occam_crawl",
     ];
 
     private static readonly string[] ResearcherExtra =
     [
+        "occam_transcode",
+        "occam_probe",
+        "occam_extract_knowledge",
         "occam_claim_check",
     ];
 
@@ -88,7 +90,7 @@ public static class OccamToolProfile
         var raw = OccamEnvironment.Get("OCCAM_PROFILE");
         if (string.IsNullOrWhiteSpace(raw))
         {
-            // Default surface is reader (not all 18 core tools) — playbook authoring stays opt-in via full.
+            // Default surface is slim reader — power tools via researcher/full or env gates.
             return Reader;
         }
 
@@ -121,7 +123,7 @@ public static class OccamToolProfile
         return false;
     }
 
-    /// <summary>Core tool names exposed for the active (or given) profile.</summary>
+    /// <summary>Core tool names exposed for the active (or given) profile (excludes env-gated opt-ins).</summary>
     public static string[] GetExposedToolNames(string? profile = null)
     {
         var id = string.IsNullOrWhiteSpace(profile) ? Resolve() : profile.Trim().ToLowerInvariant();

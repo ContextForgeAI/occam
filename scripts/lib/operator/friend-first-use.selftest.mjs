@@ -48,7 +48,7 @@ function testScenarioB_hermesRollbackSummary() {
   const report = {
     status: "Action required",
     ready: false,
-    occamVerify: { ok: true, toolCount: 8 },
+    occamVerify: { ok: true, toolCount: 6 },
     runtimes: [],
     connections: [
       {

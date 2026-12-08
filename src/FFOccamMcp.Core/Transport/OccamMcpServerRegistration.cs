@@ -14,7 +14,10 @@ namespace OccamMcp.Core.Transport;
 
 public static class OccamMcpServerRegistration
 {
-    /// <summary>Full core-tool catalog (profile <c>full</c>). Runtime exposure may be narrower via <c>OCCAM_PROFILE</c>.</summary>
+    /// <summary>
+    /// Full core-tool catalog (profile <c>full</c>). Runtime exposure may be narrower via <c>OCCAM_PROFILE</c>.
+    /// Evidence tools (<c>occam_verify</c> / canary) are opt-in via <c>OCCAM_EVIDENCE_MCP=1</c>, not listed here.
+    /// </summary>
     public static readonly string[] OccamToolNames =
     [
         "occam_client_capabilities",
@@ -28,13 +31,11 @@ public static class OccamMcpServerRegistration
         "occam_playbook_save",
         "occam_extract_knowledge",
         "occam_search",
-        "occam_verify",
         "occam_claim_check",
         "occam_attest",
         "occam_playbook_lint",
         "occam_dataset_export",
-        "occam_canary_issue",
-        "occam_canary_verify",
+        "occam_crawl",
     ];
 
     public static IMcpServerBuilder AddOccamMcpServer(this IServiceCollection services)
@@ -211,11 +212,14 @@ public static class OccamMcpServerRegistration
             builder.WithTools<OccamBrowserInteractTool>();
         }
 
-        // Opt-in resumable crawl (ADR-0018). Off by default. Enable with OCCAM_CRAWL_MCP=1.
-        if (OccamMcp.Core.Configuration.OccamEnvironment.GetFlag("OCCAM_CRAWL_MCP", defaultValue: false))
+        // Opt-in evidence surface (verify + canary). Off by default — not a proof-of-read moat.
+        // Enable with OCCAM_EVIDENCE_MCP=1 (also turns Receipt v1 on unless OCCAM_RECEIPTS=off).
+        if (OccamOptInTools.EvidenceEnabled())
         {
-            services.AddSingleton<Crawl.ICrawlService, Crawl.CrawlService>();
-            builder.WithTools<OccamCrawlTool>();
+            builder
+                .WithTools<OccamVerifyTool>()
+                .WithTools<OccamCanaryIssueTool>()
+                .WithTools<OccamCanaryVerifyTool>();
         }
 
         return builder;
@@ -258,8 +262,6 @@ public static class OccamMcpServerRegistration
             builder = builder.WithTools<OccamExtractKnowledgeTool>();
         if (OccamToolProfile.IsExposed("occam_search", profile))
             builder = builder.WithTools<OccamSearchTool>();
-        if (OccamToolProfile.IsExposed("occam_verify", profile))
-            builder = builder.WithTools<OccamVerifyTool>();
         if (OccamToolProfile.IsExposed("occam_claim_check", profile))
             builder = builder.WithTools<OccamClaimCheckTool>();
         if (OccamToolProfile.IsExposed("occam_attest", profile))
@@ -268,10 +270,11 @@ public static class OccamMcpServerRegistration
             builder = builder.WithTools<OccamPlaybookLintTool>();
         if (OccamToolProfile.IsExposed("occam_dataset_export", profile))
             builder = builder.WithTools<OccamDatasetExportTool>();
-        if (OccamToolProfile.IsExposed("occam_canary_issue", profile))
-            builder = builder.WithTools<OccamCanaryIssueTool>();
-        if (OccamToolProfile.IsExposed("occam_canary_verify", profile))
-            builder = builder.WithTools<OccamCanaryVerifyTool>();
+        if (OccamToolProfile.IsExposed("occam_crawl", profile))
+        {
+            services.AddSingleton<Crawl.ICrawlService, Crawl.CrawlService>();
+            builder = builder.WithTools<OccamCrawlTool>();
+        }
         return builder;
     }
 

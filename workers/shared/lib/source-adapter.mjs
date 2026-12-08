@@ -10,7 +10,14 @@ import { readResponseBodyForExtract } from "./response-body-cap.mjs";
 export const CRATES_README_SELECTOR = "#crate-readme";
 const CRATES_API_USER_AGENT = "FF-Occam/1.0 (+https://github.com/ContextForgeAI/occam)";
 
+const STACKEXCHANGE_API_USER_AGENT = "FF-Occam/1.0 (+https://github.com/ContextForgeAI/occam)";
+
 const adapters = new Map([
+  ["stackexchange_question", {
+    eager: true,
+    resolve: resolveStackExchangeQuestionRequest,
+    fetch: fetchStackExchangeQuestion,
+  }],
   ["npm_registry_package", {
     resolve(requestedUrl) {
       const parsed = new URL(requestedUrl);
@@ -79,6 +86,186 @@ export function sparseIndexUrlForCrate(crateName) {
 export function staticCratesReadmeUrl(crateName, version) {
   const encodedName = encodeURIComponent(crateName);
   return `https://static.crates.io/readmes/${encodedName}/${encodedName}-${encodeURIComponent(version)}.html`;
+}
+
+export function resolveStackExchangeQuestionRequest(requestedUrl) {
+  let parsed;
+  try {
+    parsed = new URL(requestedUrl);
+  } catch {
+    return null;
+  }
+
+  const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+  const siteByHost = {
+    "stackoverflow.com": "stackoverflow",
+    "serverfault.com": "serverfault",
+    "superuser.com": "superuser",
+    "askubuntu.com": "askubuntu",
+    "mathoverflow.net": "mathoverflow",
+    "stackexchange.com": null,
+  };
+  let site = siteByHost[host];
+  if (site === undefined && host.endsWith(".stackexchange.com")) {
+    const slug = host.slice(0, -".stackexchange.com".length);
+    if (/^[a-z0-9-]+$/i.test(slug) && slug !== "meta") {
+      site = slug.toLowerCase();
+    }
+  }
+  if (!site) {
+    return null;
+  }
+
+  let pathname;
+  try {
+    pathname = decodeURIComponent(parsed.pathname);
+  } catch {
+    return null;
+  }
+
+  const match = pathname.match(/^\/questions\/(\d+)(?:\/|$)/i);
+  if (!match) {
+    return null;
+  }
+
+  const questionId = match[1];
+  const questionApiUrl =
+    `https://api.stackexchange.com/2.3/questions/${encodeURIComponent(questionId)}`
+    + `?order=desc&sort=activity&site=${encodeURIComponent(site)}`
+    + "&filter=withbody&pagesize=1";
+  const answersApiUrl =
+    `https://api.stackexchange.com/2.3/questions/${encodeURIComponent(questionId)}/answers`
+    + `?order=desc&sort=votes&site=${encodeURIComponent(site)}`
+    + "&filter=withbody&pagesize=8";
+
+  return { site, questionId, questionApiUrl, answersApiUrl, indexUrl: questionApiUrl };
+}
+
+async function fetchStackExchangeJson(url, maxResponseBytes) {
+  return fetchPinned(
+    url,
+    {
+      headers: buildSourceAdapterFetchHeaders({}, "stackexchange_question", "application/json"),
+      redirect: "error",
+      signal: AbortSignal.timeout(30_000),
+    },
+    async (response) => {
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        return null;
+      }
+      const body = await readResponseBodyForExtract(response, maxResponseBytes);
+      if (body.truncated) {
+        return null;
+      }
+      try {
+        return {
+          payload: JSON.parse(body.html),
+          finalUrl: response.url,
+          htmlLength: body.html.length,
+          contentType: response.headers.get("content-type") ?? "application/json",
+        };
+      } catch {
+        return null;
+      }
+    },
+  );
+}
+
+async function fetchStackExchangeQuestion({
+  requestedUrl,
+  resolution,
+  maxResponseBytes,
+  started,
+}) {
+  const question = await fetchStackExchangeJson(resolution.questionApiUrl, maxResponseBytes);
+  if (!question) {
+    return null;
+  }
+  const answers = await fetchStackExchangeJson(resolution.answersApiUrl, maxResponseBytes);
+  const markdown = renderStackExchangeQuestion(
+    question.payload,
+    answers?.payload?.items ?? [],
+    requestedUrl,
+  );
+  if (!markdown) {
+    return null;
+  }
+  return {
+    ok: true,
+    backend: "stackexchange_question",
+    url: { requested: requestedUrl, final: question.finalUrl },
+    title: question.payload.items?.[0]?.title ?? "",
+    markdown,
+    text_length: markdown.length,
+    html_length: question.htmlLength + (answers?.htmlLength ?? 0),
+    content_type: question.contentType,
+    latency_ms: Math.round(performance.now() - started),
+  };
+}
+
+export function renderStackExchangeQuestion(questionPayload, answers, sourceUrl) {
+  const item = Array.isArray(questionPayload?.items) ? questionPayload.items[0] : null;
+  if (!item || typeof item !== "object") {
+    return null;
+  }
+  const title = decodeHtmlEntities(typeof item.title === "string" ? item.title.trim() : "");
+  const questionBody = htmlFragmentToMarkdown(item.body);
+  if (!title || !questionBody) {
+    return null;
+  }
+
+  const lines = [`# ${title}`, "", questionBody];
+  const ranked = [...(Array.isArray(answers) ? answers : [])].sort((a, b) => {
+    const aAccepted = a?.is_accepted === true ? 1 : 0;
+    const bAccepted = b?.is_accepted === true ? 1 : 0;
+    if (aAccepted !== bAccepted) {
+      return bAccepted - aAccepted;
+    }
+    return (Number(b?.score) || 0) - (Number(a?.score) || 0);
+  });
+  for (const answer of ranked.slice(0, 8)) {
+    const answerMd = htmlFragmentToMarkdown(answer?.body);
+    if (!answerMd) {
+      continue;
+    }
+    const score = Number.isFinite(Number(answer?.score)) ? Number(answer.score) : 0;
+    const accepted = answer?.is_accepted === true ? " (accepted)" : "";
+    lines.push("", `## Answer${accepted} · score ${score}`, "", answerMd);
+  }
+
+  lines.push("", `Source: [Stack Exchange API](${sourceUrl})`);
+  return lines.join("\n").trim();
+}
+
+function decodeHtmlEntities(text) {
+  if (!text) {
+    return "";
+  }
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on("jsdomError", () => {});
+  const dom = new JSDOM("<!doctype html><textarea id=\"t\"></textarea>", { virtualConsole });
+  const area = dom.window.document.querySelector("#t");
+  area.innerHTML = text;
+  return area.value.trim();
+}
+
+function htmlFragmentToMarkdown(html) {
+  if (typeof html !== "string" || !html.trim()) {
+    return "";
+  }
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on("jsdomError", () => {});
+  const dom = new JSDOM(`<!doctype html><main id="se-body">${html}</main>`, {
+    virtualConsole,
+  });
+  const root = dom.window.document.querySelector("#se-body");
+  if (!root) {
+    return "";
+  }
+  const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
+  addTableRule(turndown);
+  return turndown.turndown(root).trim();
 }
 
 export function resolveCratesReadmeRequest(requestedUrl) {
@@ -405,8 +592,8 @@ export function buildSourceAdapterFetchHeaders(
   // Source adapters target public cross-origin APIs; caller/session headers must never follow.
   const defaults = getDefaultFetchHeaders();
   return {
-    "User-Agent": adapterName === "crates_io_readme"
-      ? CRATES_API_USER_AGENT
+    "User-Agent": adapterName === "crates_io_readme" || adapterName === "stackexchange_question"
+      ? (adapterName === "crates_io_readme" ? CRATES_API_USER_AGENT : STACKEXCHANGE_API_USER_AGENT)
       : defaults.userAgent,
     Accept: accept,
   };
