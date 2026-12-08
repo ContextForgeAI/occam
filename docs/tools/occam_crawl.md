@@ -5,7 +5,7 @@
 
 Same-domain crawl: discover links from a seed (`sitemap` then `homepage` fallback), then transcode up to `max_pages`. Pass `resume_token` from a prior response to continue the queue. Optional `jsonl` of page rows.
 
-Not a CAPTCHA unlocker. Soft challenges still follow probe → transcode → optional `session_profile`. Soft cap **32** pages per call. `OCCAM_CRAWL_MCP` is redundant (ignored for enable/disable).
+Not a CAPTCHA unlocker. Soft challenges still follow probe → transcode → optional `session_profile`. Soft cap **32** pages per call.
 
 ## Parameters
 

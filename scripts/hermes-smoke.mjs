@@ -12,7 +12,7 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 const root = process.env.OCCAM_HOME?.trim() || join(scriptDir, "..");
 const PROBE_URL = "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide";
 const REQUEST_TIMEOUT_MS = 60_000;
-const EXPECTED_CORE_TOOLS = 18;
+const EXPECTED_CORE_TOOLS = 16;
 
 /** Core catalog names: `occam` plus every `occam_*` (cascade is not `occam_`). */
 function isCoreOccamToolName(name) {
@@ -115,7 +115,7 @@ async function main() {
     env: {
       ...process.env,
       OCCAM_HOME: root,
-      // Full core catalog under OCCAM_PROFILE=full (product default is reader=11).
+      // Full core catalog under OCCAM_PROFILE=full (product default is reader=6).
       OCCAM_PROFILE: process.env.OCCAM_PROFILE?.trim() || "full",
       Logging__LogLevel__Default: "None",
       WT_OCCAM_BANNER: "0",

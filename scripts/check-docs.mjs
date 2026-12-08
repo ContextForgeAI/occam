@@ -368,14 +368,14 @@ for (const path of [
 ]) {
   const text = readFileSync(path, "utf8");
   const statesReaderCount =
-    /\breader\b[^\n]{0,80}\b11\b/i.test(text) || /\b11\b[^\n]{0,80}\breader\b/i.test(text);
+    /\breader\b[^\n]{0,80}\b6\b/i.test(text) || /\b6\b[^\n]{0,80}\breader\b/i.test(text);
   const statesFullCount =
-    /\bfull\b[^\n]{0,80}\b18\b/i.test(text) || /\b18\b[^\n]{0,80}\bfull\b/i.test(text);
+    /\bfull\b[^\n]{0,80}\b16\b/i.test(text) || /\b16\b[^\n]{0,80}\bfull\b/i.test(text);
   if (!statesReaderCount || !statesFullCount) {
-    fail(path, "profile-aware install/tool-count prose must state reader=11 and full=18");
+    fail(path, "profile-aware install/tool-count prose must state reader=6 and full=16");
   }
-  if (/(?:expect|showed)\s+\*\*18\*\*[^\n]*tools/i.test(text)) {
-    fail(path, "install/tool health must not hard-require the full-profile 18-tool count");
+  if (/(?:expect|showed)\s+\*\*16\*\*[^\n]*tools/i.test(text)) {
+    fail(path, "install/tool health must not hard-require the full-profile 16-tool count");
   }
 }
 
@@ -405,8 +405,8 @@ for (const path of publicMarkdown) {
   ) {
     fail(path, "npm is a public experimental RC channel; do not call it internal or non-public");
   }
-  if (/\b18(?:\/51)?\b[^\n]{0,80}\bdefault(?:\s+MCP)?\s+tools\b/i.test(text)) {
-    fail(path, "the default reader profile exposes 11 tools; 18 is the full-profile catalog");
+  if (/\b16(?:\/51)?\b[^\n]{0,80}\bdefault(?:\s+MCP)?\s+tools\b/i.test(text)) {
+    fail(path, "the default reader profile exposes 6 tools; 16 is the full-profile catalog");
   }
 }
 

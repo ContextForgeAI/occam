@@ -9,7 +9,7 @@ export const GET_INSTALL_WELCOME = {
   workers: "Node http + browser",
   statusRows: [
     { label: "Extract", value: "Live only" },
-    { label: "Tools", value: "15 occam_*" },
+    { label: "Tools", value: "16 occam_*" },
     { label: "Playbooks", value: "seeds + heal/save" },
   ],
 };

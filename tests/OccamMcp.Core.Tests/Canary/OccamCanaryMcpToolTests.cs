@@ -152,20 +152,20 @@ public sealed class OccamCanaryMcpToolTests
     }
 
     [Fact]
-    public void Profiles_ExposeCanaryOnReaderAndFull_NotMinimal()
+    public void Canary_IsEvidenceOptIn_NotInCoreCatalogOrProfiles()
     {
-        Assert.True(OccamToolProfile.IsExposed("occam_canary_issue", OccamToolProfile.Reader));
-        Assert.True(OccamToolProfile.IsExposed("occam_canary_verify", OccamToolProfile.Reader));
-        Assert.True(OccamToolProfile.IsExposed("occam_canary_issue", OccamToolProfile.Full));
-        Assert.True(OccamToolProfile.IsExposed("occam_canary_verify", OccamToolProfile.Full));
+        Assert.False(OccamToolProfile.IsExposed("occam_canary_issue", OccamToolProfile.Reader));
+        Assert.False(OccamToolProfile.IsExposed("occam_canary_verify", OccamToolProfile.Reader));
+        Assert.False(OccamToolProfile.IsExposed("occam_canary_issue", OccamToolProfile.Full));
+        Assert.False(OccamToolProfile.IsExposed("occam_canary_verify", OccamToolProfile.Full));
         Assert.False(OccamToolProfile.IsExposed("occam_canary_issue", OccamToolProfile.Minimal));
-        Assert.False(OccamToolProfile.IsExposed("occam_canary_verify", OccamToolProfile.Minimal));
-        Assert.False(OccamToolProfile.IsExposed("occam_canary_issue", OccamToolProfile.Basic));
 
-        Assert.Equal(11, OccamToolProfile.GetExposedToolNames(OccamToolProfile.Reader).Length);
-        Assert.Equal(18, OccamMcpServerRegistration.OccamToolNames.Length);
-        Assert.Contains("occam_canary_issue", OccamMcpServerRegistration.OccamToolNames);
-        Assert.Contains("occam_canary_verify", OccamMcpServerRegistration.OccamToolNames);
+        Assert.Equal(6, OccamToolProfile.GetExposedToolNames(OccamToolProfile.Reader).Length);
+        Assert.Equal(16, OccamMcpServerRegistration.OccamToolNames.Length);
+        Assert.DoesNotContain("occam_canary_issue", OccamMcpServerRegistration.OccamToolNames);
+        Assert.DoesNotContain("occam_canary_verify", OccamMcpServerRegistration.OccamToolNames);
+        Assert.True(OccamOptInTools.IsOptInTool("occam_canary_issue"));
+        Assert.True(OccamOptInTools.IsOptInTool("occam_canary_verify"));
     }
 
     private static string ExtractSentinelFromMarkdown(string markdown)

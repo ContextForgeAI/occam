@@ -203,7 +203,6 @@ Notes that matter:
 |----------|---------|
 | `OCCAM_SEARCH_PROVIDER` | Unset **and** `OCCAM_SEARCH_PROVIDERS` unset → default fan-out `duckduckgo`+`mojeek` (`provider=fanout`). Explicit singular: `duckduckgo` \| `mojeek` \| `qwant` \| `startpage` \| `bing` \| `searxng` \| `brave` \| `tavily` \| `external_cli`. `off` \| `none` → `search_unconfigured`. **Ignored when `OCCAM_SEARCH_PROVIDERS` is set.** |
 | `OCCAM_SEARCH_PROVIDERS` | Optional CSV fan-out. **Wins over** singular. Token **`keyless`** → all built-in HTML SERPs without key/URL (`duckduckgo`,`mojeek`,`qwant`,`startpage`,`bing`). Example: `keyless` or `duckduckgo,brave`. Response `provider=fanout` + `providersUsed[]`. |
-| `OCCAM_CRAWL_MCP` | **Redundant** after [ADR-0019](adr/0019-crawl-default-promote.md): `occam_crawl` is always-on core (in default `reader`). Flag ignored for enable/disable; soft cap remains 32 pages/call. |
 | `OCCAM_EVIDENCE_MCP` | `1` registers `occam_verify` + canary tools and turns Receipt v1 on (unless `OCCAM_RECEIPTS=off`). Off by default — evidence is not the default product surface. |
 | `OCCAM_SEARCH_URL` | Required for SearXNG base URL |
 | `OCCAM_SEARCH_API_KEY` | Required for Brave/Tavily |
