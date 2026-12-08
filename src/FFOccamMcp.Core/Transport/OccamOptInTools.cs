@@ -22,7 +22,6 @@ public static class OccamOptInTools
             "occam_failure_atlas" => true,
             "occam_batch_submit" or "occam_batch_status" or "occam_batch_results" => true,
             "occam_browser_interact" => true,
-            "occam_crawl" => true,
             "occam_exam_submit" => true,
             _ => false,
         };
@@ -39,7 +38,6 @@ public static class OccamOptInTools
                 OccamEnvironment.GetFlag("OCCAM_BATCH_MCP", defaultValue: false),
             "occam_browser_interact" =>
                 OccamEnvironment.GetFlag("OCCAM_BROWSER_ACTIONS_MCP", defaultValue: false),
-            "occam_crawl" => OccamEnvironment.GetFlag("OCCAM_CRAWL_MCP", defaultValue: false),
             "occam_exam_submit" => OccamEnvironment.GetFlag("OCCAM_EXAM_MCP", defaultValue: false),
             _ => false,
         };

@@ -402,6 +402,8 @@ internal sealed class McpStdioSession : IDisposable
             };
             psi.Environment["OCCAM_HOME"] = home;
             psi.Environment["OCCAM_BANNER"] = "0";
+            // Fingerprint corpus is the full core catalog; product default is slim reader.
+            psi.Environment["OCCAM_PROFILE"] = "full";
 
             var process = Process.Start(psi);
             if (process is null)

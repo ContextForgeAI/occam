@@ -52,13 +52,13 @@ Also: **local-first** defaults (SSRF / private URL blocks); Cosign on *releases*
 | `session_profile` | Operator cookies for login walls (no CAPTCHA solve) |
 | `occam_search` | Default DDG+Mojeek fan-out; `OCCAM_SEARCH_PROVIDERS=keyless` → five HTML arms |
 | Hard CAPTCHA | **Permanent non-goal** — stop + operator `session_profile` only |
-| Crawl (opt-in) | `OCCAM_CRAWL_MCP=1` → `occam_crawl` ([ADR-0019](adr/0019-crawl-default-promote.md) for a future default promote) |
+| Crawl | `occam_crawl` in default `reader` (soft cap 32/call; [ADR-0019](adr/0019-crawl-default-promote.md)) |
 
 ---
 
 ## Occam vs generic scrapers (honesty)
 
-Occam competes on **local keyless acquisition**, **typed failures**, **token-aware compile**, and **playbooks** — not on “we proved the agent read the page.” It is **not** a residential unlocker and will **not** ship a CAPTCHA solver. Product default stays **`reader` = 5 tools**; widen mid-session with `occam_client_capabilities(profile=…)` or boot `OCCAM_PROFILE=full` for authoring.
+Occam competes on **local keyless acquisition**, **typed failures**, **token-aware compile**, and **playbooks** — not on “we proved the agent read the page.” It is **not** a residential unlocker and will **not** ship a CAPTCHA solver. Product default stays **`reader` = 6 tools**; widen mid-session with `occam_client_capabilities(profile=…)` or boot `OCCAM_PROFILE=full` for authoring.
 
 ---
 
@@ -76,7 +76,7 @@ Occam competes on **local keyless acquisition**, **typed failures**, **token-awa
 | Evidence | `OCCAM_EVIDENCE_MCP=1` → `occam_verify` / canary |
 | Opt-in extras | watch / batch / crosscheck / atlas / browser_interact / crawl / exam — [experimental](experimental.md) |
 
-Default profile **`reader`** exposes **5** day-to-day tools; `full` exposes **15** core tools. Runtime `tools/list` is authoritative.
+Default profile **`reader`** exposes **6** day-to-day tools; `full` exposes **16** core tools. Runtime `tools/list` is authoritative.
 
 ---
 

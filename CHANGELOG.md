@@ -12,7 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
   sibling SE sites) fetch via the public API (`backend=stackexchange_question`) when HTML is
   Cloudflare-walled — closes the WRB Tier-2 SO gap without a CAPTCHA unlocker.
 - **`OCCAM_EVIDENCE_MCP=1`:** registers `occam_verify` + canary tools (opt-in, like watch/crawl).
-- **ADR-0019:** deferred promote of `occam_crawl` into default reader after WRB ≥40/48.
+- **ADR-0019 Accepted:** `occam_crawl` promoted into core catalog + default `reader` (soft cap 32/call). `OCCAM_CRAWL_MCP` is redundant for enable/disable.
 - **`OCCAM_CONNECT_ONLY`:** non-interactive opt-in to connect one (or comma-list) Tier-A host when
   several are detected — same consent model as `occam connect --only`. `OCCAM_CONNECT_ALL=1`
   wins if both are set. Does not reuse `OCCAM_HOST` (legacy snippet only).
@@ -30,10 +30,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Changed
 
-- **Power pivot (A→B + evidence-2):** product north star is local acquisition power, not
-  proof-of-read. Slim default **`reader` = 5 tools** (`client_capabilities`, `occam`, `search`,
-  `digest`, `map`). `occam_transcode` / `probe` / `extract_knowledge` move to **`researcher`+**.
-  Core catalog **15** tools (verify/canary removed from always-on). Receipts **default off**;
+- **Power pivot (A→B + evidence-2 + B2):** product north star is local acquisition power, not
+  proof-of-read. Slim default **`reader` = 6 tools** (`client_capabilities`, `occam`, `search`,
+  `digest`, `map`, `crawl`). `occam_transcode` / `probe` / `extract_knowledge` move to **`researcher`+**.
+  Core catalog **16** tools (verify/canary remain env-gated). Receipts **default off**;
   enable with `OCCAM_EVIDENCE_MCP=1` or explicit `OCCAM_RECEIPTS=1`.
 - **Default search fan-out:** when both `OCCAM_SEARCH_PROVIDER` and `OCCAM_SEARCH_PROVIDERS` are
   unset, Occam uses cautious **duckduckgo+mojeek** (`provider=fanout`). Explicit singular

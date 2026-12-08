@@ -2,7 +2,7 @@
 
 **What you'll do:** look up every MCP tool, parameter, and response shape.
 
-**Fifteen core tools** are always registered (surface **frozen** — see [MCP_MAP](MCP_MAP.md) / AGENTS.md). Default slim **`reader`** exposes five. **Opt-in tools** (including evidence verify/canary) require env flags — see [Opt-in tools](#opt-in-tools).
+**Sixteen core tools** are always registered (surface **frozen** — see [MCP_MAP](MCP_MAP.md) / AGENTS.md). Default slim **`reader`** exposes six (includes `occam_crawl`). **Opt-in tools** (evidence verify/canary and experimental extras) require env flags — see [Opt-in tools](#opt-in-tools).
 
 All tools return a **JSON string** (camelCase). Unless noted, `ok: false` means content is unknown.
 
@@ -212,6 +212,33 @@ Discover same-domain links (HTTP-only, up to 64).
 `ok`, `links[]` with `url`, `title`, `path`. Sitemap/robots success adds `partial: true` plus an
 `agentHints.warnings` entry when the deadline expires after some links were found; timeout before
 the first link returns `ok: false`, `failureCode: "timeout"`.
+
+---
+
+## 6a. `occam_crawl`
+
+Resumable same-domain crawl (core; default `reader`). Discover links from a seed (sitemap→homepage), then transcode up to `max_pages` (soft cap **32**/call). Pass `resume_token` to continue. Not a CAPTCHA unlocker. ADR: [0018](adr/0018-crawl-mcp.md), [0019](adr/0019-crawl-default-promote.md).
+
+### Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `url` | string? | null | Seed URL (required unless `resume_token`) |
+| `resume_token` | string? | null | Caller-held queue token from a prior response |
+| `max_pages` | int | `8` | Pages this call (1–32) |
+| `max_links` | int | `32` | Discovery cap (1–64) |
+| `map_source` | string | `sitemap` | `sitemap` or `homepage` |
+| `backend_policy` | string | `http_then_browser` | Extract policy |
+| `focus_query` | string? | null | Per-page focus |
+| `fit_markdown` | bool | `true` | BM25 prune per page |
+| `per_url_max_tokens` | int? | null | Per-URL budget (min 128) |
+| `session_profile` | string? | null | Cookies / login profile |
+| `playbook_policy` | string | `auto` | `off` \| `auto` |
+| `include_jsonl` | bool | `true` | Embed JSONL of page results |
+
+### Success response
+
+`ok`, `seedUrl`, `pages[]`, `requested`, `succeeded`, `failed`, `resumeToken`, `remaining`, optional `jsonl`
 
 ---
 

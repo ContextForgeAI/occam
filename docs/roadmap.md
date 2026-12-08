@@ -45,11 +45,11 @@ This page is the **public shipped log**. Detailed engineering backlog lives in l
 | npm as GA install channel | Packages may exist on npm; **guarded** install remains GitHub Release bootstrap |
 | Wide validation / wave2-eval | Not in this repo |
 | External CLI search / PDF OCR | Partial: keyless DuckDuckGo default; optional `OCCAM_SEARCH_PROVIDER=external_cli`, opt-in `OCCAM_PDF_OCR` — third-party binaries not bundled |
-| Resumable crawl MCP (`OCCAM_CRAWL_MCP`) | **Opt-in experimental** — `OCCAM_CRAWL_MCP=1` → `occam_crawl` ([ADR-0018](adr/0018-crawl-mcp.md)); else map+digest |
+| Resumable crawl MCP | **Core / default reader** — `occam_crawl` ([ADR-0018](adr/0018-crawl-mcp.md), [ADR-0019](adr/0019-crawl-default-promote.md)); soft cap 32/call |
 | CAPTCHA unlocker / residential proxy | **Rejected** — permanent non-goal; soft challenge → `try_browser`, hard CAPTCHA → stop + operator `session_profile` |
-| Default `OCCAM_PROFILE=full` | **Rejected** — product default stays slim `reader` (5 tools); runtime `profile=` or boot env for authoring; contract may spawn `full` for fingerprint only |
+| Default `OCCAM_PROFILE=full` | **Rejected** — product default stays slim `reader` (6 tools); runtime `profile=` or boot env for authoring; contract may spawn `full` for fingerprint only |
 | Evidence as default moat (verify/canary/receipts-on) | **Rejected** — opt-in via `OCCAM_EVIDENCE_MCP=1`; product north star is local acquisition power |
-| Promote crawl into default reader | **Deferred** — [ADR-0019](adr/0019-crawl-default-promote.md) after WRB fetch ≥40/48 |
+| Promote crawl into default reader | **Done** — [ADR-0019](adr/0019-crawl-default-promote.md) Accepted (WRB fetch ≥40/48) |
 
 ---
 

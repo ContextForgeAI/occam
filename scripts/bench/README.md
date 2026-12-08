@@ -83,9 +83,7 @@ keyless defaults, or both use an explicitly declared dedicated backend.
 
 The adapter uses one long-lived MCP host, matching normal Occam use. Fetch maps
 to `occam_transcode`. Search maps to `occam_search`. WRB's crawl slot currently
-maps to focused `occam_map` (sitemap first, then homepage fallback), so it
-measures URL discovery and exposes the resumable-crawl gap; it must not be
-reported as full crawl parity. The fetch adapter also retains `backend`,
+maps to `occam_crawl` (ADR-0019; soft cap 32 pages/call). The fetch adapter also retains `backend`,
 `final_url`, and `failure_code` in its runner response for direct diagnostics.
 Set `OCCAM_WRB_RETAIN_COMPILE=1` to also keep `compile`, `completeness`, and
 `focus` from the MCP payload (raw JSON only; the WRB scorecard still drops
@@ -103,18 +101,18 @@ agent-answer-quality score.
 ### Known honest misses / anti-bot notes (2026-08-30)
 
 - `https://www.leboncoin.fr/`: HTTP and **bundled Playwright Chromium** still
-  receive a short DataDome `http_403` shell (~771 bytes). **System Chrome/Edge**
-  (default when installed; `OCCAM_BROWSER_CHANNEL=chrome` or auto-prefer) opens
-  the real page. Multilingual CMP dismiss plus consent-dialog HTML strip keep
-  Readability off the French cookie wall so the homepage Markdown includes
-  listings chrome (e.g. « Déposer une annonce »), not CMP prose. No site-specific
-  host branch and no public sanctioned adapter. Re-checked on the pinned WRB
-  fetch arm (2026-08-30, same pin): LeBonCoin is a true_positive when a system
-  Chrome/Edge is available; headline retrieval can stay flat if another Tier-3
-  URL (e.g. Kayak) flips on the same run. Reuters remains an honest miss.
-  Browser-path CMP dismiss is time-budgeted so a miss does not dominate
-  successful-fetch latency tails; Wikipedia-scale HTTP extracts still set p90
-  on this corpus when system Chrome makes LeBonCoin a success.
+  receive a short DataDome `http_403` shell (~771 bytes). **System Edge**
+  (`OCCAM_BROWSER_CHANNEL=msedge`) opens the real page on this machine
+  (2026-12-08 one-shot: `ok:true`, probe «leboncoin»). **System Chrome**
+  (`OCCAM_BROWSER_CHANNEL=chrome`) still failed here (`extraction_failed`) —
+  do not assume every installed Chromium channel clears DataDome. Multilingual
+  CMP dismiss plus consent-dialog HTML strip keep Readability off the French
+  cookie wall so the homepage Markdown includes listings chrome (e.g. « Déposer
+  une annonce »), not CMP prose. No site-specific host branch and no public
+  sanctioned adapter. WRB fetch-only without forcing `msedge` may still TN
+  LebonCoin (Occam 40/48 vs DonSeTch 41/48 on 2026-12-08). Reuters remains an
+  honest miss. Browser-path CMP dismiss is time-budgeted so a miss does not
+  dominate successful-fetch latency tails.
 - `https://www.reuters.com/technology/artificial-intelligence/`: HTTP and
   browser both received a 401 CloudFront shell (about 771 bytes). Reuters'
   public topic sitemap names this category but contains no category articles;
@@ -130,7 +128,7 @@ WRB-assigned tier rates and success-conditioned latency. Those tiers are
 WRB fetch set): Tier 1 **19**, Tier 2 **16**, Tier 3 **13**.
 
 Do not treat 75% as a product-wide success headline. Do not mix WRB crawl
-scores with extract quality: crawl is an `occam_map` discovery proxy.
+scores with extract quality: crawl uses real `occam_crawl` (capped 32/call).
 
 ### Fresh fetch-only arm (2026-09-05)
 

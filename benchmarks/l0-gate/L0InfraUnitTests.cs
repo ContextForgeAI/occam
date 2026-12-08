@@ -365,26 +365,27 @@ internal static class L0InfraUnitTests
                     == OccamMcp.Core.Transport.OccamMcpServerRegistration.OccamToolNames.Length);
 
             var reader = OccamMcp.Core.Transport.OccamToolProfile.GetExposedToolNames("reader");
-            assert("reader has 5 tools", reader.Length == 5);
+            assert("reader has 6 tools", reader.Length == 6);
             assert("reader exposes client_capabilities", System.Array.IndexOf(reader, "occam_client_capabilities") >= 0);
             assert("reader exposes occam cascade", System.Array.IndexOf(reader, "occam") >= 0);
             assert("reader exposes search", System.Array.IndexOf(reader, "occam_search") >= 0);
             assert("reader exposes digest", System.Array.IndexOf(reader, "occam_digest") >= 0);
             assert("reader exposes map", System.Array.IndexOf(reader, "occam_map") >= 0);
+            assert("reader exposes crawl", System.Array.IndexOf(reader, "occam_crawl") >= 0);
             assert("reader hides transcode", System.Array.IndexOf(reader, "occam_transcode") < 0);
             assert("reader hides verify", System.Array.IndexOf(reader, "occam_verify") < 0);
             assert("reader hides heal", System.Array.IndexOf(reader, "occam_playbook_heal") < 0);
             assert("reader hides save", System.Array.IndexOf(reader, "occam_playbook_save") < 0);
 
             var researcher = OccamMcp.Core.Transport.OccamToolProfile.GetExposedToolNames("researcher");
-            assert("researcher has 9 tools", researcher.Length == 9);
+            assert("researcher has 10 tools", researcher.Length == 10);
             assert("researcher exposes transcode", System.Array.IndexOf(researcher, "occam_transcode") >= 0);
             assert("researcher exposes claim_check", System.Array.IndexOf(researcher, "occam_claim_check") >= 0);
             assert("researcher hides verify", System.Array.IndexOf(researcher, "occam_verify") < 0);
             assert("researcher hides heal", System.Array.IndexOf(researcher, "occam_playbook_heal") < 0);
 
             var auditor = OccamMcp.Core.Transport.OccamToolProfile.GetExposedToolNames("auditor");
-            assert("auditor has 12 tools", auditor.Length == 12);
+            assert("auditor has 13 tools", auditor.Length == 13);
             assert("auditor exposes attest", System.Array.IndexOf(auditor, "occam_attest") >= 0);
             assert("auditor hides heal", System.Array.IndexOf(auditor, "occam_playbook_heal") < 0);
 

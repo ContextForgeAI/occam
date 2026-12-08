@@ -108,7 +108,7 @@ console.error(`WRB revision:   ${custom.wrbRef}`);
 console.error(`Occam revision: ${occamRevision}`);
 console.error(`Runner:         ${custom.runner}`);
 if (custom.runner === "occam") {
-  console.error("Crawl mapping:  occam_map URL-discovery proxy (not resumable content crawl)");
+  console.error("Crawl mapping:  occam_crawl (soft cap 32 pages/call; ADR-0019)");
   console.error(
     `Search provider: ${process.env.OCCAM_SEARCH_PROVIDER || "unset → duckduckgo (keyless default)"}`,
   );
@@ -172,7 +172,7 @@ try {
     searchProvider: custom.runner === "occam"
       ? (process.env.OCCAM_SEARCH_PROVIDER || "duckduckgo")
       : null,
-    crawlMapping: custom.runner === "occam" ? "occam_map_proxy" : "native",
+    crawlMapping: custom.runner === "occam" ? "occam_crawl" : "native",
     archive: custom.runner === "external_cli" ? "off" : "n/a",
   };
   writeFileSync(outputPath, `${JSON.stringify(result, null, 2)}\n`, "utf8");

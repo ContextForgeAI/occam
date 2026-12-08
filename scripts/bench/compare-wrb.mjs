@@ -115,6 +115,6 @@ for (const row of rows) {
   console.log(`| ${row.join(" | ")} |`);
 }
 console.log("");
-console.log("*Occam's current WRB crawl arm uses `occam_map` for URL discovery. It is not a resumable content crawl, so interpret this section as capability-gap evidence, not full feature parity.");
+console.log("*Occam's WRB crawl arm uses real `occam_crawl` (soft cap 32 pages/call). Interpret against that cap — not unlimited competitor crawl budgets.");
 console.log("");
 console.log("WRB uses deterministic probes and chars/4 token estimates. It is useful comparative evidence, not an independent product certification or an agent-answer-quality benchmark.");

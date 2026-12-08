@@ -49,8 +49,23 @@ Kayak, gov.uk/benefits, Bitdefender, Discord safety, HN item?id=1.
 
 Delta vs September: Occam **+4** (SO); competitor arm on 5.7.10 scored **41** (was 42) — Leboncoin still competitor-only among current gaps.
 
+## LebonCoin micro (2026-12-08 post-score)
+
+One-shot `backend=browser`:
+
+| Channel | Result |
+|---------|--------|
+| `OCCAM_BROWSER_CHANNEL=chrome` | `extraction_failed` |
+| `OCCAM_BROWSER_CHANNEL=msedge` | `ok:true`, probe «leboncoin» present |
+
+Do not claim Chrome always clears DataDome. WRB fetch without forcing `msedge` may stay 40/48. Documented in `scripts/bench/README.md`.
+
+## B2 status
+
+[ADR-0019](../../adr/0019-crawl-default-promote.md) **Accepted**: `occam_crawl` in core + default `reader` (6 tools). WRB crawl arm maps to real `occam_crawl` (not `occam_map` proxy). Full crawl WRB arm not re-scored in this note.
+
 ## Notes
 
-- Search/crawl not measured.
+- Search/crawl WRB arms not measured in the fetch scorecard above.
 - Adapter fix for DonSeTch 5.x: dropped obsolete `--archive off` from `scripts/bench/wrb/external_cli.py` (flag errors → 0/48).
 - Compare: `node scripts/bench/compare-wrb.mjs artifacts/wrb/52025c304f6c/results/occam-pivot.json artifacts/wrb/52025c304f6c/results/external_cli-pivot.json`

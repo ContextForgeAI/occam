@@ -41,7 +41,7 @@ Activate this skill when the user or task involves:
 1. **MCP host installed from the release tarball only.** Source builds are **not** supported for agents.
    Use `get-ff-occam.sh` / `.ps1` (Node 20+, no .NET SDK). If the tarball is missing — **STOP** and tell the user; do **not** run `dotnet build` / `publish` / `run`.
 2. **MCP wired** — stdio server with **`OCCAM_HOME`** set (non-empty `env`). Hermes: `scripts/occam-wrapper.sh` + reload MCP.
-3. **Smoke check** — `occam smoke`, `tools/list`, or `node scripts/hermes-smoke.mjs` → **15** core tools when profile is `full` (smoke default); **5** under slim `reader`. Evidence tools (`occam_verify` / canary) need `OCCAM_EVIDENCE_MCP=1`. See `docs/MCP_MAP.md`.
+3. **Smoke check** — `occam smoke`, `tools/list`, or `node scripts/hermes-smoke.mjs` → **16** core tools when profile is `full` (smoke default); **6** under slim `reader`. Evidence tools (`occam_verify` / canary) need `OCCAM_EVIDENCE_MCP=1`. See `docs/MCP_MAP.md`.
 4. **Call discipline** — use your harness MCP tool interface (`CallMcpTool`, native tool calling, Hermes MCP bridge, etc.). Tool names are always `occam_<verb>`.
 
 If MCP is unavailable, stop and tell the user to follow [references/install.md](references/install.md). Do not guess page content.
@@ -58,7 +58,7 @@ If MCP is unavailable, stop and tell the user to follow [references/install.md](
 
 Never invent markdown for a failed URL. Soft challenge (`try_browser`): call `occam` / `occam_transcode` first; then optional `session_profile`. Hard CAPTCHA → stop — **no CAPTCHA unlocker** in Occam (permanent non-goal).
 
-**Profiles:** product default stays boot slim `reader` = **5** tools (not `full`). Widen **without restart**:
+**Profiles:** product default stays boot slim `reader` = **6** tools (not `full`). Widen **without restart**:
 `occam_client_capabilities({ profile: "researcher"|"full" })`. If response has `mustRelistTools` /
 `listChangedSent` / `suggestedNext:"tools/list"` — **call `tools/list` before any other Occam
 tool**. Playbook heal/lint/save need `full`. Freeze only with `OCCAM_PROFILE_LOCK=1`.
@@ -74,7 +74,7 @@ tool**. Playbook heal/lint/save need `full`. Freeze only with `OCCAM_PROFILE_LOC
 | Cheap pre-check | `occam_probe` | Needs `researcher`+; soft challenge → still fetch (`try_browser`) |
 | Several pages | `occam_digest` | ≤8 URLs; per-URL merge — not LLM cross-page synthesis |
 | Discover URLs | `occam_map` → `occam_digest` | `source=sitemap` then `homepage` fallback |
-| Site crawl (opt-in) | `occam_crawl` | Needs `OCCAM_CRAWL_MCP=1`; resume_token for continuation |
+| Site crawl | `occam_crawl` | Default reader; `resume_token` for continuation (cap 32/call) |
 | Web search → fetch | `occam_search` → `occam`/`occam_digest` | Default DDG+Mojeek fan-out; `OCCAM_SEARCH_PROVIDERS=keyless` for all 5 HTML arms |
 | Structured fields | `occam_playbook_resolve` → `occam_extract_knowledge` | Needs `full` / `researcher`; schema required in playbook |
 | Fix hard site | heal → lint → save | Needs `full`. If hints say `heal_needs_full` → `profile:"full"` → `tools/list` → heal |

@@ -314,8 +314,8 @@ const registryPath = join(
 const registry = readFileSync(registryPath, "utf8");
 const registryBlock = registry.match(/OccamToolNames\s*=\s*\[(.*?)\];/s)?.[1] ?? "";
 const coreTools = [...registryBlock.matchAll(/"(occam(?:_[a-z0-9_]+)?)"/g)].map((match) => match[1]);
-if (coreTools.length !== 15) {
-  fail(registryPath, `expected 15 tools in the full-profile core catalog; parsed ${coreTools.length}`);
+if (coreTools.length !== 16) {
+  fail(registryPath, `expected 16 tools in the full-profile core catalog; parsed ${coreTools.length}`);
 }
 
 const profilePath = join(
@@ -330,8 +330,8 @@ const readerBlock = profileSource.match(/ReaderTools\s*=\s*\[(.*?)\];/s)?.[1] ??
 const readerTools = [...readerBlock.matchAll(/"(occam(?:_[a-z0-9_]+)?)"/g)].map(
   (match) => match[1],
 );
-if (readerTools.length !== 5) {
-  fail(profilePath, `expected 5 tools in the default reader profile; parsed ${readerTools.length}`);
+if (readerTools.length !== 6) {
+  fail(profilePath, `expected 6 tools in the default reader profile; parsed ${readerTools.length}`);
 }
 
 const version = readFileSync(join(repoRoot, "VERSION"), "utf8").trim();

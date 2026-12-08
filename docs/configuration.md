@@ -126,7 +126,7 @@ checkable tasks and maps the score to a tool surface. Offline CLI grading is alw
 |-------|------|---------|-------|
 | 0–1 | `weak` | `minimal` | 1 |
 | 2–3 | `medium` (default *exam* result) | `basic` | 3 |
-| 4 | `strong` | `full` | 15 core (+ evidence if `OCCAM_EVIDENCE_MCP=1`) |
+| 4 | `strong` | `full` | 16 core (+ evidence if `OCCAM_EVIDENCE_MCP=1`) |
 
 A client that never sat the exam is treated as exam-tier `medium` in the cache API
 (`ExamResult.Default`). That value is **not** auto-applied to a live MCP session.
@@ -142,7 +142,7 @@ Set `OCCAM_EXAM_MCP=1` to expose `occam_exam_submit` and allow mid-session surfa
 
 Behaviour when enabled:
 
-- Session starts at **`reader`** (11 tools) unless `OCCAM_PROFILE` is set (boot default only).
+- Session starts at **`reader`** (6 tools) unless `OCCAM_PROFILE` is set (boot default only).
   Freeze the surface with **`OCCAM_PROFILE_LOCK=1`** (exam + runtime `profile=` cannot change it).
 - Agent/harness calls `occam_exam_submit` with the same JSON as `occam exam grade`.
 - On success: cache by `{clientInfo, modelHint, sessionId}` (TTL 24h); if not pinned, apply
@@ -203,7 +203,7 @@ Notes that matter:
 |----------|---------|
 | `OCCAM_SEARCH_PROVIDER` | Unset **and** `OCCAM_SEARCH_PROVIDERS` unset → default fan-out `duckduckgo`+`mojeek` (`provider=fanout`). Explicit singular: `duckduckgo` \| `mojeek` \| `qwant` \| `startpage` \| `bing` \| `searxng` \| `brave` \| `tavily` \| `external_cli`. `off` \| `none` → `search_unconfigured`. **Ignored when `OCCAM_SEARCH_PROVIDERS` is set.** |
 | `OCCAM_SEARCH_PROVIDERS` | Optional CSV fan-out. **Wins over** singular. Token **`keyless`** → all built-in HTML SERPs without key/URL (`duckduckgo`,`mojeek`,`qwant`,`startpage`,`bing`). Example: `keyless` or `duckduckgo,brave`. Response `provider=fanout` + `providersUsed[]`. |
-| `OCCAM_CRAWL_MCP` | `1` enables experimental `occam_crawl` (ADR-0018). Off by default; not in `reader`. Future default promote: [ADR-0019](adr/0019-crawl-default-promote.md). |
+| `OCCAM_CRAWL_MCP` | **Redundant** after [ADR-0019](adr/0019-crawl-default-promote.md): `occam_crawl` is always-on core (in default `reader`). Flag ignored for enable/disable; soft cap remains 32 pages/call. |
 | `OCCAM_EVIDENCE_MCP` | `1` registers `occam_verify` + canary tools and turns Receipt v1 on (unless `OCCAM_RECEIPTS=off`). Off by default — evidence is not the default product surface. |
 | `OCCAM_SEARCH_URL` | Required for SearXNG base URL |
 | `OCCAM_SEARCH_API_KEY` | Required for Brave/Tavily |
@@ -289,10 +289,10 @@ When a proxy pool is active, HTTP and browser daemons are disabled (rotation req
 ## Tool surface profile (`OCCAM_PROFILE`)
 
 Narrows which **core** tools appear in `tools/list` (and in boot server instructions). Product
-default stays **`reader`** (11 day-to-day tools) — **not** `full`. Do not set
+default stays **`reader`** (6 day-to-day tools) — **not** `full`. Do not set
 `OCCAM_PROFILE=full` as the global product default; use boot `OCCAM_PROFILE=full` only on
 authoring hosts, or switch at runtime (below). Contract fingerprint may spawn `full` for the
-18-tool schema check (#52) — that is not the product default.
+16-tool schema check — that is not the product default.
 
 **Runtime switch (no MCP restart):** call
 `occam_client_capabilities({ "profile": "full" })` (or `reader` / `researcher` / `auditor`).
@@ -308,10 +308,10 @@ Opt-in tools above are independent — still require their own flags.
 |-------|--------------------|
 | `minimal` | `occam` only — one tool, so tool selection cannot go wrong |
 | `basic` | `occam`, `occam_digest`, `occam_search` — read one page, read several, find pages |
-| `reader` (default) | `occam_client_capabilities`, `occam`, `occam_search`, `occam_digest`, `occam_map` |
+| `reader` (default) | `occam_client_capabilities`, `occam`, `occam_search`, `occam_digest`, `occam_map`, `occam_crawl` |
 | `researcher` | reader + `occam_transcode`, `occam_probe`, `occam_extract_knowledge`, `occam_claim_check` |
 | `auditor` | researcher + `occam_attest`, `occam_dataset_export`, `occam_playbook_lint` |
-| `full` | All fifteen core tools (includes playbook resolve/heal/save). Evidence tools need `OCCAM_EVIDENCE_MCP=1` |
+| `full` | All sixteen core tools (includes playbook resolve/heal/save). Evidence tools need `OCCAM_EVIDENCE_MCP=1` |
 
 Surfaces are nested: widening a profile never removes a tool a narrower one had. Each profile also
 gets its own `instructions` text, and no profile's instructions name a tool it does not expose —

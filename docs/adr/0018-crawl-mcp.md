@@ -1,6 +1,6 @@
 # ADR-0018 — Env-gated crawl MCP (`OCCAM_CRAWL_MCP`)
 
-- **Status:** Accepted — MVP implemented as env-gated `occam_crawl` (`OCCAM_CRAWL_MCP=1`)
+- **Status:** Accepted — MVP shipped; default-reader promote supersedes env gate — see [ADR-0019](0019-crawl-default-promote.md)
 - **Date:** 2026-10-29
 
 ## Context

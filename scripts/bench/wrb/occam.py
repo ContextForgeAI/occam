@@ -1,9 +1,8 @@
 """FF-Occam runner adapter for WRB.
 
 The adapter keeps one MCP stdio host alive for the benchmark. Fetch maps to
-occam_transcode, search maps to occam_search, and crawl maps to occam_map.
-The crawl score therefore measures URL discovery only; it is not presented as
-a resumable content-crawl implementation.
+occam_transcode, search maps to occam_search, and crawl maps to occam_crawl
+(ADR-0019 — default reader). Soft cap is 32 pages/call (WRB max_pages clamped).
 """
 
 from __future__ import annotations
@@ -314,42 +313,42 @@ class Runner(BaseRunner):
     def crawl(
         self, seed_url: str, focus: str, max_pages: int = 30
     ) -> dict[str, Any]:
-        """Score Occam's current map capability without claiming content crawl."""
+        """Score real occam_crawl (capped at Occam's 32 pages/call soft limit)."""
         started = time.monotonic()
-        max_links = max(1, min(max_pages, 64))
+        pages_cap = max(1, min(max_pages, 32))
         try:
-            arguments = {
+            arguments: dict[str, Any] = {
                 "url": seed_url,
-                "source": "sitemap",
-                "max_links": max_links,
-                "same_domain": True,
+                "max_pages": pages_cap,
+                "max_links": max(pages_cap, min(max_pages, 64)),
+                "map_source": "sitemap",
                 "focus_query": focus,
-                "timeout_ms": 30000,
+                "fit_markdown": True,
+                "include_jsonl": False,
             }
-            payload = self._client.call_tool("occam_map", arguments)
-            if payload.get("ok") is not True:
-                arguments["source"] = "homepage"
-                payload = self._client.call_tool("occam_map", arguments)
-
-            raw_links = payload.get("links", [])
+            payload = self._client.call_tool("occam_crawl", arguments)
+            raw_pages = payload.get("pages", [])
             pages = [
                 {
                     "url": str(item.get("url", "")),
-                    "title": str(item.get("title", "")),
-                    "content": "",
+                    "title": str(item.get("title") or ""),
+                    "content": str(item.get("markdown") or ""),
                 }
-                for item in raw_links
+                for item in raw_pages
                 if isinstance(item, dict) and item.get("url")
-            ][:max_links]
+            ]
             rendered = "\n".join(
-                f"{item['title']} {item['url']}" for item in pages
+                f"{item['title']} {item['url']} {item['content'][:200]}"
+                for item in pages
             )
             return {
-                "success": payload.get("ok") is True,
+                "success": payload.get("ok") is True and len(pages) > 0,
                 "pages": pages,
                 "latency_ms": round((time.monotonic() - started) * 1000),
                 "tokens": _approx_tokens(rendered),
-                "mode": "occam_map_proxy",
+                "mode": "occam_crawl",
+                "remaining": payload.get("remaining"),
+                "resume_token": payload.get("resumeToken"),
             }
         except Exception as exc:
             return {
@@ -357,6 +356,6 @@ class Runner(BaseRunner):
                 "pages": [],
                 "latency_ms": round((time.monotonic() - started) * 1000),
                 "tokens": 0,
-                "mode": "occam_map_proxy",
+                "mode": "occam_crawl",
                 "error": str(exc),
             }

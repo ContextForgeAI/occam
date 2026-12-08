@@ -35,6 +35,7 @@ public static class OccamMcpServerRegistration
         "occam_attest",
         "occam_playbook_lint",
         "occam_dataset_export",
+        "occam_crawl",
     ];
 
     public static IMcpServerBuilder AddOccamMcpServer(this IServiceCollection services)
@@ -211,13 +212,6 @@ public static class OccamMcpServerRegistration
             builder.WithTools<OccamBrowserInteractTool>();
         }
 
-        // Opt-in resumable crawl (ADR-0018). Off by default. Enable with OCCAM_CRAWL_MCP=1.
-        if (OccamMcp.Core.Configuration.OccamEnvironment.GetFlag("OCCAM_CRAWL_MCP", defaultValue: false))
-        {
-            services.AddSingleton<Crawl.ICrawlService, Crawl.CrawlService>();
-            builder.WithTools<OccamCrawlTool>();
-        }
-
         // Opt-in evidence surface (verify + canary). Off by default — not a proof-of-read moat.
         // Enable with OCCAM_EVIDENCE_MCP=1 (also turns Receipt v1 on unless OCCAM_RECEIPTS=off).
         if (OccamOptInTools.EvidenceEnabled())
@@ -276,6 +270,11 @@ public static class OccamMcpServerRegistration
             builder = builder.WithTools<OccamPlaybookLintTool>();
         if (OccamToolProfile.IsExposed("occam_dataset_export", profile))
             builder = builder.WithTools<OccamDatasetExportTool>();
+        if (OccamToolProfile.IsExposed("occam_crawl", profile))
+        {
+            services.AddSingleton<Crawl.ICrawlService, Crawl.CrawlService>();
+            builder = builder.WithTools<OccamCrawlTool>();
+        }
         return builder;
     }
 
