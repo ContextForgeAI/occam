@@ -142,6 +142,24 @@ internal static class L0InfraUnitTests
             NodeRuntime.SelectBestCandidate(
                 ["/opt/missing/node", "node"],
                 p => versions.GetValueOrDefault(p)) == "/opt/missing/node");
+
+        var occamHome = WorkerPaths.ResolveOccamHome() ?? Directory.GetCurrentDirectory();
+        var hangFixture = Path.Combine(
+            occamHome,
+            "benchmarks",
+            "l0-gate",
+            "fixtures",
+            OperatingSystem.IsWindows() ? "node-probe-hang.cmd" : "node-probe-hang.sh");
+        assert("node probe hang fixture exists", File.Exists(hangFixture));
+        if (File.Exists(hangFixture))
+        {
+            var realNode = NodeRuntime.ResolveExecutable();
+            var sw = Stopwatch.StartNew();
+            var picked = NodeRuntime.SelectBestCandidate([hangFixture, realNode], NodeRuntime.ProbeVersion);
+            sw.Stop();
+            assert("node probe skips hung candidate", picked == realNode);
+            assert($"node probe timeout bounded ({sw.ElapsedMilliseconds}ms)", sw.ElapsedMilliseconds < 4000);
+        }
     }
 
     private static void RunUtf8WorkerProbe(Action<string, bool> assert)

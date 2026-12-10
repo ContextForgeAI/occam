@@ -145,11 +145,15 @@ public static class NodeRuntime
             ?? (OperatingSystem.IsWindows() ? "node.exe" : "node");
     }
 
+    public static Version? ProbeVersion(string executable) =>
+        ProbeVersionCached(executable);
+
     private static Version? ProbeVersionCached(string executable) =>
         VersionCache.GetOrAdd(executable, ProbeVersionCore);
 
     private static Version? ProbeVersionCore(string executable)
     {
+        const int timeoutMs = 3000;
         try
         {
             var psi = new ProcessStartInfo
@@ -168,14 +172,26 @@ public static class NodeRuntime
                 return null;
             }
 
-            var output = proc.StandardOutput.ReadToEnd();
-            if (!proc.WaitForExit(3000))
+            var deadline = Stopwatch.GetTimestamp() + (long)(timeoutMs * (Stopwatch.Frequency / 1000.0));
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+            var stderrTask = proc.StandardError.ReadToEndAsync();
+
+            if (!proc.WaitForExit(timeoutMs))
             {
-                try { proc.Kill(entireProcessTree: true); } catch { /* best-effort */ }
+                KillProcessTreeBestEffort(proc);
                 return null;
             }
 
-            return proc.ExitCode == 0 && TryParseNodeVersion(output, out var parsed)
+            var remainingMs = (int)Math.Max(1, (deadline - Stopwatch.GetTimestamp()) * 1000.0 / Stopwatch.Frequency);
+            if (!stdoutTask.Wait(remainingMs))
+            {
+                KillProcessTreeBestEffort(proc);
+                return null;
+            }
+
+            _ = stderrTask.Wait(50);
+
+            return proc.ExitCode == 0 && TryParseNodeVersion(stdoutTask.Result, out var parsed)
                 ? parsed
                 : null;
         }
@@ -183,6 +199,11 @@ public static class NodeRuntime
         {
             return null;
         }
+    }
+
+    private static void KillProcessTreeBestEffort(Process proc)
+    {
+        try { proc.Kill(entireProcessTree: true); } catch { /* best-effort */ }
     }
 
     private static void WarnIfBelowMinimum(string source, string path)
