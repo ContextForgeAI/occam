@@ -1,5 +1,15 @@
 import http from "node:http";
-import { runHttpExtract } from "./lib/http-extract-run.mjs";
+import { MIN_NODE_VERSION, isNodeVersionSupported } from "../shared/lib/node-version.mjs";
+
+if (!isNodeVersionSupported(process.versions.node)) {
+  process.stderr.write(
+    `occam-http-daemon requires Node.js >= ${MIN_NODE_VERSION} (found ${process.versions.node}). `
+    + `Upgrade Node or set OCCAM_NODE_BIN to a Node ${MIN_NODE_VERSION}+ binary.\n`,
+  );
+  process.exit(1);
+}
+
+const { runHttpExtract } = await import("./lib/http-extract-run.mjs");
 
 const args = process.argv.slice(2);
 const portArg = args.find((a) => a.startsWith("--port="));

@@ -20,7 +20,7 @@ Core host variables live under `src/FFOccamMcp.Core/`; doctor / install helpers 
 |----------|---------|---------|
 | `OCCAM_HTTP_EXTRACT_SCRIPT` | auto | Override HTTP worker entry (pair with browser override) |
 | `OCCAM_BROWSER_EXTRACT_SCRIPT` | auto | Override browser worker entry |
-| `OCCAM_NODE_BIN` | stamped by launcher from install record / `process.execPath`; else `{OCCAM_HOME}/bin/node` / well-known paths / `PATH` | Absolute Node used to spawn all workers. Advanced override only — GUI MCP host configs should **not** set this. Install writes `{OCCAM_HOME}/runtime/node-bin`; `scripts/launch-mcp-host.mjs` and `occam-wrapper.sh` stamp `OCCAM_NODE_BIN` for Core. |
+| `OCCAM_NODE_BIN` | stamped by launcher from install record / `process.execPath`; else `{OCCAM_HOME}/bin/node` / well-known paths (filtered to Node ≥ 20.18.1) / `PATH` | Absolute Node used to spawn all workers (minimum **20.18.1**). Auto-discovery probes `node --version` once per process and skips candidates `< 20.18.1`. Explicit `OCCAM_NODE_BIN` and recorded `{OCCAM_HOME}/runtime/node-bin` are honoured as configured, with a one-time stderr warning if `< 20.18.1`. Advanced override only — GUI MCP host configs should **not** set this. |
 | `OCCAM_DOM_SKELETON_SCRIPT` | auto | Override DOM skeleton script for heal |
 | `OCCAM_FORCE_DOTNET_RUN` | off | Launcher uses `dotnet run` instead of AOT binary |
 | `OCCAM_WORKERS_FORCE_INSTALL` | off | Doctor / `occam install-workers`: force `npm ci`/`npm install` even when HTTP worker markers already resolve. Repair empty or corrupt `workers/node_modules` without deleting the tree by hand |

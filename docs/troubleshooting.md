@@ -23,7 +23,7 @@
 | Zero tools in client | Host failed to register | Reload MCP after doctor; check Node 20+ |
 | `playwright_missing` in message / browser `failure.fix` present | Chromium not installed | Run the `failure.fix.command` — `occam install-browser` (user-level, no root). Or `cd workers/browser-extract && npx playwright install chromium` |
 | Browser worker `no_json` | OOM or crash | Reload MCP; try `OCCAM_BROWSER_NODE_MAX_OLD_SPACE_MB=512` |
-| `dns_error` on **every** external URL (but the host resolves fine) | Node **< 20** — the worker's `undici` needs the `File` global (Node 20+); it fails to load and the fetch path reports a misleading `dns_error` | Run occam on Node 20+. `occam-wrapper.sh` auto-prefers a newer node from `~/.local/node20/bin`, `/opt/node20/bin`, or `/usr/local/bin` if the default is older |
+| `workers_unavailable` mentioning `Node <version> (requires >= 20.18.1)` (previously reported as a misleading `dns_error` on every external URL) | Node **< 20.18.1** — the worker's `undici` 7.x needs the `File` global (`engines.node >= 20.18.1`). Auto-resolution skips older system binaries when a newer Node is installed, so this appears only when no Node 20.18.1+ exists or `OCCAM_NODE_BIN` / `runtime/node-bin` pins an older binary | Install Node **20.18.1+** or point `OCCAM_NODE_BIN` to a 20.18.1+ binary (e.g. `/usr/local/bin/node`). Check host stderr for `[occam.node] WARNING` when an explicit override is below minimum |
 
 ---
 

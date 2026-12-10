@@ -134,13 +134,18 @@ public static class TranscodeOutcomeMapper
         {
             var statusCode = ResolveStatusCode(result);
             var failure = FailureCodeStrings.ResolveTranscodeFailure(result.Failure, statusCode);
+            var message = failure == "workers_unavailable"
+                && result.Failure == "workers_unavailable"
+                && !string.IsNullOrWhiteSpace(result.Reason)
+                ? result.Reason
+                : FailureCodeStrings.FormatTranscodeMessage(failure, statusCode, result.Failure);
             return new TranscodeOutcome(
                 false,
                 result.Markdown,
                 result.FinalUrl,
                 result.Backend,
                 failure,
-                FailureCodeStrings.FormatTranscodeMessage(failure, statusCode, result.Failure),
+                message,
                 result.LatencyMs,
                 StatusCode: statusCode,
                 Chunks: result.Chunks,

@@ -5,12 +5,25 @@
  */
 import { execSync } from "node:child_process";
 
-const MIN_NODE_MAJOR = 20;
+const MIN_NODE_VERSION = "20.18.1";
+const MIN_NODE_PARTS = [20, 18, 1];
 const MIN_DOTNET_MAJOR = 10;
 
 function fail(message) {
   console.error(`error: ${message}`);
   process.exit(1);
+}
+
+function isAtLeast(version, minParts) {
+  const clean = String(version ?? "").trim().replace(/^v/i, "").split(/[-+\s]/, 1)[0];
+  const parts = clean.split(".").map((p) => Number.parseInt(p, 10));
+  if (parts.length < 2 || parts.some((n) => !Number.isFinite(n) || n < 0)) {
+    return false;
+  }
+  const [maj, min, pat = 0] = parts;
+  if (maj !== minParts[0]) return maj > minParts[0];
+  if (min !== minParts[1]) return min > minParts[1];
+  return pat >= minParts[2];
 }
 
 function checkNode() {
@@ -20,9 +33,8 @@ function checkNode() {
   } catch {
     fail("node not available");
   }
-  const major = Number.parseInt(version.split(".")[0], 10);
-  if (!Number.isFinite(major) || major < MIN_NODE_MAJOR) {
-    fail(`Node.js ${MIN_NODE_MAJOR}+ required (found ${version})`);
+  if (!isAtLeast(version, MIN_NODE_PARTS)) {
+    fail(`Node.js ${MIN_NODE_VERSION}+ required (found ${version})`);
   }
   console.log(`node: ${version}`);
 }

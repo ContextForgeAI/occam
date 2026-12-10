@@ -48,6 +48,7 @@ internal static class L0InfraUnitTests
     public static void Run(WorkerPaths paths, Action<string, bool> assert)
     {
         RunUtf8WorkerProbe(assert);
+        RunNodeRuntimeVersionTests(assert);
         SourceHandleUnitTests.Run(assert);
         RunWorkerProcessLifecycle(assert);
         RunOccamLogger(assert, paths);
@@ -98,6 +99,49 @@ internal static class L0InfraUnitTests
         _ = HtmlLinkExtractor.Extract(html, "https://example.com", maxLinks: 8);
         var mapAlloc = GC.GetAllocatedBytesForCurrentThread() - before;
         assert("tier-a alloc map extract under 16kb", mapAlloc < 16 * 1024);
+    }
+
+    private static void RunNodeRuntimeVersionTests(Action<string, bool> assert)
+    {
+        assert("node version parse v20.18.1",
+            NodeRuntime.TryParseNodeVersion("v20.18.1\n", out var v20181) && v20181 == new Version(20, 18, 1));
+        assert("node version parse 20.18.0",
+            NodeRuntime.TryParseNodeVersion("20.18.0", out var v20180) && v20180 == new Version(20, 18, 0));
+        assert("node version parse pre-release",
+            NodeRuntime.TryParseNodeVersion("v22.1.0-nightly.20250101", out var v221) && v221 == new Version(22, 1, 0));
+        assert("node version parse invalid empty", !NodeRuntime.TryParseNodeVersion("", out _));
+        assert("node version parse invalid text", !NodeRuntime.TryParseNodeVersion("not-node", out _));
+        assert("node version parse invalid null", !NodeRuntime.TryParseNodeVersion(null, out _));
+
+        assert("node version 18.19.1 unsupported", !NodeRuntime.IsVersionSupported(new Version(18, 19, 1)));
+        assert("node version 20.18.0 unsupported", !NodeRuntime.IsVersionSupported(new Version(20, 18, 0)));
+        assert("node version 20.18.1 supported", NodeRuntime.IsVersionSupported(new Version(20, 18, 1)));
+        assert("node version 20.19.0 supported", NodeRuntime.IsVersionSupported(new Version(20, 19, 0)));
+        assert("node version 22.0.0 supported", NodeRuntime.IsVersionSupported(new Version(22, 0, 0)));
+
+        var versions = new Dictionary<string, Version?>(StringComparer.Ordinal)
+        {
+            ["/usr/bin/node"] = new(18, 19, 1),
+            ["/opt/old/node"] = new(20, 18, 0),
+            ["/usr/local/bin/node"] = new(20, 20, 2),
+            ["/opt/missing/node"] = null,
+        };
+        assert("node candidate skips 18 and 20.18.0 to pick 20.20.2",
+            NodeRuntime.SelectBestCandidate(
+                ["/usr/bin/node", "/opt/old/node", "/usr/local/bin/node"],
+                p => versions.GetValueOrDefault(p)) == "/usr/local/bin/node");
+        assert("node candidate falls back to highest found when none qualifies",
+            NodeRuntime.SelectBestCandidate(
+                ["/usr/bin/node", "/opt/old/node"],
+                p => versions.GetValueOrDefault(p)) == "/opt/old/node");
+        assert("node candidate skips unprobed when fallback exists",
+            NodeRuntime.SelectBestCandidate(
+                ["/opt/missing/node", "/usr/bin/node"],
+                p => versions.GetValueOrDefault(p)) == "/usr/bin/node");
+        assert("node candidate returns first when none probe",
+            NodeRuntime.SelectBestCandidate(
+                ["/opt/missing/node", "node"],
+                p => versions.GetValueOrDefault(p)) == "/opt/missing/node");
     }
 
     private static void RunUtf8WorkerProbe(Action<string, bool> assert)
@@ -537,6 +581,7 @@ internal static class L0InfraUnitTests
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "source-adapter.selftest.mjs"), "source adapter selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "plain-text-pass-through.selftest.mjs"), "plain text pass-through selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "access-evidence.selftest.mjs"), "access evidence selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "pin-error-classifier.selftest.mjs"), "pin error classifier selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "error-shell.selftest.mjs"), "error shell selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "preserve-code-wrappers.selftest.mjs"), "preserve code wrappers selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "playbook-seed.selftest.mjs"), "playbook seed selftest");
