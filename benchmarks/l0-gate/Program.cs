@@ -133,6 +133,7 @@ if (options.UnitOnly)
         AttestUnitTests.Run(assert.Record);
         MarkdownPrintableEscapesUnitTests.Run(assert.Record);
         PlaybookLintUnitTests.Run(assert.Record);
+        ListingRecordsUnitTests.Run(assert.Record);
         DatasetExportUnitTests.Run(assert.Record);
         FailureAtlasUnitTests.Run(assert.Record);
         CliVerbsUnitTests.Run(assert.Record);
@@ -242,6 +243,7 @@ if (!options.SmokeOnly)
     AttestUnitTests.Run(assert.Record);
     MarkdownPrintableEscapesUnitTests.Run(assert.Record);
     PlaybookLintUnitTests.Run(assert.Record);
+    ListingRecordsUnitTests.Run(assert.Record);
     DatasetExportUnitTests.Run(assert.Record);
     FailureAtlasUnitTests.Run(assert.Record);
     CliVerbsUnitTests.Run(assert.Record);

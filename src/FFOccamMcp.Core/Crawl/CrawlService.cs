@@ -1,14 +1,16 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using OccamMcp.Core.Compile;
 using OccamMcp.Core.Routing;
 using OccamMcp.Core.Services;
+using OccamMcp.Core.Tools;
 
 namespace OccamMcp.Core.Crawl;
 
 /// <summary>
-/// Env-gated crawl MVP (ADR-0018): map seed → queue → sequential transcode under budgets.
-/// Resume token is caller-held queue state (not a durable job store).
+/// Resumable same-domain crawl (ADR-0018, ADR-0020): map-based link crawl or pagination chain
+/// with optional structured records output and post-dedupe filtering.
 /// </summary>
 public interface ICrawlService
 {
@@ -25,14 +27,28 @@ public interface ICrawlService
         string? sessionProfile,
         string playbookPolicy,
         bool includeJsonl,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string follow = "links",
+        string output = "pages",
+        string? filters = null);
 }
 
-public sealed class CrawlService(MapService mapService, TranscodePipeline pipeline) : ICrawlService
+public sealed class CrawlService(
+    MapService mapService,
+    TranscodePipeline pipeline,
+    KnowledgeExtractService? extractService = null) : ICrawlService
 {
     public const int MaxPagesCap = 32;
     public const int DefaultMaxPages = 8;
-    private const int ResumeVersion = 1;
+    public const int MaxSeenKeysCap = 2000;
+    private const int ResumeVersionLinks = 1;
+    private const int ResumeVersionPagination = 2;
+
+    /// <summary>Serial politeness delay between fetches to the same host in pagination mode (ms).</summary>
+    internal int PolitenessDelayMs { get; init; } = 1000;
+
+    /// <summary>Optional test seam for deterministic multi-page / partial-failure unit tests.</summary>
+    internal Func<string, OccamBackendPolicy, string?, Task<KnowledgeExtractResult>>? ExtractOverrideForTests { get; init; }
 
     public async Task<CrawlOutcome> CrawlAsync(
         string? seedUrl,
@@ -47,10 +63,58 @@ public sealed class CrawlService(MapService mapService, TranscodePipeline pipeli
         string? sessionProfile,
         string playbookPolicy,
         bool includeJsonl,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string follow = "links",
+        string output = "pages",
+        string? filters = null)
     {
+        var normalizedFollow = (follow ?? "links").Trim().ToLowerInvariant();
+        if (normalizedFollow is not ("links" or "pagination"))
+        {
+            return CrawlOutcome.Fail(seedUrl ?? "", "invalid_arguments", "follow must be \"links\" or \"pagination\".");
+        }
+
+        var normalizedOutput = (output ?? "pages").Trim().ToLowerInvariant();
+        if (normalizedOutput is not ("pages" or "records"))
+        {
+            return CrawlOutcome.Fail(seedUrl ?? "", "invalid_arguments", "output must be \"pages\" or \"records\".");
+        }
+
+        if (!string.IsNullOrWhiteSpace(filters) && normalizedOutput != "records")
+        {
+            return CrawlOutcome.Fail(seedUrl ?? "", "invalid_arguments", "filters requires output=\"records\".");
+        }
+
+        if (!RecordFilterSet.TryParse(filters, out var filterSet, out var filterError))
+        {
+            return CrawlOutcome.Fail(seedUrl ?? "", "invalid_arguments", filterError ?? "Invalid filters.");
+        }
+
         maxPages = Math.Clamp(maxPages, 1, MaxPagesCap);
         maxLinksDiscover = Math.Clamp(maxLinksDiscover, 1, MapService.MaxLinksCap);
+
+        if (normalizedFollow == "pagination")
+        {
+            return await CrawlPaginationAsync(
+                seedUrl,
+                resumeToken,
+                maxPages,
+                backendPolicy,
+                focusQuery,
+                fitMarkdown,
+                perUrlMaxTokens,
+                sessionProfile,
+                playbookPolicy,
+                includeJsonl,
+                normalizedOutput,
+                filterSet,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        if (normalizedOutput == "records")
+        {
+            return CrawlOutcome.Fail(seedUrl ?? "", "invalid_arguments", "output=\"records\" requires follow=\"pagination\".");
+        }
 
         List<string> queue;
         string seed;
@@ -131,7 +195,7 @@ public sealed class CrawlService(MapService mapService, TranscodePipeline pipeli
 
         string? nextResume = remaining.Count == 0
             ? null
-            : EncodeResume(new CrawlResumeState(ResumeVersion, seed, [.. remaining]));
+            : EncodeResume(new CrawlResumeState(ResumeVersionLinks, seed, [.. remaining]));
 
         string? jsonl = null;
         if (includeJsonl)
@@ -155,6 +219,340 @@ public sealed class CrawlService(MapService mapService, TranscodePipeline pipeli
             ResumeToken: nextResume,
             Remaining: remaining.Count,
             Jsonl: jsonl);
+    }
+
+    private async Task<CrawlOutcome> CrawlPaginationAsync(
+        string? seedUrl,
+        string? resumeToken,
+        int maxPages,
+        OccamBackendPolicy backendPolicy,
+        string? focusQuery,
+        bool fitMarkdown,
+        int? perUrlMaxTokens,
+        string? sessionProfile,
+        string playbookPolicy,
+        bool includeJsonl,
+        string output,
+        RecordFilterSet? filterSet,
+        CancellationToken cancellationToken)
+    {
+        string seed;
+        string? currentUrl;
+        var seenKeyHashes = new HashSet<string>(StringComparer.Ordinal);
+
+        if (!string.IsNullOrWhiteSpace(resumeToken))
+        {
+            if (!TryDecodeResume(resumeToken, out var state, out var decodeError))
+            {
+                return CrawlOutcome.Fail(seedUrl ?? "", "invalid_arguments", decodeError!);
+            }
+
+            seed = state.Seed;
+            currentUrl = state.NextUrl;
+            if (state.SeenKeys is not null)
+            {
+                foreach (var k in state.SeenKeys)
+                {
+                    if (!string.IsNullOrEmpty(k))
+                    {
+                        seenKeyHashes.Add(k);
+                    }
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(currentUrl))
+            {
+                return CrawlOutcome.Fail(seed, "invalid_arguments", "resume_token has no next URL to continue.");
+            }
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(seedUrl) || !Uri.TryCreate(seedUrl, UriKind.Absolute, out _))
+            {
+                return CrawlOutcome.Fail(seedUrl ?? "", "invalid_url", "seed url is required when resume_token is omitted.");
+            }
+
+            seed = seedUrl.Trim();
+            currentUrl = seed;
+        }
+
+        var visitedUrls = new HashSet<string>(StringComparer.Ordinal);
+        var pages = new List<CrawlPageResult>();
+        var dedupedRecords = new List<JsonElement>();
+        var warnings = new HashSet<string>(StringComparer.Ordinal);
+        var knownFields = new HashSet<string>(StringComparer.Ordinal);
+        string? recordKey = null;
+        Dictionary<string, OccamRecordFieldSchemaInfo>? recordSchema = null;
+        int? declaredTotal = null;
+        bool? empty = null;
+        var recordsDeduped = 0;
+        var succeeded = 0;
+        var failed = 0;
+        var requested = 0;
+        CrawlStoppedAt? stoppedAt = null;
+        string? nextUrl = null;
+        string? lastHost = null;
+
+        for (var pageIndex = 1; pageIndex <= maxPages && !string.IsNullOrWhiteSpace(currentUrl); pageIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!visitedUrls.Add(currentUrl))
+            {
+                nextUrl = null;
+                break; // loop guard
+            }
+
+            var currentHost = Uri.TryCreate(currentUrl, UriKind.Absolute, out var curUri) ? curUri.Host : null;
+            if (pageIndex > 1
+                && PolitenessDelayMs > 0
+                && !string.IsNullOrEmpty(currentHost)
+                && string.Equals(currentHost, lastHost, StringComparison.OrdinalIgnoreCase))
+            {
+                await Task.Delay(PolitenessDelayMs, cancellationToken).ConfigureAwait(false);
+            }
+            lastHost = currentHost;
+            requested++;
+
+            if (output == "records")
+            {
+                if (ExtractOverrideForTests is null && extractService is null)
+                {
+                    return CrawlOutcome.Fail(seed, "workers_unavailable", "KnowledgeExtractService is not registered.");
+                }
+
+                var extractResult = ExtractOverrideForTests is not null
+                    ? await ExtractOverrideForTests(currentUrl, backendPolicy, sessionProfile).ConfigureAwait(false)
+                    : await Task.Run(() => extractService!.Extract(currentUrl, backendPolicy, sessionProfile), cancellationToken).ConfigureAwait(false);
+
+                if (!extractResult.Ok)
+                {
+                    failed++;
+                    var code = FailureCodeStrings.Normalize(extractResult.FailureCode ?? "extraction_failed");
+                    if (succeeded == 0)
+                    {
+                        return CrawlOutcome.Fail(seed, code, extractResult.FailureMessage ?? code);
+                    }
+
+                    stoppedAt = new CrawlStoppedAt(pageIndex, currentUrl, code);
+                    nextUrl = currentUrl; // resume retries the failing page
+                    break;
+                }
+
+                succeeded++;
+                if (extractResult.Warnings is not null)
+                {
+                    foreach (var w in extractResult.Warnings)
+                    {
+                        warnings.Add(w);
+                    }
+                }
+
+                if (extractResult.DeclaredTotal.HasValue && !declaredTotal.HasValue)
+                {
+                    declaredTotal = extractResult.DeclaredTotal.Value;
+                }
+
+                if (extractResult.Empty == true && succeeded == 1)
+                {
+                    empty = true;
+                }
+
+                recordKey ??= extractResult.RecordKey;
+                if (recordSchema is null && extractResult.RecordSchema is not null)
+                {
+                    recordSchema = extractResult.RecordSchema.ToDictionary(
+                        p => p.Key,
+                        p => new OccamRecordFieldSchemaInfo(p.Value.Unit, p.Value.Final, p.Value.Note),
+                        StringComparer.Ordinal);
+                    foreach (var k in recordSchema.Keys)
+                    {
+                        knownFields.Add(k);
+                    }
+                }
+
+                recordsDeduped += extractResult.RecordsDeduped ?? 0;
+
+                if (extractResult.Records is { ValueKind: JsonValueKind.Array } arr)
+                {
+                    foreach (var item in arr.EnumerateArray())
+                    {
+                        if (item.ValueKind == JsonValueKind.Object)
+                        {
+                            foreach (var prop in item.EnumerateObject())
+                            {
+                                knownFields.Add(prop.Name);
+                            }
+                        }
+
+                        if (!string.IsNullOrEmpty(recordKey)
+                            && item.ValueKind == JsonValueKind.Object
+                            && item.TryGetProperty(recordKey, out var keyEl)
+                            && keyEl.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+                        {
+                            var hash = HashKeyPrefix(keyEl.ToString());
+                            if (!seenKeyHashes.Add(hash))
+                            {
+                                recordsDeduped++;
+                                continue;
+                            }
+                        }
+
+                        dedupedRecords.Add(item.Clone());
+                    }
+                }
+
+                nextUrl = extractResult.Pagination?.NextUrl;
+                currentUrl = nextUrl;
+            }
+            else
+            {
+                var options = new OccamTranscodeOptions
+                {
+                    MaxTokens = perUrlMaxTokens,
+                    FitMarkdown = fitMarkdown,
+                    FocusQuery = string.IsNullOrWhiteSpace(focusQuery) ? null : focusQuery.Trim(),
+                    SessionProfile = sessionProfile,
+                    PlaybookPolicy = playbookPolicy,
+                };
+
+                var outcome = await pipeline.TranscodeAsync(currentUrl, backendPolicy, options, cancellationToken)
+                    .ConfigureAwait(false);
+                if (!outcome.Ok)
+                {
+                    failed++;
+                    var code = FailureCodeStrings.Normalize(outcome.FailureCode ?? "extraction_failed");
+                    if (succeeded == 0)
+                    {
+                        return CrawlOutcome.Fail(seed, code, outcome.Message ?? code);
+                    }
+
+                    stoppedAt = new CrawlStoppedAt(pageIndex, currentUrl, code);
+                    nextUrl = currentUrl;
+                    break;
+                }
+
+                succeeded++;
+                pages.Add(new CrawlPageResult(
+                    currentUrl,
+                    true,
+                    Title: null,
+                    outcome.Markdown,
+                    null,
+                    outcome.Backend,
+                    outcome.TokensEstimated ?? TokenEstimator.Estimate(outcome.Markdown ?? string.Empty),
+                    outcome.LatencyMs));
+
+                nextUrl = outcome.Pagination?.NextUrl;
+                currentUrl = nextUrl;
+            }
+        }
+
+        if (output == "records")
+        {
+            if (filterSet is not null && !filterSet.ValidateFields(knownFields, out var fieldError))
+            {
+                return CrawlOutcome.Fail(seed, "invalid_arguments", fieldError ?? "Unknown filter field.");
+            }
+
+            var uniqueBeforeFilters = dedupedRecords.Count;
+            List<JsonElement> finalRecords;
+            var filteredOut = 0;
+            if (filterSet is not null)
+            {
+                finalRecords = new List<JsonElement>(dedupedRecords.Count);
+                foreach (var rec in dedupedRecords)
+                {
+                    if (filterSet.Matches(rec))
+                    {
+                        finalRecords.Add(rec);
+                    }
+                    else
+                    {
+                        filteredOut++;
+                    }
+                }
+            }
+            else
+            {
+                finalRecords = dedupedRecords;
+            }
+
+            var complete = stoppedAt is null
+                && string.IsNullOrWhiteSpace(nextUrl)
+                && (!declaredTotal.HasValue || uniqueBeforeFilters == declaredTotal.Value);
+
+            string? nextResume = string.IsNullOrWhiteSpace(nextUrl)
+                ? null
+                : EncodeResume(new CrawlResumeState(
+                    ResumeVersionPagination,
+                    seed,
+                    [],
+                    Mode: "pagination",
+                    NextUrl: nextUrl,
+                    SeenKeys: [.. seenKeyHashes.Take(MaxSeenKeysCap)]));
+
+            return new CrawlOutcome(
+                Ok: true,
+                SeedUrl: seed,
+                Pages: [],
+                Requested: requested,
+                Succeeded: succeeded,
+                Failed: failed,
+                ResumeToken: nextResume,
+                Remaining: string.IsNullOrWhiteSpace(nextUrl) ? 0 : 1,
+                Complete: complete,
+                StoppedAt: stoppedAt,
+                Records: [.. finalRecords],
+                RecordCount: finalRecords.Count,
+                RecordKey: recordKey,
+                RecordsDeduped: recordsDeduped,
+                RecordsFilteredOut: filterSet is not null ? filteredOut : null,
+                RecordSchema: recordSchema,
+                DeclaredTotal: declaredTotal,
+                Empty: empty,
+                Warnings: warnings.Count > 0 ? [.. warnings] : null);
+        }
+
+        var pagesComplete = stoppedAt is null && string.IsNullOrWhiteSpace(nextUrl);
+        string? pageResume = string.IsNullOrWhiteSpace(nextUrl)
+            ? null
+            : EncodeResume(new CrawlResumeState(
+                ResumeVersionPagination,
+                seed,
+                [],
+                Mode: "pagination",
+                NextUrl: nextUrl));
+
+        string? pageJsonl = null;
+        if (includeJsonl)
+        {
+            var sb = new StringBuilder();
+            foreach (var page in pages)
+            {
+                sb.AppendLine(JsonSerializer.Serialize(page, CrawlJsonContext.Default.CrawlPageResult));
+            }
+
+            pageJsonl = sb.ToString();
+        }
+
+        return new CrawlOutcome(
+            Ok: true,
+            SeedUrl: seed,
+            Pages: pages,
+            Requested: requested,
+            Succeeded: succeeded,
+            Failed: failed,
+            ResumeToken: pageResume,
+            Remaining: string.IsNullOrWhiteSpace(nextUrl) ? 0 : 1,
+            Jsonl: pageJsonl,
+            Complete: pagesComplete,
+            StoppedAt: stoppedAt);
+    }
+
+    private static string HashKeyPrefix(string key)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(key));
+        return Convert.ToHexString(bytes.AsSpan(0, 8));
     }
 
     private async Task<List<string>> BuildQueueAsync(
@@ -224,7 +622,9 @@ public sealed class CrawlService(MapService mapService, TranscodePipeline pipeli
         {
             var json = Encoding.UTF8.GetString(Convert.FromBase64String(token.Trim()));
             var parsed = JsonSerializer.Deserialize(json, CrawlJsonContext.Default.CrawlResumeState);
-            if (parsed is null || parsed.Version != ResumeVersion || string.IsNullOrWhiteSpace(parsed.Seed))
+            if (parsed is null
+                || parsed.Version is not (ResumeVersionLinks or ResumeVersionPagination)
+                || string.IsNullOrWhiteSpace(parsed.Seed))
             {
                 error = "resume_token is malformed or unsupported version.";
                 return false;

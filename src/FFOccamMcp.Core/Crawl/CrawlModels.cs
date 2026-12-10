@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using OccamMcp.Core.Tools;
 
 namespace OccamMcp.Core.Crawl;
 
@@ -12,6 +14,11 @@ public sealed record CrawlPageResult(
     int TokensEstimated,
     int LatencyMs);
 
+public sealed record CrawlStoppedAt(
+    int Page,
+    string Url,
+    string FailureCode);
+
 public sealed record CrawlOutcome(
     bool Ok,
     string SeedUrl,
@@ -23,14 +30,28 @@ public sealed record CrawlOutcome(
     int Remaining,
     string? FailureCode = null,
     string? FailureMessage = null,
-    string? Jsonl = null)
+    string? Jsonl = null,
+    bool? Complete = null,
+    CrawlStoppedAt? StoppedAt = null,
+    JsonElement[]? Records = null,
+    int? RecordCount = null,
+    string? RecordKey = null,
+    int? RecordsDeduped = null,
+    int? RecordsFilteredOut = null,
+    Dictionary<string, OccamRecordFieldSchemaInfo>? RecordSchema = null,
+    int? DeclaredTotal = null,
+    bool? Empty = null,
+    string[]? Warnings = null)
 {
     public static CrawlOutcome Fail(string seed, string code, string message) =>
         new(false, seed, [], 0, 0, 0, null, 0, code, message);
 }
 
-/// <summary>Opaque resume payload (not a security boundary — caller-held queue state).</summary>
+/// <summary>Opaque resume payload (not a security boundary — caller-held queue/pagination state).</summary>
 public sealed record CrawlResumeState(
     [property: JsonPropertyName("v")] int Version,
     [property: JsonPropertyName("seed")] string Seed,
-    [property: JsonPropertyName("q")] string[] Queue);
+    [property: JsonPropertyName("q")] string[] Queue,
+    [property: JsonPropertyName("m")] string? Mode = null,
+    [property: JsonPropertyName("next")] string? NextUrl = null,
+    [property: JsonPropertyName("seen")] string[]? SeenKeys = null);

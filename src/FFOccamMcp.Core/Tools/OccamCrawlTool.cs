@@ -29,6 +29,9 @@ public sealed class OccamCrawlTool(ICrawlService crawl)
         [Description("Optional session profile id.")] string? session_profile = null,
         [Description("Playbook merge policy: off or auto. Default auto.")] string playbook_policy = "auto",
         [Description("Include a JSONL string of page results in the response.")] bool include_jsonl = true,
+        [Description("Discovery mode: links (default, map-based) or pagination (follow nextUrl chain).")] string follow = "links",
+        [Description("Output shape: pages (default) or records (structured playbook records, no markdown).")] string output = "pages",
+        [Description("Optional JSON filter object for output=records, e.g. {\"price\":{\"lte\":1000,\"or_null\":true}}.")] string? filters = null,
         CancellationToken cancellationToken = default)
     {
         if (!OccamBackendPolicyParser.TryParse(backend_policy, out var policy))
@@ -49,7 +52,10 @@ public sealed class OccamCrawlTool(ICrawlService crawl)
             session_profile,
             playbook_policy,
             include_jsonl,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            follow,
+            output,
+            filters).ConfigureAwait(false);
 
         if (!outcome.Ok)
         {
