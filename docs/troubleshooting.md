@@ -61,6 +61,7 @@
 | `search_rate_limited` | Local rate window / all arms degraded | Wait `OCCAM_SEARCH_DEGRADE_MINUTES` or add another backend in `OCCAM_SEARCH_PROVIDERS` |
 | Translation warning | No LibreTranslate | Set `OCCAM_TRANSLATE_URL` or omit `translate_to` |
 | Unsigned receipts | Signing disabled | Unset `OCCAM_RECEIPTS=off` |
+| `playbook_assertion_failed` | Extracted records failed a playbook self-verification assertion (`price_out_of_declared_range`, `unit_mismatch`, `records_below_min`) | Treat extracted values as untrusted; inspect `detail` and fix the playbook transforms/schema |
 
 ---
 

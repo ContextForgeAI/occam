@@ -449,6 +449,10 @@ Recipe D structured facts from playbook `knowledge_schema`. **Requires** resolva
 
 **`receipt` on this tool is extraction telemetry only** (`confidence`, `elapsedMs`) — unsigned, not Receipt v1, not accepted by `occam_verify`. For signed integrity on the same page, use `occam_transcode` or `occam_claim_check`.
 
+When the matched `knowledge_schema` class declares a reserved `records` block (JSON via `JSON.parse` only, or CSS rows) and/or root `pagination` / `assertions`:
+- `records[]`: flat JSON objects with final typed values (numbers as JSON numbers; closed transform vocabulary `trim`, `parse_number`, `zero_to_null`, `divide:N`, `multiply:N`, `round:D`, `lower`, `upper`, `absolute_url`, `parse_date`, `to_string`). Source paths and transform lists are never echoed in responses.
+- `recordCount`, `recordKey`, `recordsDeduped`, `recordSchema` (`{ unit, final: true, note }`), `declaredTotal`, `empty: true` (when `empty_result` matched), `warnings[]`, and `pagination: { nextUrl, source }` (omitted when no next page is detected).
+
 ### Failure codes
 
 | Code | Meaning |
@@ -458,6 +462,7 @@ Recipe D structured facts from playbook `knowledge_schema`. **Requires** resolva
 | `unknown_handle` | Search handle not in this process — pass `handle` or `url` |
 | `playbook_not_found` | No playbook for host |
 | `knowledge_schema_missing` | Playbook has no `knowledge_schema` block |
+| `playbook_assertion_failed` | Self-verification assertion failed (`detail`: `price_out_of_declared_range`, `unit_mismatch`, `records_below_min`); extracted values are untrusted and must not be used |
 | `page_class_unmatched` | No pattern match and no `default` schema |
 | `knowledge_schema_empty` | Matched class has zero fields |
 | `workers_unavailable` | CSS extract worker missing |
@@ -773,6 +778,7 @@ Converts one HTTP(S) URL to Markdown. **Always live extract.**
 | `translatedTo` | string? | The language code the markdown was translated into (echoes `translate_to`). Present only with `translatedMarkdown` |
 | `cached` | boolean? | Present (`true`) only when the response was served from the opt-in cache (`cache_ttl_s`). Absent on live extracts. Real prior content — not a trust-model violation |
 | `cacheAgeS` | number? | Age of the cached entry in seconds; present only alongside `cached: true` |
+| `pagination` | object? | Present on success only when a next listing page is detected (`{ nextUrl, source }`, where `source` is `playbook` from the host-resolved winning overlay when `playbook_policy=auto`, or `rel_next` from `<link>`/`<a rel=next>`). Omitted otherwise (absence = unknown, not "last page"). Discovery warnings (`pagination_cross_origin`, `pagination_self_loop`, `pagination_source_unresolved`) surface in `agentHints.warnings` |
 
 `mediaRefs` omitted unless `include_media_refs:true` and media/download links were found in main content (max **32** per page). Host may fetch URLs separately; Occam does not return binary bodies. Unused `focus=not_requested` and `verdict=not_evaluated` fields are omitted.
 
@@ -861,6 +867,7 @@ way as a positive one (`occam_verify offline`).
 | `response_too_large` | HTTP body exceeded `OCCAM_MAX_RESPONSE_BYTES` during download |
 | `response_truncated` | Partial extract after oversize (`on_oversize: partial` or `OCCAM_HTTP_OVERSIZE_MODE=partial`) — `ok:false` with partial `markdown` |
 | `content_selectors_miss` | No selector matched any section |
+| `playbook_assertion_failed` | Extracted records failed a playbook self-verification assertion (`price_out_of_declared_range`, `unit_mismatch`, `records_below_min`); values are untrusted and must not be used |
 | `captcha_or_challenge` | Challenge / anti-bot page |
 | `requires_login` | Direct access-control evidence (401/authentication challenge, redirect to login, or blocking identity UI); no `session_profile` |
 | `session_profile_not_found` | Profile id set but file missing/unreadable |

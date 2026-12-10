@@ -217,7 +217,7 @@ the first link returns `ok: false`, `failureCode: "timeout"`.
 
 ## 6a. `occam_crawl`
 
-Resumable same-domain crawl (core; default `reader`). Discover links from a seed (sitemap→homepage), then transcode up to `max_pages` (soft cap **32**/call). Pass `resume_token` to continue. Not a CAPTCHA unlocker. ADR: [0018](adr/0018-crawl-mcp.md), [0019](adr/0019-crawl-default-promote.md).
+Resumable same-domain crawl (core; default `reader`). Discover links from a seed (sitemap→homepage) or follow pagination chains (`follow="pagination"`), then transcode or extract structured records (`output="records"`) up to `max_pages` (soft cap **32**/call). Pass `resume_token` to continue. Not a CAPTCHA unlocker. ADR: [0018](adr/0018-crawl-mcp.md), [0019](adr/0019-crawl-default-promote.md), [0020](adr/0020-crawl-pagination-records.md).
 
 ### Parameters
 
@@ -235,10 +235,13 @@ Resumable same-domain crawl (core; default `reader`). Discover links from a seed
 | `session_profile` | string? | null | Cookies / login profile |
 | `playbook_policy` | string | `auto` | `off` \| `auto` |
 | `include_jsonl` | bool | `true` | Embed JSONL of page results |
+| `follow` | string | `links` | Discovery mode: `links` (map-based) or `pagination` (`nextUrl` chain) |
+| `output` | string | `pages` | Output shape: `pages` or `records` (structured playbook records, no markdown) |
+| `filters` | string? | null | JSON filter object for `output=records` (`lt`/`lte`/`gt`/`gte`/`eq`/`contains`, per-field `or_null` bool, default `false`) |
 
 ### Success response
 
-`ok`, `seedUrl`, `pages[]`, `requested`, `succeeded`, `failed`, `resumeToken`, `remaining`, optional `jsonl`
+`ok`, `seedUrl`, `pages[]`, `requested`, `succeeded`, `failed`, `resumeToken`, `remaining`, optional `jsonl`. In `follow="pagination"` / `output="records"`: `complete`, optional `stoppedAt` (`{ page, url, failureCode }`), `records[]`, `recordCount`, `recordKey`, `recordsDeduped`, `recordsFilteredOut`, `recordSchema`, `declaredTotal`, `empty`, `warnings[]`.
 
 ---
 

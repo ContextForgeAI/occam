@@ -20,6 +20,7 @@
 | **Find URLs on a site I don't know yet** | `occam_map` → `occam_digest` | Map discovers links; digest reads them |
 | **Search the web for URLs** | `occam_search` → probe/transcode | Default DuckDuckGo; pass `handle` or `url` (`S1` is latest-search only) |
 | **Get structured fields (price, author, …)** | `occam_playbook_resolve` → `occam_extract_knowledge` | Needs a playbook with `knowledge_schema` |
+| **Multi-page listing / catalog search** | `occam_crawl(follow="pagination", output="records", filters=...)` | Follows `nextUrl`, deduplicates by key, filters server-side without markdown bloat |
 | **Use a site's tuned extract recipe** | `occam_playbook_resolve` → `occam_transcode` | `playbook_policy=auto` (default) |
 | **One page (default reader)** | `occam` with just `url` | Slim default; widen to `researcher` for full `occam_transcode` knobs |
 | **Fix a hard site (draft a playbook)** | Extract fails → if hints say `heal_needs_full`, `occam_client_capabilities({profile:"full"})` → `tools/list` → `occam_playbook_heal` → lint → save | Needs `full` surface; local only |

@@ -93,7 +93,7 @@ Loop the **agent** drives (Occam validates on save):
 
 failure → `occam_playbook_heal` → review / `occam_playbook_lint` → `occam_playbook_save` → later resolve / transcode / extract.
 
-Authoring tools (`resolve` / `heal` / `save`) need **`OCCAM_PROFILE=full`**. Default `reader` can still call `occam_extract_knowledge` when a recipe with `knowledge_schema` already exists. Playbook `agent_notes` guide the **agent** (via resolve); they are not an automatic price converter. Numeric field transforms in schema are rare author opt-ins (e.g. integer `divide` on regex fields).
+Authoring tools (`resolve` / `heal` / `save`) need **`OCCAM_PROFILE=full`**. Default `reader` can still call `occam_extract_knowledge` when a recipe with `knowledge_schema` already exists. Playbook `agent_notes` guide the **agent** (via resolve); value normalization uses explicit declared transforms in `knowledge_schema` (such as `parse_number`, `zero_to_null`, `divide:100`, `to_string`) verified against page assertions when present.
 
 ### 3. Bind claims to extracted evidence
 

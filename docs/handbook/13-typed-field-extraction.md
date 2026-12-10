@@ -33,9 +33,14 @@ Compared to `occam_transcode` ([Chapter 4](04-request-path.md)):
 - Browser leg may spawn throwaway Playwright per call (no pool reuse on browser fallback)
 - **`session_profile` `storageState`** is applied on the CSS extract browser-fallback leg (same as transcode).
 
-### Row mode
+### Repeated records & row mode
 
-Host parsers do not set `base_selector` for row mode—**row mode is dead**. Document field/list selectors only.
+Playbook schemas support a reserved `records` block (`{ source, key, fields }`) for listing/catalog pages:
+- **JSON source** (`selector`, `attr: "json"`, `path`) — parsed strictly via `JSON.parse` (no page JS `eval`, EF-013).
+- **CSS row mode** (`base_selector`) — repeats extraction per matching DOM row.
+- Closed transform vocabulary (`trim`, `parse_number`, `zero_to_null`, `divide:N`, `multiply:N`, `round:D`, `lower`, `upper`, `absolute_url`, `parse_date`, `to_string`), per-page dedupe by `key`, flat records with final typed values, and a single `recordSchema` (`unit`, `final: true`).
+- Optional class-scoped `assertions` (`records_min`, `unit_from`, `range_from`, `total_from`, `empty_result`) fail closed with `playbook_assertion_failed` when extracted values violate declared bounds.
+- For multi-page listings, pair with `occam_crawl(follow="pagination", output="records", filters=...)` (see [ADR-0020](../adr/0020-crawl-pagination-records.md)).
 
 ### Security (do not point at untrusted URLs)
 
