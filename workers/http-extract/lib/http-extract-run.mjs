@@ -9,12 +9,14 @@ import { parseMetaRefreshTarget } from "../../shared/lib/meta-refresh.mjs";
 import { genericMarkdownPrune } from "../../shared/lib/generic-markdown-prune.mjs";
 import {
   applySeedPostMarkdown,
+  getActiveOverlayPaginationForUrl,
   getContentSelectorsForUrl,
   getDomStripSelectorsForUrl,
   isStrictPlaybookOverlay,
   stripDomSelectors,
   wasOverlayApplied,
 } from "../../shared/lib/playbook-seed.mjs";
+import { discoverNextPage } from "../../shared/lib/pagination-next.mjs";
 import { plainTextToMarkdown, shouldPassThroughPlainText } from "../../shared/lib/plain-text-pass-through.mjs";
 import { EgressProxyError, egressFetch } from "../../shared/lib/egress-proxy.mjs";
 import { collectMediaRefs } from "../../shared/lib/media-refs.mjs";
@@ -380,6 +382,8 @@ async function runHttpExtractCore(options) {
       tables: extracted.payload.tables,
       meta: extracted.payload.meta,
       access: extracted.payload.access,
+      pagination: extracted.payload.pagination,
+      warnings: extracted.payload.warnings,
       text_length: extracted.payload.markdown.length,
       html_length: html.length,
       ...timing(),
@@ -644,6 +648,10 @@ function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false,
   const doc = dom.window.document;
   const access = collectAccessEvidence(doc, { requestedUrl, finalUrl });
   const iframeBlocks = collectIframeMarkdownBlocks(doc, finalUrl);
+  // Before any DOM stripping / Readability (both mutate the document).
+  const paginationDiscovery = discoverNextPage(doc, finalUrl, getActiveOverlayPaginationForUrl(finalUrl));
+  const pagination = paginationDiscovery.result ?? undefined;
+  const warnings = paginationDiscovery.warnings.length > 0 ? paginationDiscovery.warnings : undefined;
 
   stripPromoBanners(doc);
   stripDomSelectors(doc, getDomStripSelectorsForUrl(finalUrl));
@@ -724,6 +732,8 @@ function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false,
       tables,
       meta,
       access: applyErrorShellAccess(access, markdown),
+      pagination,
+      warnings,
     },
   };
 }

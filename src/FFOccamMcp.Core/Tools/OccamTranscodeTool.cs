@@ -312,6 +312,11 @@ public sealed class OccamTranscodeTool(
             }
         }
 
+        if (result.Warnings is { Length: > 0 })
+        {
+            warnings.AddRange(result.Warnings);
+        }
+
         OccamTranscodeAgentHintsInfo? agentHints = warnings.Count > 0
             ? new OccamTranscodeAgentHintsInfo("none", Warnings: [.. warnings])
             : null;
@@ -438,7 +443,8 @@ public sealed class OccamTranscodeTool(
                 MustContain: omitHeavySidecars || options.MustContain is null
                     ? null
                     : MapMustContain(Compile.MustContainMatcher.Evaluate(result.Markdown ?? string.Empty, options.MustContain)),
-                StatusCode: result.StatusCode is >= 400 ? result.StatusCode : null),
+                StatusCode: result.StatusCode is >= 400 ? result.StatusCode : null,
+                Pagination: OccamPaginationInfo.From(result.Pagination)),
             OccamTranscodeJsonContext.Default.OccamTranscodeSuccessResponse);
         // Only cache real successes; never an unchanged (AF-6) body — cacheable already
         // excludes if_none_match, so unchanged is null on this path.

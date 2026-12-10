@@ -213,7 +213,7 @@ internal static class L9GoldenRunner
         }
     }
 
-    private static async Task<(Process? Process, string? Url)> StartGoldenFixtureProcess()
+    internal static async Task<(Process? Process, string? Url)> StartGoldenFixtureProcess()
     {
         var home = WorkerPaths.ResolveOccamHome() ?? Directory.GetCurrentDirectory();
         var fixture = Path.Combine(home, "benchmarks", "l0-gate", "fixtures", "golden-http-fixture-launch.mjs");

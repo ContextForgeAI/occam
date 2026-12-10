@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OccamMcp.Core.Extract;
 
 namespace OccamMcp.Core.Playbooks;
 
@@ -30,6 +31,8 @@ public static class PlaybookLinter
                     CheckRouting(doc.RootElement, issues);
                     CheckContentSelectorBlanks(doc.RootElement, issues);
                     CheckKnowledgeSchema(doc.RootElement, issues);
+                    CheckPagination(doc.RootElement, issues);
+                    CheckAssertions(doc.RootElement, issues);
                     CheckMetaAndNotes(doc.RootElement, issues);
                 }
             }
@@ -119,6 +122,8 @@ public static class PlaybookLinter
 
         foreach (var entry in schema.EnumerateObject())
         {
+            CheckSchemaClassFields(entry, issues);
+
             if (entry.Name == "default" || pageClasses.Contains(entry.Name))
             {
                 continue;
@@ -126,6 +131,218 @@ public static class PlaybookLinter
 
             issues.Add(Warning($"knowledge_schema.{entry.Name}", "unrouted_class",
                 $"knowledge_schema class \"{entry.Name}\" has no genome.page_classes route; it will never fire (add a page_classes pattern or rename to \"default\")."));
+        }
+    }
+
+    private static void CheckPagination(JsonElement root, List<PlaybookLintIssue> issues)
+    {
+        if (!root.TryGetProperty("pagination", out var pagination))
+        {
+            return; // optional; transcode falls back to link/a rel=next
+        }
+
+        if (pagination.ValueKind != JsonValueKind.Object
+            || !pagination.TryGetProperty("next", out var next) || next.ValueKind != JsonValueKind.Object)
+        {
+            issues.Add(Error("pagination", "pagination_invalid", "pagination must be { \"next\": { selector, attr?, path?, param? } }."));
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(GetString(next, "selector")))
+        {
+            issues.Add(Error("pagination.next.selector", "missing", "pagination.next needs a selector."));
+        }
+
+        CheckFieldSpec("pagination.next", next, requirePath: false, issues);
+        if (next.TryGetProperty("param", out var param) && param.ValueKind != JsonValueKind.String)
+        {
+            issues.Add(Error("pagination.next.param", "pagination_invalid", "param must be a query parameter name (string)."));
+        }
+    }
+
+    private static readonly HashSet<string> AllowedAssertionKeys = new(StringComparer.Ordinal)
+    {
+        "records_min", "unit_from", "range_from", "total_from", "empty_result",
+    };
+
+    private static void CheckAssertions(JsonElement root, List<PlaybookLintIssue> issues)
+    {
+        if (!root.TryGetProperty("assertions", out var assertions))
+        {
+            return;
+        }
+
+        if (assertions.ValueKind != JsonValueKind.Object)
+        {
+            issues.Add(Error("assertions", "assertion_invalid", "assertions must be a JSON object."));
+            return;
+        }
+
+        // Collect all record field names declared anywhere in knowledge_schema.*.records.fields
+        var recordFields = new HashSet<string>(StringComparer.Ordinal);
+        if (root.TryGetProperty("knowledge_schema", out var ks) && ks.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var cls in ks.EnumerateObject())
+            {
+                if (cls.Value.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+                var holder = cls.Value.TryGetProperty("fields", out var fObj) && fObj.ValueKind == JsonValueKind.Object
+                    ? fObj
+                    : cls.Value;
+                if (holder.TryGetProperty("records", out var rec) && rec.ValueKind == JsonValueKind.Object
+                    && rec.TryGetProperty("fields", out var rf) && rf.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var field in rf.EnumerateObject())
+                    {
+                        recordFields.Add(field.Name);
+                    }
+                }
+            }
+        }
+
+        foreach (var entry in assertions.EnumerateObject())
+        {
+            if (!AllowedAssertionKeys.Contains(entry.Name))
+            {
+                issues.Add(Error($"assertions.{entry.Name}", "assertion_unknown_key", $"Unknown assertion key \"{entry.Name}\"."));
+                continue;
+            }
+
+            if (entry.Name == "records_min")
+            {
+                if (entry.Value.ValueKind != JsonValueKind.Number)
+                {
+                    issues.Add(Error("assertions.records_min", "assertion_invalid", "records_min must be a number."));
+                }
+                continue;
+            }
+
+            if (entry.Value.ValueKind != JsonValueKind.Object)
+            {
+                issues.Add(Error($"assertions.{entry.Name}", "assertion_invalid", $"{entry.Name} must be an object."));
+                continue;
+            }
+
+            if (entry.Name is "unit_from" or "range_from")
+            {
+                var field = GetString(entry.Value, "field");
+                if (string.IsNullOrWhiteSpace(field) || (recordFields.Count > 0 && !recordFields.Contains(field)))
+                {
+                    issues.Add(Error($"assertions.{entry.Name}.field", "assertion_field_missing",
+                        $"Assertion field \"{field}\" is not declared in records.fields."));
+                }
+            }
+
+            if (entry.Name == "range_from")
+            {
+                if (string.IsNullOrWhiteSpace(GetString(entry.Value, "min_path"))
+                    || string.IsNullOrWhiteSpace(GetString(entry.Value, "max_path")))
+                {
+                    issues.Add(Error("assertions.range_from", "assertion_range_paths_missing",
+                        "range_from requires both min_path and max_path."));
+                }
+            }
+        }
+    }
+
+    private static void CheckSchemaClassFields(JsonProperty schemaClass, List<PlaybookLintIssue> issues)
+    {
+        var prefix = $"knowledge_schema.{schemaClass.Name}";
+        if (schemaClass.Value.ValueKind != JsonValueKind.Object || !schemaClass.Value.EnumerateObject().Any())
+        {
+            return;
+        }
+
+        var before = issues.Count(i => i.Severity == "error");
+        foreach (var field in schemaClass.Value.EnumerateObject())
+        {
+            if (field.Name != FieldSpecParser.RecordsKey)
+            {
+                CheckFieldSpec($"{prefix}.{field.Name}", field.Value, requirePath: false, issues);
+                continue;
+            }
+
+            var records = field.Value;
+            if (records.ValueKind != JsonValueKind.Object
+                || !records.TryGetProperty("source", out var source) || source.ValueKind != JsonValueKind.Object
+                || !records.TryGetProperty("fields", out var recordFields) || recordFields.ValueKind != JsonValueKind.Object)
+            {
+                issues.Add(Error($"{prefix}.records", "records_reserved",
+                    "\"records\" is reserved for a repeated block { source, key, fields }; rename the scalar field."));
+                continue;
+            }
+
+            var jsonSource = !source.TryGetProperty("base_selector", out _) && !source.TryGetProperty("baseSelector", out _);
+            if (jsonSource)
+            {
+                CheckFieldSpec($"{prefix}.records.source", source, requirePath: true, issues);
+            }
+
+            if (string.IsNullOrWhiteSpace(GetString(records, "key")))
+            {
+                issues.Add(Warning($"{prefix}.records.key", "records_key_missing",
+                    "records has no key; duplicates within a page and across crawl pages cannot be removed."));
+            }
+
+            foreach (var rf in recordFields.EnumerateObject())
+            {
+                CheckFieldSpec($"{prefix}.records.fields.{rf.Name}", rf.Value, requirePath: jsonSource, issues);
+            }
+        }
+
+        if (issues.Count(i => i.Severity == "error") > before)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = FieldSpecParser.ParseFromSchemaFields(schemaClass.Value);
+        }
+        catch (ArgumentException ex)
+        {
+            issues.Add(Error(prefix, "knowledge_schema_invalid", ex.Message));
+        }
+    }
+
+    private static void CheckFieldSpec(string field, JsonElement spec, bool requirePath, List<PlaybookLintIssue> issues)
+    {
+        if (spec.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        var path = GetString(spec, "path");
+        if (path is null && (requirePath || GetString(spec, "attr") == "json"))
+        {
+            issues.Add(Error(field, "json_path_missing", "attr=\"json\" (and every JSON record field) needs a path."));
+        }
+        else if (path is not null && !JsonPathGrammar.TryValidate(path, out var pathError))
+        {
+            issues.Add(Warning(field, "json_path_invalid",
+                $"path \"{path}\" violates the closed grammar (dot keys, [N], [*], [key=value]): {pathError}. It will resolve to null."));
+        }
+
+        if (!spec.TryGetProperty("transforms", out var transforms))
+        {
+            return;
+        }
+
+        if (transforms.ValueKind != JsonValueKind.Array)
+        {
+            issues.Add(Error(field, "transform_invalid", "transforms must be an array of strings."));
+            return;
+        }
+
+        foreach (var t in transforms.EnumerateArray())
+        {
+            var value = t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+            if (!FieldTransformVocabulary.TryValidate(value, out var error))
+            {
+                issues.Add(Error(field, "transform_invalid", $"{error}."));
+            }
         }
     }
 
@@ -158,6 +375,7 @@ public static class PlaybookLinter
     private static string? GetString(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
 
+    private static PlaybookLintIssue Error(string field, string code, string message) => new("error", field, code, message);
     private static PlaybookLintIssue Warning(string field, string code, string message) => new("warning", field, code, message);
     private static PlaybookLintIssue Info(string field, string code, string message) => new("info", field, code, message);
 }

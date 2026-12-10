@@ -27,4 +27,6 @@ public sealed record ExtractRunResult(
     // provenance — the receipt stamps PlaybookId only when this is true, not merely on overlay push).
     bool OverlayApplied = false,
     WorkerAccessEvidenceInfo? Access = null,
-    string? HarvestedCookieHeader = null);
+    string? HarvestedCookieHeader = null,
+    WorkerPaginationInfo? Pagination = null,
+    string[]? Warnings = null);

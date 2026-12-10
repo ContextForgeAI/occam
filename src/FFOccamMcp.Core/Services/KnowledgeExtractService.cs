@@ -103,13 +103,25 @@ public sealed class KnowledgeExtractService(
             var storageStateFile = preflight.ActiveStorageStatePath;
             var effectivePolicy = ResolveEffectiveBackendPolicy(backendPolicy, resolved.PreferredBackend);
             var browserFallback = effectivePolicy is OccamBackendPolicy.Browser or OccamBackendPolicy.HttpThenBrowser;
+            JsonElement? pagination = playbookRoot.ValueKind == JsonValueKind.Object
+                && playbookRoot.TryGetProperty("pagination", out var paginationNode)
+                && paginationNode.ValueKind == JsonValueKind.Object
+                    ? paginationNode
+                    : null;
+            JsonElement? assertions = playbookRoot.ValueKind == JsonValueKind.Object
+                && playbookRoot.TryGetProperty("assertions", out var assertionsNode)
+                && assertionsNode.ValueKind == JsonValueKind.Object
+                    ? assertionsNode
+                    : null;
 
             var extract = cssExtractWorker.Extract(
                 url.Trim(),
                 plan,
                 browserFallback: false,
                 headersFile: headersFile,
-                storageStateFile: storageStateFile);
+                storageStateFile: storageStateFile,
+                pagination: pagination,
+                assertions: assertions);
 
             if (!extract.Ok
                 && browserFallback
@@ -121,7 +133,9 @@ public sealed class KnowledgeExtractService(
                     plan,
                     browserFallback: true,
                     headersFile: headersFile,
-                    storageStateFile: storageStateFile);
+                    storageStateFile: storageStateFile,
+                    pagination: pagination,
+                    assertions: assertions);
             }
 
             if (!extract.Ok)
@@ -139,10 +153,14 @@ public sealed class KnowledgeExtractService(
                     playbookId: resolved.PlaybookId,
                     pageClass: schemaMatch.PageClass,
                     latencyMs: extract.LatencyMs,
-                    partialFacts: BuildFacts(plan, extract.Data));
+                    partialFacts: code == "playbook_assertion_failed" ? [] : BuildFacts(plan, extract.Data, extract.Raw),
+                    failureDetail: extract.FailureDetail);
             }
 
-            var facts = BuildFacts(plan, extract.Data);
+            var facts = BuildFacts(plan, extract.Data, extract.Raw);
+            var records = plan.Records is not null && extract.Records is { ValueKind: JsonValueKind.Array } r
+                ? r
+                : (JsonElement?)null;
             return new KnowledgeExtractResult
             {
                 Ok = true,
@@ -150,6 +168,15 @@ public sealed class KnowledgeExtractService(
                 PlaybookId = resolved.PlaybookId ?? string.Empty,
                 PageClass = schemaMatch.PageClass,
                 Facts = facts,
+                Records = records,
+                RecordCount = records?.GetArrayLength(),
+                RecordKey = records is null ? null : plan.Records!.Key,
+                RecordsDeduped = records is null ? null : extract.RecordStats?.Deduped ?? 0,
+                RecordSchema = records is null ? null : BuildRecordSchema(plan.Records!),
+                Warnings = extract.Warnings is { Length: > 0 } w ? w : null,
+                Pagination = extract.Pagination,
+                Empty = extract.Empty,
+                DeclaredTotal = extract.DeclaredTotal,
                 Meta = new KnowledgeExtractMeta(KnowledgeObjectIds.ComputeKoId(url.Trim())),
                 LatencyMs = extract.LatencyMs,
                 Backend = extract.Backend,
@@ -191,7 +218,10 @@ public sealed class KnowledgeExtractService(
         _ => $"Knowledge schema not applicable: {code}.",
     };
 
-    private static IReadOnlyList<KnowledgeFact> BuildFacts(FieldExtractionPlan plan, JsonElement data)
+    private static IReadOnlyList<KnowledgeFact> BuildFacts(
+        FieldExtractionPlan plan,
+        JsonElement data,
+        IReadOnlyDictionary<string, string>? raw)
     {
         if (data.ValueKind != JsonValueKind.Object)
         {
@@ -207,10 +237,39 @@ public sealed class KnowledgeExtractService(
             }
 
             var text = FormatFactValue(value);
-            facts.Add(new KnowledgeFact(field.Key, text, field.Value.Selector));
+            var rawText = value.ValueKind == JsonValueKind.Null && raw is not null && raw.TryGetValue(field.Key, out var r)
+                ? r
+                : null;
+            facts.Add(new KnowledgeFact(field.Key, text, field.Value.Selector, field.Value.Unit, rawText));
         }
 
         return facts;
+    }
+
+    /// <summary>
+    /// One response-level description per record field that carries a unit or a scaling step.
+    /// Deliberately omits transform lists and source paths: weak models re-apply them.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, RecordFieldSchema>? BuildRecordSchema(RecordsSpec records)
+    {
+        var schema = new Dictionary<string, RecordFieldSchema>(StringComparer.Ordinal);
+        foreach (var (name, spec) in records.Fields)
+        {
+            var transforms = spec.EffectiveTransforms;
+            var divides = transforms.Any(t => t.StartsWith("divide:", StringComparison.Ordinal));
+            var scales = transforms.Any(FieldTransformVocabulary.IsScaling);
+            if (spec.Unit is null && !scales)
+            {
+                continue;
+            }
+
+            var note = divides
+                ? "Already converted from source minor units; use as-is."
+                : scales ? "Already converted from source units; use as-is." : null;
+            schema[name] = new RecordFieldSchema(spec.Unit, true, note);
+        }
+
+        return schema.Count == 0 ? null : schema;
     }
 
     private static string FormatFactValue(JsonElement value) => value.ValueKind switch
@@ -229,7 +288,9 @@ public sealed class KnowledgeExtractService(
     };
 }
 
-public sealed record KnowledgeFact(string Name, string Value, string Selector);
+public sealed record KnowledgeFact(string Name, string Value, string Selector, string? Unit = null, string? Raw = null);
+
+public sealed record RecordFieldSchema(string? Unit, bool Final, string? Note);
 
 public sealed record KnowledgeExtractMeta(string KoId);
 
@@ -240,11 +301,21 @@ public sealed class KnowledgeExtractResult
     public string? PlaybookId { get; init; }
     public string? PageClass { get; init; }
     public IReadOnlyList<KnowledgeFact>? Facts { get; init; }
+    public JsonElement? Records { get; init; }
+    public int? RecordCount { get; init; }
+    public string? RecordKey { get; init; }
+    public int? RecordsDeduped { get; init; }
+    public IReadOnlyDictionary<string, RecordFieldSchema>? RecordSchema { get; init; }
+    public string[]? Warnings { get; init; }
+    public WorkerPaginationInfo? Pagination { get; init; }
+    public bool? Empty { get; init; }
+    public int? DeclaredTotal { get; init; }
     public KnowledgeExtractMeta? Meta { get; init; }
     public int LatencyMs { get; init; }
     public string? Backend { get; init; }
     public double Confidence { get; init; }
     public string? FailureCode { get; init; }
+    public string? FailureDetail { get; init; }
     public string? FailureMessage { get; init; }
     public IReadOnlyList<KnowledgeFact>? PartialFacts { get; init; }
 
@@ -255,12 +326,14 @@ public sealed class KnowledgeExtractResult
         string? playbookId = null,
         string? pageClass = null,
         int latencyMs = 0,
-        IReadOnlyList<KnowledgeFact>? partialFacts = null) =>
+        IReadOnlyList<KnowledgeFact>? partialFacts = null,
+        string? failureDetail = null) =>
         new()
         {
             Ok = false,
             Url = url,
             FailureCode = failureCode,
+            FailureDetail = failureDetail,
             FailureMessage = message,
             PlaybookId = playbookId,
             PageClass = pageClass,

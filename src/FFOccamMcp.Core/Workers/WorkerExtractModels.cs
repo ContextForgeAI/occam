@@ -64,6 +64,13 @@ public sealed class WorkerExtractResponse
     [JsonPropertyName("access")]
     public WorkerAccessEvidenceInfo? Access { get; init; }
 
+    // Next listing page (playbook pagination.next or rel=next). Absent = unknown, not "last page".
+    [JsonPropertyName("pagination")]
+    public WorkerPaginationInfo? Pagination { get; init; }
+
+    [JsonPropertyName("warnings")]
+    public string[]? Warnings { get; init; }
+
     [JsonPropertyName("screenshot")]
     public string? Screenshot { get; init; }
 
@@ -113,6 +120,16 @@ public sealed class WorkerAccessEvidenceInfo
 
     [JsonPropertyName("authentication_terminology")]
     public bool AuthenticationTerminology { get; init; }
+}
+
+public sealed class WorkerPaginationInfo
+{
+    [JsonPropertyName("next_url")]
+    public string NextUrl { get; init; } = "";
+
+    /// <summary><c>playbook</c> | <c>rel_next</c>.</summary>
+    [JsonPropertyName("source")]
+    public string Source { get; init; } = "";
 }
 
 public sealed class WorkerExtractMetaInfo
@@ -387,4 +404,5 @@ public sealed class WorkerExtractFixInfo
 [JsonSerializable(typeof(WorkerExtractFeedItemInfo[]))]
 [JsonSerializable(typeof(WorkerAccessEvidenceInfo))]
 [JsonSerializable(typeof(WorkerExtractMetaInfo))]
+[JsonSerializable(typeof(WorkerPaginationInfo))]
 internal partial class WorkerExtractJsonContext : JsonSerializerContext;
