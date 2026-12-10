@@ -20,3 +20,4 @@
 {"id":"golden-json-blocks","fixture":"article-boilerplate","expect_ok":true,"json_blocks":true,"min_blocks":4}
 {"id":"golden-json-blocks-browser","fixture":"article-boilerplate","backend":"browser","expect_ok":true,"json_blocks":true,"min_blocks":4}
 {"id":"golden-antibot-article","fixture":"article-about-antibot","expect_ok":true,"min_chars":2000,"must_contain":["How anti-bot challenge pages work","content length is the tell","429 Too Many Requests","The honest contract"]}
+{"id":"golden-kufar-pagination","fixture":"kufar-listing-p1","playbook_seed":"kufar.by","expect_ok":true,"expect_pagination_contains":"cursor="}

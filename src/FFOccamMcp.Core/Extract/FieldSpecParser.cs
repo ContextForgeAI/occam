@@ -7,6 +7,9 @@ public static class FieldSpecParser
     /// <summary>Reserved page-class key for the repeated block (owner decision: no <c>$</c> prefix).</summary>
     public const string RecordsKey = "records";
 
+    /// <summary>Reserved page-class key for self-verification assertions (WP9 / R2).</summary>
+    public const string AssertionsKey = "assertions";
+
     private enum FieldContext
     {
         Scalar,
@@ -49,6 +52,11 @@ public static class FieldSpecParser
             if (property.Name == RecordsKey)
             {
                 records = ParseRecords(property.Value);
+                continue;
+            }
+
+            if (property.Name == AssertionsKey)
+            {
                 continue;
             }
 

@@ -162,24 +162,13 @@ public static class PlaybookLinter
 
     private static readonly HashSet<string> AllowedAssertionKeys = new(StringComparer.Ordinal)
     {
-        "records_min", "unit_from", "range_from", "total_from", "empty_result",
+        "records_min", "unit_from", "range_from", "total_from", "empty_result", "page_classes",
     };
 
     private static void CheckAssertions(JsonElement root, List<PlaybookLintIssue> issues)
     {
-        if (!root.TryGetProperty("assertions", out var assertions))
-        {
-            return;
-        }
-
-        if (assertions.ValueKind != JsonValueKind.Object)
-        {
-            issues.Add(Error("assertions", "assertion_invalid", "assertions must be a JSON object."));
-            return;
-        }
-
-        // Collect all record field names declared anywhere in knowledge_schema.*.records.fields
-        var recordFields = new HashSet<string>(StringComparer.Ordinal);
+        var classCount = 0;
+        var allRecordFields = new HashSet<string>(StringComparer.Ordinal);
         if (root.TryGetProperty("knowledge_schema", out var ks) && ks.ValueKind == JsonValueKind.Object)
         {
             foreach (var cls in ks.EnumerateObject())
@@ -188,25 +177,86 @@ public static class PlaybookLinter
                 {
                     continue;
                 }
-                var holder = cls.Value.TryGetProperty("fields", out var fObj) && fObj.ValueKind == JsonValueKind.Object
-                    ? fObj
-                    : cls.Value;
-                if (holder.TryGetProperty("records", out var rec) && rec.ValueKind == JsonValueKind.Object
-                    && rec.TryGetProperty("fields", out var rf) && rf.ValueKind == JsonValueKind.Object)
+                classCount++;
+                var classFields = CollectRecordFields(cls.Value);
+                foreach (var f in classFields)
                 {
-                    foreach (var field in rf.EnumerateObject())
-                    {
-                        recordFields.Add(field.Name);
-                    }
+                    allRecordFields.Add(f);
+                }
+
+                if (cls.Value.TryGetProperty(FieldSpecParser.AssertionsKey, out var classAssertions))
+                {
+                    ValidateAssertionsObject($"knowledge_schema.{cls.Name}.assertions", classAssertions, classFields, allowPageClasses: false, issues);
                 }
             }
         }
 
+        if (!root.TryGetProperty(FieldSpecParser.AssertionsKey, out var rootAssertions))
+        {
+            return;
+        }
+
+        if (rootAssertions.ValueKind == JsonValueKind.Object && classCount > 1)
+        {
+            var hasScope = rootAssertions.TryGetProperty("page_classes", out var pc)
+                && pc.ValueKind == JsonValueKind.Array
+                && pc.GetArrayLength() > 0;
+            if (!hasScope)
+            {
+                issues.Add(Error("assertions.page_classes", "assertion_scope_ambiguous",
+                    "Root assertions with multiple knowledge_schema page classes must declare page_classes (or move assertions under the target page class)."));
+            }
+        }
+
+        ValidateAssertionsObject("assertions", rootAssertions, allRecordFields, allowPageClasses: true, issues);
+    }
+
+    private static HashSet<string> CollectRecordFields(JsonElement classObj)
+    {
+        var fields = new HashSet<string>(StringComparer.Ordinal);
+        var holder = classObj.TryGetProperty("fields", out var fObj) && fObj.ValueKind == JsonValueKind.Object
+            ? fObj
+            : classObj;
+        if (holder.TryGetProperty("records", out var rec) && rec.ValueKind == JsonValueKind.Object
+            && rec.TryGetProperty("fields", out var rf) && rf.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var field in rf.EnumerateObject())
+            {
+                fields.Add(field.Name);
+            }
+        }
+        return fields;
+    }
+
+    private static void ValidateAssertionsObject(
+        string prefix,
+        JsonElement assertions,
+        HashSet<string> recordFields,
+        bool allowPageClasses,
+        List<PlaybookLintIssue> issues)
+    {
+        if (assertions.ValueKind != JsonValueKind.Object)
+        {
+            issues.Add(Error(prefix, "assertion_invalid", "assertions must be a JSON object."));
+            return;
+        }
+
         foreach (var entry in assertions.EnumerateObject())
         {
-            if (!AllowedAssertionKeys.Contains(entry.Name))
+            if (!AllowedAssertionKeys.Contains(entry.Name) || (entry.Name == "page_classes" && !allowPageClasses))
             {
-                issues.Add(Error($"assertions.{entry.Name}", "assertion_unknown_key", $"Unknown assertion key \"{entry.Name}\"."));
+                issues.Add(Error($"{prefix}.{entry.Name}", "assertion_unknown_key", $"Unknown assertion key \"{entry.Name}\"."));
+                continue;
+            }
+
+            if (entry.Name == "page_classes")
+            {
+                if (entry.Value.ValueKind != JsonValueKind.Array
+                    || entry.Value.GetArrayLength() == 0
+                    || entry.Value.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(e.GetString())))
+                {
+                    issues.Add(Error($"{prefix}.page_classes", "assertion_invalid", "page_classes must be a non-empty array of page class names."));
+                }
                 continue;
             }
 
@@ -214,14 +264,14 @@ public static class PlaybookLinter
             {
                 if (entry.Value.ValueKind != JsonValueKind.Number)
                 {
-                    issues.Add(Error("assertions.records_min", "assertion_invalid", "records_min must be a number."));
+                    issues.Add(Error($"{prefix}.records_min", "assertion_invalid", "records_min must be a number."));
                 }
                 continue;
             }
 
             if (entry.Value.ValueKind != JsonValueKind.Object)
             {
-                issues.Add(Error($"assertions.{entry.Name}", "assertion_invalid", $"{entry.Name} must be an object."));
+                issues.Add(Error($"{prefix}.{entry.Name}", "assertion_invalid", $"{entry.Name} must be an object."));
                 continue;
             }
 
@@ -230,7 +280,7 @@ public static class PlaybookLinter
                 var field = GetString(entry.Value, "field");
                 if (string.IsNullOrWhiteSpace(field) || (recordFields.Count > 0 && !recordFields.Contains(field)))
                 {
-                    issues.Add(Error($"assertions.{entry.Name}.field", "assertion_field_missing",
+                    issues.Add(Error($"{prefix}.{entry.Name}.field", "assertion_field_missing",
                         $"Assertion field \"{field}\" is not declared in records.fields."));
                 }
             }
@@ -240,7 +290,7 @@ public static class PlaybookLinter
                 if (string.IsNullOrWhiteSpace(GetString(entry.Value, "min_path"))
                     || string.IsNullOrWhiteSpace(GetString(entry.Value, "max_path")))
                 {
-                    issues.Add(Error("assertions.range_from", "assertion_range_paths_missing",
+                    issues.Add(Error($"{prefix}.range_from", "assertion_range_paths_missing",
                         "range_from requires both min_path and max_path."));
                 }
             }
@@ -258,6 +308,11 @@ public static class PlaybookLinter
         var before = issues.Count(i => i.Severity == "error");
         foreach (var field in schemaClass.Value.EnumerateObject())
         {
+            if (field.Name == FieldSpecParser.AssertionsKey)
+            {
+                continue;
+            }
+
             if (field.Name != FieldSpecParser.RecordsKey)
             {
                 CheckFieldSpec($"{prefix}.{field.Name}", field.Value, requirePath: false, issues);

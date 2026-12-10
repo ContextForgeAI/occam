@@ -129,6 +129,10 @@ internal static class L4GenomeRunner
                         k7Total++;
                         RunK8sExtract(entry, extractService, assert, liveNetwork, ref k7Pass);
                         break;
+                    case "genome-pilot-kufar-extract":
+                        k7Total++;
+                        RunKufarSeedExtract(entry, extractService, localTemp, assert, ref k7Pass);
+                        break;
                     default:
                         assert($"l4 pilot/{entry.Id} known", false);
                         break;
@@ -347,6 +351,71 @@ internal static class L4GenomeRunner
             && !string.IsNullOrWhiteSpace(titleFact?.Value))
         {
             k7Pass++;
+        }
+    }
+
+    private static void RunKufarSeedExtract(
+        L4GenomeCase entry,
+        KnowledgeExtractService extractService,
+        string localTemp,
+        Action<string, bool> assert,
+        ref int k7Pass)
+    {
+        var savedPrivate = Environment.GetEnvironmentVariable("OCCAM_ALLOW_PRIVATE_URLS");
+        Environment.SetEnvironmentVariable("OCCAM_ALLOW_PRIVATE_URLS", "1");
+        System.Diagnostics.Process? fixtureProcess = null;
+        string? hostPlaybookFile = null;
+        try
+        {
+            var fixture = L9GoldenRunner.StartGoldenFixtureProcess().GetAwaiter().GetResult();
+            fixtureProcess = fixture.Process;
+            if (fixture.Url is null)
+            {
+                assert($"l4 pilot/{entry.Id} fixture started", false);
+                return;
+            }
+
+            var url = $"{fixture.Url.TrimEnd('/')}/l/kufar-listing-p1";
+            var host = new Uri(url).Host;
+            var home = WorkerPaths.ResolveOccamHome() ?? Directory.GetCurrentDirectory();
+            var seedPath = Path.Combine(home, "profiles", "playbooks", "seeds", "kufar.by.seed.json");
+            var seedJson = File.ReadAllText(seedPath)
+                .Replace("\"id\": \"kufar.by\"", $"\"id\": \"{host}\"", StringComparison.Ordinal)
+                .Replace("[\"kufar.by\"]", $"[\"{host}\"]", StringComparison.Ordinal);
+            hostPlaybookFile = Path.Combine(localTemp, $"{host}.json");
+            File.WriteAllText(hostPlaybookFile, seedJson);
+
+            var services = new ServiceCollection();
+            services.AddOccamCore();
+            using var sp = services.BuildServiceProvider();
+            var freshExtract = sp.GetRequiredService<KnowledgeExtractService>();
+
+            var result = freshExtract.Extract(url, OccamBackendPolicy.Http);
+            var ok = result.Ok
+                && result.PageClass == "listing"
+                && result.RecordCount == 5
+                && result.DeclaredTotal == 8
+                && result.Pagination is { Source: "playbook" } pag
+                && pag.NextUrl.Contains("cursor=", StringComparison.Ordinal);
+            assert($"l4 pilot/{entry.Id} extract ok (5 records, declaredTotal=8, cursor=; got ok={result.Ok}, code={result.FailureCode}, count={result.RecordCount})", ok);
+            if (ok)
+            {
+                k7Pass++;
+            }
+        }
+        finally
+        {
+            if (hostPlaybookFile is not null && File.Exists(hostPlaybookFile))
+            {
+                try { File.Delete(hostPlaybookFile); } catch { }
+            }
+            if (fixtureProcess is { HasExited: false })
+            {
+                try { fixtureProcess.Kill(entireProcessTree: true); } catch { }
+            }
+            Environment.SetEnvironmentVariable(
+                "OCCAM_ALLOW_PRIVATE_URLS",
+                string.IsNullOrWhiteSpace(savedPrivate) ? null : savedPrivate);
         }
     }
 

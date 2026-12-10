@@ -155,6 +155,32 @@ public static class ListingRecordsUnitTests
         assert("wp9/lint assertion missing field is error", badField.Issues.Any(i => i.Code == "assertion_field_missing"));
         var badRange = PlaybookLinter.Lint(WithAssertions("""{"range_from":{"selector":"script","attr":"json","min_path":"a","field":"price"}}"""));
         assert("wp9/lint range_from missing max_path is error", badRange.Issues.Any(i => i.Code == "assertion_range_paths_missing"));
+
+        // R2: multi-class playbook with unscoped root assertions is a lint error; item class is not subject to listing assertions
+        const string multiClassAmbiguous = """
+        {"schema_version":"1.0","id":"x.com","hosts":["x.com"],"meta":{"title":"t"},"extract":{"contentSelectors":["main"]},"agent_notes":"n",
+         "genome":{"page_classes":{"listing":"/l/*","item":"/item/*"}},
+         "knowledge_schema":{"listing":{"records":{"source":{"base_selector":"article"},"key":"id","fields":{"id":{"selector":".id"}}}},"item":{"title":{"selector":"h1"}}},
+         "assertions":{"records_min":1}}
+        """;
+        var ambig = PlaybookLinter.Lint(multiClassAmbiguous);
+        assert("r2/lint ambiguous root assertions across multiple classes is error",
+            !ambig.AgentReady && ambig.Issues.Any(i => i.Code == "assertion_scope_ambiguous"));
+
+        const string multiClassScoped = """
+        {"schema_version":"1.0","id":"x.com","hosts":["x.com"],"meta":{"title":"t"},"extract":{"contentSelectors":["main"]},"agent_notes":"n",
+         "genome":{"page_classes":{"listing":"/l/*","item":"/item/*"}},
+         "knowledge_schema":{"listing":{"records":{"source":{"base_selector":"article"},"key":"id","fields":{"id":{"selector":".id"}}},"assertions":{"records_min":1}},"item":{"title":{"selector":"h1"}}}}
+        """;
+        var scopedLint = PlaybookLinter.Lint(multiClassScoped);
+        assert("r2/lint class-scoped assertions ready", scopedLint is { Grade: "ready", Errors: 0 });
+        using var scopedDoc = JsonDocument.Parse(multiClassScoped);
+        assert("r2/item-class URL does not inherit listing records_min",
+            KnowledgeSchemaPlanner.TryMatch(scopedDoc.RootElement, "https://x.com/item/123", out var itemMatch, out _)
+            && KnowledgeExtractService.ResolveAssertionsForClass(scopedDoc.RootElement, itemMatch!) is null);
+        assert("r2/listing-class URL receives listing assertions",
+            KnowledgeSchemaPlanner.TryMatch(scopedDoc.RootElement, "https://x.com/l/cards", out var listMatch, out _)
+            && KnowledgeExtractService.ResolveAssertionsForClass(scopedDoc.RootElement, listMatch!) is not null);
     }
 
     private const string PaginationJson = """
@@ -194,13 +220,17 @@ public static class ListingRecordsUnitTests
             }
 
             Environment.SetEnvironmentVariable("OCCAM_ALLOW_PRIVATE_URLS", "1");
-            using var doc = JsonDocument.Parse(ListingSchema);
-            var plan = FieldSpecParser.ParseFromSchemaFields(doc.RootElement);
-            using var paginationDoc = JsonDocument.Parse(PaginationJson);
-            using var kufarSeedDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(WorkerPaths.ResolveOccamHome()!, "profiles", "playbooks", "seeds", "kufar.by.seed.json")));
-            var kufarAssertions = kufarSeedDoc.RootElement.GetProperty("assertions");
-            var p1Url = $"{fixture.Url.TrimEnd('/')}/kufar-listing-p1";
-            var extract = new CssExtractWorker(paths).Extract(p1Url, plan, pagination: paginationDoc.RootElement, assertions: kufarAssertions);
+            // Step 1: extract p1/p2 using the REAL profiles/playbooks/seeds/kufar.by.seed.json
+            var kufarSeedPath = Path.Combine(WorkerPaths.ResolveOccamHome()!, "profiles", "playbooks", "seeds", "kufar.by.seed.json");
+            var kufarSeedJson = File.ReadAllText(kufarSeedPath);
+            using var kufarSeedDoc = JsonDocument.Parse(kufarSeedJson);
+            var listingClass = kufarSeedDoc.RootElement.GetProperty("knowledge_schema").GetProperty("listing");
+            var plan = FieldSpecParser.ParseFromSchemaFields(listingClass);
+            var kufarPagination = kufarSeedDoc.RootElement.GetProperty("pagination");
+            var kufarAssertions = listingClass.GetProperty("assertions");
+
+            var p1Url = $"{fixture.Url.TrimEnd('/')}/l/kufar-listing-p1";
+            var extract = new CssExtractWorker(paths).Extract(p1Url, plan, pagination: kufarPagination, assertions: kufarAssertions);
             assert($"records/worker ok ({extract.FailureCode ?? "-"}: {extract.FailureMessage ?? "-"})", extract.Ok);
             if (!extract.Ok || extract.Records is not { ValueKind: JsonValueKind.Array } records)
             {
@@ -214,10 +244,17 @@ public static class ListingRecordsUnitTests
                 first.GetProperty("price") is { ValueKind: JsonValueKind.Number } price && price.GetDecimal() == 1300m);
             assert("records/first usd 428.51", first.GetProperty("price_usd_equiv").GetDecimal() == 428.51m);
             assert("records/id is a string", first.GetProperty("id") is { ValueKind: JsonValueKind.String } id && id.GetString() == "1099704878");
-            assert("records/negotiable price is null", records[2].GetProperty("price").ValueKind == JsonValueKind.Null);
-            assert("records/decimal price 2073.34", records[3].GetProperty("price").GetDecimal() == 2073.34m);
+            decimal?[] expectedP1Prices = [1300m, 1250m, null, 2073.34m, 680m];
+            var p1PricesMatch = records.GetArrayLength() == expectedP1Prices.Length
+                && Enumerable.Range(0, expectedP1Prices.Length).All(i =>
+                {
+                    var el = records[i].GetProperty("price");
+                    return expectedP1Prices[i] is null
+                        ? el.ValueKind == JsonValueKind.Null
+                        : el.ValueKind == JsonValueKind.Number && el.GetDecimal() == expectedP1Prices[i];
+                });
+            assert("records/p1 prices exact [1300,1250,null,2073.34,680]", p1PricesMatch);
             assert("records/flat record has no price_byn", !first.TryGetProperty("price_byn", out _));
-            assert("records/scalar total", extract.Data.GetProperty("total").GetInt32() == 8);
             assert("records/no warnings on clean fixture", extract.Warnings is null);
             assert("wp9/declaredTotal from fixture JSON-LD", extract.DeclaredTotal == 8);
             assert("pagination/p1 nextUrl from playbook",
@@ -225,7 +262,7 @@ public static class ListingRecordsUnitTests
                 && next.NextUrl.StartsWith(p1Url + "?cursor=", StringComparison.Ordinal));
 
             // WP9: ×100 variant (divide:100 removed) fails with playbook_assertion_failed
-            using var badScaleDoc = JsonDocument.Parse(ListingSchema.Replace("\"divide:100\"", "\"trim\"", StringComparison.Ordinal));
+            using var badScaleDoc = JsonDocument.Parse(listingClass.GetRawText().Replace("\"divide:100\"", "\"trim\"", StringComparison.Ordinal));
             var badScalePlan = FieldSpecParser.ParseFromSchemaFields(badScaleDoc.RootElement);
             var badScaleExtract = new CssExtractWorker(paths).Extract(p1Url, badScalePlan, assertions: kufarAssertions);
             assert("wp9/x100 variant fails playbook_assertion_failed",
@@ -234,8 +271,13 @@ public static class ListingRecordsUnitTests
                 && badScaleExtract.FailureDetail == "price_out_of_declared_range");
 
             var last = new CssExtractWorker(paths).Extract(
-                $"{fixture.Url.TrimEnd('/')}/kufar-listing-p2", plan, pagination: paginationDoc.RootElement);
-            assert("pagination/p2 (no next token) omits pagination", last.Ok && last.Pagination is null);
+                $"{fixture.Url.TrimEnd('/')}/l/kufar-listing-p2", plan, pagination: kufarPagination, assertions: kufarAssertions);
+            assert("pagination/p2 (4 records, no pagination)",
+                last.Ok && last.Pagination is null && last.Records is { ValueKind: JsonValueKind.Array } p2Arr && p2Arr.GetArrayLength() == 4);
+            var unionIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var r in records.EnumerateArray()) unionIds.Add(r.GetProperty("id").GetString()!);
+            foreach (var r in last.Records!.Value.EnumerateArray()) unionIds.Add(r.GetProperty("id").GetString()!);
+            assert("records/p1+p2 dedupe yields 8 unique", unionIds.Count == 8);
 
             var wire = JsonSerializer.Serialize(
                 OccamExtractKnowledgeResponseMapper.MapSuccess(new KnowledgeExtractResult
@@ -274,9 +316,9 @@ public static class ListingRecordsUnitTests
                 var host = new Uri(p1Url).Host;
                 File.WriteAllText(
                     Path.Combine(localRoot, $"{host}.json"),
-                    $$"""
-                    {"schema_version":"1.0","id":"{{host}}","hosts":["{{host}}"],"extract":{"contentSelectors":["main"]},"pagination":{{PaginationJson}}}
-                    """);
+                    kufarSeedJson
+                        .Replace("\"id\": \"kufar.by\"", $"\"id\": \"{host}\"", StringComparison.Ordinal)
+                        .Replace("[\"kufar.by\"]", $"[\"{host}\"]", StringComparison.Ordinal));
                 PlaybookPaths.LocalRootOverrideForTests = localRoot;
 
                 var services = new ServiceCollection();
@@ -301,6 +343,37 @@ public static class ListingRecordsUnitTests
                     CancellationToken.None).GetAwaiter().GetResult();
                 assert("pagination/transcode playbook_policy=off omits playbook pagination",
                     offOutcome.Ok && offOutcome.Pagination is null);
+
+                // Step 2: real CrawlService → KnowledgeExtractService DI chain (p1 → ?cursor= → p2, 8 unique)
+                var realCrawl = new CrawlService(
+                    sp.GetRequiredService<MapService>(),
+                    pipeline,
+                    sp.GetRequiredService<KnowledgeExtractService>())
+                {
+                    PolitenessDelayMs = 0,
+                };
+                var chain = realCrawl.CrawlAsync(
+                    p1Url, null, 5, 32, "sitemap", OccamBackendPolicy.Http,
+                    null, true, null, null, "auto", false, CancellationToken.None,
+                    follow: "pagination", output: "records").GetAwaiter().GetResult();
+                assert($"wp5/real DI chain p1->p2 ok (8 unique, deduped 1, complete=true; got ok={chain.Ok}, count={chain.RecordCount}, deduped={chain.RecordsDeduped}, complete={chain.Complete})",
+                    chain.Ok && chain.RecordCount == 8 && chain.RecordsDeduped == 1 && chain.DeclaredTotal == 8 && chain.Complete == true && chain.Pages.Count == 0);
+
+                // R1: unknown filter field fails BEFORE first fetch
+                var badFilter = realCrawl.CrawlAsync(
+                    p1Url, null, 5, 32, "sitemap", OccamBackendPolicy.Http,
+                    null, true, null, null, "auto", false, CancellationToken.None,
+                    follow: "pagination", output: "records", filters: """{"bogus_field":{"lte":100}}""").GetAwaiter().GetResult();
+                assert("r1/unknown filter field rejected before first fetch",
+                    !badFilter.Ok && badFilter.FailureCode == "invalid_arguments" && badFilter.Requested == 0);
+
+                // R3: output=records with playbook_policy=off → invalid_arguments
+                var recordsOff = realCrawl.CrawlAsync(
+                    p1Url, null, 5, 32, "sitemap", OccamBackendPolicy.Http,
+                    null, true, null, null, "off", false, CancellationToken.None,
+                    follow: "pagination", output: "records").GetAwaiter().GetResult();
+                assert("r3/output=records with playbook_policy=off is invalid_arguments",
+                    !recordsOff.Ok && recordsOff.FailureCode == "invalid_arguments");
             }
             finally
             {
@@ -427,6 +500,42 @@ public static class ListingRecordsUnitTests
             null, true, null, null, "auto", false, CancellationToken.None,
             follow: "pagination", output: "records").GetAwaiter().GetResult();
         assert("wp5/complete true when unique == declaredTotal", done.Ok && done.Complete == true && done.DeclaredTotal == 3 && done.Pages.Count == 0);
+
+        // R4: empty:true only when site-declared empty_result matches AND unique == 0 across the crawl
+        using var emptyArr = JsonDocument.Parse("[]");
+        var crawlEmpty = new CrawlService(mapService, pipeline)
+        {
+            PolitenessDelayMs = 0,
+            ExtractOverrideForTests = (u, _, _) => Task.FromResult(new KnowledgeExtractResult
+            {
+                Ok = true, Url = u, RecordKey = "id", Records = emptyArr.RootElement, Empty = true,
+            }),
+        };
+        var emptyOutcome = crawlEmpty.CrawlAsync(
+            "https://shop.example/empty", null, 5, 32, "sitemap", OccamBackendPolicy.Http,
+            null, true, null, null, "auto", false, CancellationToken.None,
+            follow: "pagination", output: "records").GetAwaiter().GetResult();
+        assert("r4/empty:true when empty_result matched and unique==0", emptyOutcome.Ok && emptyOutcome.Empty == true && emptyOutcome.RecordCount == 0);
+
+        var crawlMixedEmpty = new CrawlService(mapService, pipeline)
+        {
+            PolitenessDelayMs = 0,
+            ExtractOverrideForTests = (u, _, _) => u.EndsWith("p1", StringComparison.Ordinal)
+                ? Task.FromResult(new KnowledgeExtractResult
+                {
+                    Ok = true, Url = u, RecordKey = "id", Records = p1Json.RootElement,
+                    Pagination = new WorkerPaginationInfo { NextUrl = "https://shop.example/p2", Source = "playbook" },
+                })
+                : Task.FromResult(new KnowledgeExtractResult
+                {
+                    Ok = true, Url = u, RecordKey = "id", Records = emptyArr.RootElement, Empty = true,
+                }),
+        };
+        var mixedOutcome = crawlMixedEmpty.CrawlAsync(
+            "https://shop.example/p1", null, 5, 32, "sitemap", OccamBackendPolicy.Http,
+            null, true, null, null, "auto", false, CancellationToken.None,
+            follow: "pagination", output: "records").GetAwaiter().GetResult();
+        assert("r4/empty omitted when unique>0 across crawl", mixedOutcome.Ok && mixedOutcome.Empty is null && mixedOutcome.RecordCount == 3);
     }
 
     private static string? ParseThrows(string json)

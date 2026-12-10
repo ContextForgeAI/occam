@@ -14,7 +14,7 @@
   },
   "genome": {
     "page_classes": {
-      "listing": "/l/"
+      "listing": "/l/*"
     }
   },
   "knowledge_schema": {
@@ -36,6 +36,33 @@
             "area": { "path": "ad_parameters[p=area].vl", "transforms": ["trim"] },
             "listed_at": { "path": "list_time", "transforms": ["parse_date"] }
           }
+        },
+        "assertions": {
+          "records_min": 1,
+          "unit_from": {
+            "selector": "script[type='application/ld+json']",
+            "attr": "json",
+            "path": "offers.priceCurrency",
+            "field": "price"
+          },
+          "range_from": {
+            "selector": "script[type='application/ld+json']",
+            "attr": "json",
+            "min_path": "offers.lowPrice",
+            "max_path": "offers.highPrice",
+            "field": "price"
+          },
+          "total_from": {
+            "selector": "script[type='application/ld+json']",
+            "attr": "json",
+            "path": "offers.offerCount"
+          },
+          "empty_result": {
+            "selector": "script#__NEXT_DATA__",
+            "attr": "json",
+            "path": "props.initialState.listing.total",
+            "equals": 0
+          }
         }
     }
   },
@@ -45,33 +72,6 @@
       "attr": "json",
       "path": "props.initialState.listing.pagination[label=next].token",
       "param": "cursor"
-    }
-  },
-  "assertions": {
-    "records_min": 1,
-    "unit_from": {
-      "selector": "script[type='application/ld+json']",
-      "attr": "json",
-      "path": "offers.priceCurrency",
-      "field": "price"
-    },
-    "range_from": {
-      "selector": "script[type='application/ld+json']",
-      "attr": "json",
-      "min_path": "offers.lowPrice",
-      "max_path": "offers.highPrice",
-      "field": "price"
-    },
-    "total_from": {
-      "selector": "script[type='application/ld+json']",
-      "attr": "json",
-      "path": "offers.offerCount"
-    },
-    "empty_result": {
-      "selector": "script#__NEXT_DATA__",
-      "attr": "json",
-      "path": "props.initialState.listing.total",
-      "equals": 0
     }
   },
   "agent_notes": "Prices returned by Occam records/facts are final amounts in the stated unit (BYN). Do not convert them. Prefer Occam records over raw page JSON. Use occam_crawl follow=pagination output=records for multi-page searches."

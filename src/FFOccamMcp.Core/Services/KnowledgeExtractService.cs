@@ -108,11 +108,7 @@ public sealed class KnowledgeExtractService(
                 && paginationNode.ValueKind == JsonValueKind.Object
                     ? paginationNode
                     : null;
-            JsonElement? assertions = playbookRoot.ValueKind == JsonValueKind.Object
-                && playbookRoot.TryGetProperty("assertions", out var assertionsNode)
-                && assertionsNode.ValueKind == JsonValueKind.Object
-                    ? assertionsNode
-                    : null;
+            JsonElement? assertions = ResolveAssertionsForClass(playbookRoot, schemaMatch);
 
             var extract = cssExtractWorker.Extract(
                 url.Trim(),
@@ -181,6 +177,82 @@ public sealed class KnowledgeExtractService(
                 LatencyMs = extract.LatencyMs,
                 Backend = extract.Backend,
             };
+        }
+    }
+
+    internal static JsonElement? ResolveAssertionsForClass(JsonElement playbookRoot, KnowledgeSchemaMatch schemaMatch)
+    {
+        if (schemaMatch.SchemaFields.ValueKind == JsonValueKind.Object
+            && schemaMatch.SchemaFields.TryGetProperty(FieldSpecParser.AssertionsKey, out var classAssertions)
+            && classAssertions.ValueKind == JsonValueKind.Object)
+        {
+            return classAssertions;
+        }
+
+        if (playbookRoot.ValueKind != JsonValueKind.Object
+            || !playbookRoot.TryGetProperty(FieldSpecParser.AssertionsKey, out var rootAssertions)
+            || rootAssertions.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (rootAssertions.TryGetProperty("page_classes", out var pageClasses) && pageClasses.ValueKind == JsonValueKind.Array)
+        {
+            var matched = false;
+            foreach (var entry in pageClasses.EnumerateArray())
+            {
+                if (entry.ValueKind == JsonValueKind.String
+                    && string.Equals(entry.GetString(), schemaMatch.PageClass, StringComparison.Ordinal))
+                {
+                    matched = true;
+                    break;
+                }
+            }
+
+            return matched ? rootAssertions : null;
+        }
+
+        return rootAssertions;
+    }
+
+    internal bool TryResolveRecordFields(string url, out HashSet<string> fieldNames)
+    {
+        fieldNames = new HashSet<string>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        var resolved = playbookSeedResolver.ResolveExtended(new PlaybookResolveOptions(url.Trim()));
+        if (!resolved.Ok || string.IsNullOrWhiteSpace(resolved.RawWinningPlaybookJson))
+        {
+            return false;
+        }
+
+        var playbookRoot = PlaybookGenomeMerger.ParseRoot(resolved.RawWinningPlaybookJson);
+        if (!KnowledgeSchemaPlanner.TryMatch(playbookRoot, url.Trim(), out var schemaMatch, out _) || schemaMatch is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var plan = FieldSpecParser.ParseFromSchemaFields(schemaMatch.SchemaFields);
+            if (plan.Records is null)
+            {
+                return false;
+            }
+
+            foreach (var key in plan.Records.Fields.Keys)
+            {
+                fieldNames.Add(key);
+            }
+
+            return fieldNames.Count > 0;
+        }
+        catch (ArgumentException)
+        {
+            return false;
         }
     }
 

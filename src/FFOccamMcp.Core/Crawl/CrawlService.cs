@@ -80,6 +80,11 @@ public sealed class CrawlService(
             return CrawlOutcome.Fail(seedUrl ?? "", "invalid_arguments", "output must be \"pages\" or \"records\".");
         }
 
+        if (normalizedOutput == "records" && !Playbooks.PlaybookPolicy.ShouldApply(playbookPolicy))
+        {
+            return CrawlOutcome.Fail(seedUrl ?? "", "invalid_arguments", "output=\"records\" cannot be used with playbook_policy=\"off\".");
+        }
+
         if (!string.IsNullOrWhiteSpace(filters) && normalizedOutput != "records")
         {
             return CrawlOutcome.Fail(seedUrl ?? "", "invalid_arguments", "filters requires output=\"records\".");
@@ -284,8 +289,19 @@ public sealed class CrawlService(
         string? recordKey = null;
         Dictionary<string, OccamRecordFieldSchemaInfo>? recordSchema = null;
         int? declaredTotal = null;
-        bool? empty = null;
+        var siteEmptyMatched = false;
         var recordsDeduped = 0;
+
+        // R1: validate filter field names against the resolved schema BEFORE the first fetch.
+        if (output == "records" && filterSet is not null && ExtractOverrideForTests is null && extractService is not null
+            && !string.IsNullOrWhiteSpace(currentUrl)
+            && extractService.TryResolveRecordFields(currentUrl, out var resolvedRecordFields))
+        {
+            if (!filterSet.ValidateFields(resolvedRecordFields, out var preflightFieldError))
+            {
+                return CrawlOutcome.Fail(seed, "invalid_arguments", preflightFieldError ?? "Unknown filter field.");
+            }
+        }
         var succeeded = 0;
         var failed = 0;
         var requested = 0;
@@ -352,9 +368,9 @@ public sealed class CrawlService(
                     declaredTotal = extractResult.DeclaredTotal.Value;
                 }
 
-                if (extractResult.Empty == true && succeeded == 1)
+                if (extractResult.Empty == true)
                 {
-                    empty = true;
+                    siteEmptyMatched = true;
                 }
 
                 recordKey ??= extractResult.RecordKey;
@@ -509,7 +525,7 @@ public sealed class CrawlService(
                 RecordsFilteredOut: filterSet is not null ? filteredOut : null,
                 RecordSchema: recordSchema,
                 DeclaredTotal: declaredTotal,
-                Empty: empty,
+                Empty: siteEmptyMatched && uniqueBeforeFilters == 0 ? true : null,
                 Warnings: warnings.Count > 0 ? [.. warnings] : null);
         }
 
