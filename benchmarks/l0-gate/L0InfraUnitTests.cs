@@ -607,6 +607,7 @@ internal static class L0InfraUnitTests
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "pagination-next.selftest.mjs"), "pagination next selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "pagination-transcode.selftest.mjs"), "transcode pagination selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "stage-timings.selftest.mjs"), "stage timings selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "http-daemon-overlay.selftest.mjs"), "http daemon overlay isolation selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "field-transforms.selftest.mjs"), "css-extract field transforms selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "css-schema-records.selftest.mjs"), "css-extract records selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "playbook-assertions.selftest.mjs"), "playbook assertions selftest");

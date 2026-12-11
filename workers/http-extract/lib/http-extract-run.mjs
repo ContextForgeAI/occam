@@ -115,8 +115,8 @@ function validateFinalUrl(url, started) {
  */
 export async function runHttpExtract(options) {
   const result = await runHttpExtractCore(options);
-  // A3: honest provenance — stamp overlay_applied on success when the argv overlay matched this host.
-  // HTTP overlays always run one-shot (the daemon-skip guard), so the argv global is the source here.
+  // A3: honest provenance — stamp overlay_applied on success when the active overlay (per-request
+  // AsyncLocalStorage in daemon mode, or argv global in one-shot mode) matched this host.
   if (result && typeof result === "object" && result.ok) {
     result.overlay_applied = wasOverlayApplied(result?.url?.final ?? options.url);
   }

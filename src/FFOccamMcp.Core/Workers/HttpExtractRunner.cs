@@ -23,6 +23,28 @@ public sealed class HttpExtractRunner : IHttpExtractRunner
 
     private bool SkipDaemonForRotation => _proxyRotation.IsConfigured;
 
+    private static string? ResolveOverlayJson(ExtractOptions options)
+    {
+        if (!string.IsNullOrWhiteSpace(options.PlaybookOverlayJson))
+        {
+            return options.PlaybookOverlayJson;
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.PlaybookOverlayPath) && File.Exists(options.PlaybookOverlayPath))
+        {
+            try
+            {
+                return File.ReadAllText(options.PlaybookOverlayPath);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     public async ValueTask<ExtractRunResult> RunAsync(
         string scriptPath,
         ExtractOptions options,
@@ -40,18 +62,22 @@ public sealed class HttpExtractRunner : IHttpExtractRunner
         var forceRecycle = options.ForceRecycle || lifecycle.ConsumeRecyclePending();
         lifecycle.OnRunStarted();
 
-        // Try daemon first if not skipped
+        // Try daemon first if not skipped. Playbook overlays travel inline per-request via
+        // PlaybookOverlayJson (with AsyncLocalStorage isolation in http-daemon.mjs), so overlay
+        // extracts keep warm-daemon latency without leaking state between requests.
         if (!SkipDaemonForRotation
-            && string.IsNullOrWhiteSpace(options.PlaybookOverlayPath)
             && !HttpExtractRoutingScope.PreferOneShot
             && HttpDaemonHost.TryEnsureRunning(_workerPaths))
         {
+            var overlayJson = ResolveOverlayJson(options);
             var daemonResult = HttpDaemonClient.TryExtract(
                 options.Url,
                 timeoutMs,
                 forceRecycle,
                 options.HeadersFile,
                 options.Features,
+                overlayJson,
+                options.PlaybookOverlayStrict,
                 cancellationToken);
 
             if (daemonResult is not null)

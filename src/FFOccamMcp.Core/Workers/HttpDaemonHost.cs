@@ -227,6 +227,8 @@ internal static class HttpDaemonClient
         bool forceRecycle,
         string? headersFile,
         string? features,
+        string? playbookOverlayJson,
+        bool playbookOverlayStrict,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -252,6 +254,8 @@ internal static class HttpDaemonClient
                 ForceRecycle = forceRecycle,
                 HeadersFile = headersFile,
                 Features = features,
+                PlaybookOverlayJson = playbookOverlayJson,
+                PlaybookOverlayStrict = playbookOverlayStrict,
             };
 
             var json = JsonSerializer.Serialize(request, HttpDaemonJsonContext.Default.HttpDaemonExtractRequest);
@@ -311,6 +315,13 @@ internal sealed class HttpDaemonExtractRequest
 
     [JsonPropertyName("features")]
     public string? Features { get; init; }
+
+    [JsonPropertyName("playbook_overlay_json")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PlaybookOverlayJson { get; init; }
+
+    [JsonPropertyName("playbook_overlay_strict")]
+    public bool PlaybookOverlayStrict { get; init; }
 }
 
 [JsonSerializable(typeof(HttpDaemonExtractRequest))]

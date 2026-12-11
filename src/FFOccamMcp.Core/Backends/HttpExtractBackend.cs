@@ -23,6 +23,7 @@ public sealed class HttpExtractBackend(IHttpExtractRunner runner, WorkerPaths wo
             StorageStateFile: OccamMcp.Core.Session.FetchHeadersScope.ActiveStorageStatePath,
             PlaybookOverlayPath: OccamMcp.Core.Playbooks.PlaybookVerifyScope.ActivePath,
             PlaybookOverlayStrict: OccamMcp.Core.Playbooks.PlaybookVerifyScope.ActiveStrict,
+            PlaybookOverlayJson: OccamMcp.Core.Playbooks.PlaybookVerifyScope.ActiveJson,
             Features: features);
         return await runner.RunAsync(workerPaths.HttpExtractScript!, options, DefaultHttpTimeoutMs, cancellationToken).ConfigureAwait(false);
     }
