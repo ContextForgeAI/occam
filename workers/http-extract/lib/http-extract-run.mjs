@@ -23,7 +23,8 @@ import {
   resolveMaxResponseBytes,
   ResponseTooLargeError,
 } from "../../shared/lib/response-body-cap.mjs";
-import { isPrivateIp, isPrivateUrlBlocked, shouldSkipPrivateIpCheck, resolveAndValidateHost, createPinnedDispatcher, pinnedDispatcherForUrl, SsrfBlockedError } from "../../shared/lib/private-ip.mjs";
+import { isPrivateIp, isPrivateUrlBlocked, shouldSkipPrivateIpCheck, resolveAndValidateHost, createPinnedDispatcher, pinnedDispatcherForUrl } from "../../shared/lib/private-ip.mjs";
+import { classifyPinSetupError } from "./pin-error-classifier.mjs";
 import { runPlugins } from "../../shared/lib/plugins-runner.mjs";
 import { collectBlocks } from "../../shared/lib/dom-blocks.mjs";
 import { collectTables } from "../../shared/lib/dom-tables.mjs";
@@ -177,10 +178,12 @@ async function runHttpExtractCore(options) {
         const records = await resolveAndValidateHost(pinnedHost, { allowPrivate });
         pinnedDispatcher = await createPinnedDispatcher(pinnedHost, records, { allowPrivate });
       } catch (error) {
+        const classified = classifyPinSetupError(error);
         return {
           ok: false,
           backend: "node_readability_turndown",
-          failure: error instanceof SsrfBlockedError ? error.failure : "dns_resolution_failed",
+          failure: classified.failure,
+          ...(classified.reason ? { reason: classified.reason } : {}),
           latency_ms: Math.round(performance.now() - started),
         };
       }
@@ -272,10 +275,12 @@ async function runHttpExtractCore(options) {
         try {
           refreshDispatcher = await pinnedDispatcherForUrl(refreshTarget);
         } catch (error) {
+          const classified = classifyPinSetupError(error);
           return {
             ok: false,
             backend: "node_readability_turndown",
-            failure: error instanceof SsrfBlockedError ? error.failure : "dns_resolution_failed",
+            failure: classified.failure,
+            ...(classified.reason ? { reason: classified.reason } : {}),
             latency_ms: Math.round(performance.now() - started),
           };
         }

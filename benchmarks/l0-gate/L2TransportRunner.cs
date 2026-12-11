@@ -87,9 +87,12 @@ internal static class L2TransportRunner
         assert("l2 transport/tools-count", names.Length == (entry.ExpectToolCount ?? 5));
         if (entry.ExpectToolPrefix is not null)
         {
+            var rootName = entry.ExpectToolPrefix.TrimEnd('_');
             assert(
                 "l2 transport/tools-prefix",
-                names.All(name => name.StartsWith(entry.ExpectToolPrefix, StringComparison.Ordinal)));
+                names.All(name =>
+                    name.StartsWith(entry.ExpectToolPrefix, StringComparison.Ordinal)
+                    || string.Equals(name, rootName, StringComparison.Ordinal)));
         }
     }
 

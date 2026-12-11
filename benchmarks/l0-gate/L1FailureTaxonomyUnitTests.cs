@@ -54,6 +54,22 @@ internal static class L1FailureTaxonomyUnitTests
         assert("failure resolve http status", FailureCodeStrings.ResolveTranscodeFailure("extraction_failed", 404) == "http_404");
         assert("failure resolve http token", FailureCodeStrings.ResolveTranscodeFailure("http_404", 0) == "http_404");
         assert("failure resolve workers", FailureCodeStrings.ResolveTranscodeFailure("no_json", 0) == "workers_unavailable");
+        assert("failure resolve non-dns worker error -> workers_unavailable",
+            FailureCodeStrings.ResolveTranscodeFailure("workers_unavailable", 0) == "workers_unavailable");
+        var nonDnsOutcome = TranscodeOutcomeMapper.FromExtractRun(new ExtractRunResult(
+            Ok: false,
+            Markdown: null,
+            Backend: "node_readability_turndown",
+            Failure: "workers_unavailable",
+            LatencyMs: 12,
+            FinalUrl: null,
+            TimedOut: false,
+            Reason: "HTTP worker failed during fetch setup on Node 18.19.1 (requires >= 20.18.1): ReferenceError: File is not defined"));
+        assert("failure non-dns outcome code is workers_unavailable",
+            nonDnsOutcome.FailureCode == "workers_unavailable" && nonDnsOutcome.FailureCode != "dns_error");
+        assert("failure non-dns outcome message names node version",
+            nonDnsOutcome.Message?.Contains("18.19.1", StringComparison.Ordinal) == true
+            && nonDnsOutcome.Message.Contains("20.18.1", StringComparison.Ordinal));
         assert("failure resolve response too large", FailureCodeStrings.ResolveTranscodeFailure("response_too_large", 0) == "response_too_large");
         assert("failure resolve response truncated", FailureCodeStrings.ResolveTranscodeFailure("response_truncated", 0) == "response_truncated");
         assert("failure normalize action_failed identity", FailureCodeStrings.Normalize("action_failed") == "action_failed");

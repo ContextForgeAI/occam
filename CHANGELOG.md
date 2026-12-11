@@ -59,6 +59,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Fixed
 
+- **Node runtime version selection & honest worker failure (minimum Node 20.18.1):**
+  `NodeRuntime.ResolveExecutable` now probes `node --version` once per process for well-known
+  and `PATH` candidates, skipping binaries `< 20.18.1` (matching `undici` 7.30.1 `engines.node`)
+  so systems with `/usr/bin/node` 18 and `/usr/local/bin/node` 20+ select the working binary
+  automatically; explicit `OCCAM_NODE_BIN` / `runtime/node-bin` overrides are kept with a
+  one-time stderr warning when `< 20.18.1`. The HTTP worker maps only real DNS errors
+  (`ENOTFOUND`, `EAI_AGAIN`, `ENODATA`, `ESERVFAIL`, …) to `dns_resolution_failed` and reports
+  runtime load errors (such as `ReferenceError: File is not defined` on Node 18) as
+  `workers_unavailable` naming `process.versions.node`; `http-daemon.mjs` exits on startup with
+  a clear stderr error when Node `< 20.18.1`. `install-preflight.mjs` checks `>= 20.18.1`.
 - **`occam --version` / `-V` (#51):** print the installed version (same source as `occam status`)
   and exit 0. `--json` returns `{ "version": "…" }`.
 - **`occam contract` fingerprint (#52):** the check spawns the host with `OCCAM_PROFILE=full`
