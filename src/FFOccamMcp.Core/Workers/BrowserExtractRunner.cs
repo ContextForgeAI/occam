@@ -79,7 +79,7 @@ public sealed class BrowserExtractRunner : IBrowserExtractRunner
                     _browserPool.ReleaseSlot(slot, daemonResult.Ok, extractMs);
                     slot = null;
                     CompleteLifecycle(lifecycle, daemonResult);
-                    return daemonResult;
+                    return daemonResult with { WorkerMode = "daemon" };
                 }
                 
                 // If daemonResult is null, the TryExtractAsync hit an exception. 
@@ -188,7 +188,7 @@ public sealed class BrowserExtractRunner : IBrowserExtractRunner
 
             // Single mapping for daemon + one-shot so results never drift (one-shot previously zeroed
             // networkMs/parseMs and dropped browserProvisioned on failure).
-            return WorkerExtractPayloadMapper.Map(payload);
+            return WorkerExtractPayloadMapper.Map(payload) with { WorkerMode = "spawn" };
         }
         catch
         {

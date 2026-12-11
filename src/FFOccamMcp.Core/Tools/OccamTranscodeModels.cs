@@ -40,10 +40,22 @@ public sealed record OccamTranscodeBrowserProvisionedInfo(
 
 public sealed record OccamTranscodeAgentMetaInfo(ProbeDecision[] Decisions);
 
+/// <summary>Additive host-side per-stage breakdown (ms), emitted only when OCCAM_TIMINGS=1.</summary>
+public sealed record OccamHostStageTimingsInfo(
+    [property: JsonPropertyName("queue")] int Queue,
+    [property: JsonPropertyName("worker_call")] int WorkerCall,
+    [property: JsonPropertyName("worker_mode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WorkerMode,
+    [property: JsonPropertyName("postprocessors")] int Postprocessors,
+    [property: JsonPropertyName("compile")] int Compile,
+    [property: JsonPropertyName("receipt_sign")] int ReceiptSign,
+    [property: JsonPropertyName("serialize")] int Serialize);
+
 /// <summary>
 /// Per-stage wall-clock breakdown (ms) so an agent can see where a transcode spent its time:
 /// <c>networkMs</c> is the with-internet leg (DNS+connect+TLS+download), <c>parseMs</c> is the
 /// without-internet CPU leg (DOM+Readability+Turndown). The rest are host-side pipeline stages.
+/// Detailed <c>worker</c> and <c>host</c> stage objects are omitted unless <c>OCCAM_TIMINGS=1</c>
+/// (or <c>OCCAM_WRB_RETAIN_COMPILE=1</c>).
 /// </summary>
 public sealed record OccamTranscodeTimingsInfo(
     int TotalMs,
@@ -52,7 +64,11 @@ public sealed record OccamTranscodeTimingsInfo(
     int NetworkMs,
     int ParseMs,
     int PostProcessMs,
-    int CompileMs);
+    int CompileMs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    Workers.WorkerStageTimingsInfo? Worker = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    OccamHostStageTimingsInfo? Host = null);
 
 public sealed record OccamTranscodeAgentHintsInfo(
     string SuggestedNext,
@@ -361,7 +377,28 @@ internal static class OccamTranscodeResponseBuilder
                 : null);
     }
 
-    public static OccamTranscodeTimingsInfo? BuildTimings(TranscodeOutcome result)
+    public static bool DetailedTimingsEnabled()
+    {
+        return IsTruthyEnv("OCCAM_TIMINGS") || IsTruthyEnv("OCCAM_WRB_RETAIN_COMPILE");
+    }
+
+    private static bool IsTruthyEnv(string name)
+    {
+        var raw = Environment.GetEnvironmentVariable(name);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+
+        return raw.Trim() is "1" or "true" or "TRUE" or "yes" or "YES";
+    }
+
+    public static OccamTranscodeTimingsInfo? BuildTimings(
+        TranscodeOutcome result,
+        int extraQueueMs = 0,
+        int extraCompileMs = 0,
+        int receiptSignMs = 0,
+        int serializeMs = 0)
     {
         if (result.Timings is null)
         {
@@ -369,8 +406,25 @@ internal static class OccamTranscodeResponseBuilder
         }
 
         var t = result.Timings;
+        if (!DetailedTimingsEnabled())
+        {
+            return new OccamTranscodeTimingsInfo(
+                t.TotalMs, t.PreflightMs, t.RouteMs, t.NetworkMs, t.ParseMs, t.PostProcessMs, t.CompileMs);
+        }
+
+        var host = new OccamHostStageTimingsInfo(
+            Queue: Math.Max(0, t.QueueMs + extraQueueMs),
+            WorkerCall: Math.Max(0, t.RouteMs),
+            WorkerMode: t.WorkerMode,
+            Postprocessors: Math.Max(0, t.PostProcessMs),
+            Compile: Math.Max(0, t.CompileMs + extraCompileMs),
+            ReceiptSign: Math.Max(0, receiptSignMs),
+            Serialize: Math.Max(0, serializeMs));
+
         return new OccamTranscodeTimingsInfo(
-            t.TotalMs, t.PreflightMs, t.RouteMs, t.NetworkMs, t.ParseMs, t.PostProcessMs, t.CompileMs);
+            t.TotalMs, t.PreflightMs, t.RouteMs, t.NetworkMs, t.ParseMs, t.PostProcessMs, t.CompileMs,
+            Worker: t.WorkerStages,
+            Host: host);
     }
 
     public static OccamTranscodeReceiptInfo? BuildReceipt(
@@ -550,6 +604,8 @@ internal static class OccamTranscodeResponseBuilder
 [JsonSerializable(typeof(OccamTranscodeReceiptInfo))]
 [JsonSerializable(typeof(OccamMcp.Core.Receipts.ReceiptTimeAnchor))]
 [JsonSerializable(typeof(OccamTranscodeTimingsInfo))]
+[JsonSerializable(typeof(OccamHostStageTimingsInfo))]
+[JsonSerializable(typeof(Workers.WorkerStageTimingsInfo))]
 [JsonSerializable(typeof(OccamTranscodeRecoveryInfo))]
 [JsonSerializable(typeof(OccamTranscodeRecoveryInfo[]))]
 [JsonSerializable(typeof(Semantics.SemanticAccessInfo))]

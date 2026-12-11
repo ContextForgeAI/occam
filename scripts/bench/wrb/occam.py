@@ -35,12 +35,15 @@ def _fetch_provenance(payload: dict[str, Any]) -> dict[str, Any]:
     receipt_backend = receipt.get("backend") if isinstance(receipt, dict) else None
     failure = payload.get("failure")
     failure_code = failure.get("code") if isinstance(failure, dict) else failure
-    provenance = {
+    provenance: dict[str, Any] = {
         "backend": payload.get("backend")
         or (receipt_backend if isinstance(receipt_backend, str) else "unknown"),
         "final_url": final_url if isinstance(final_url, str) else None,
         "failure_code": failure_code if isinstance(failure_code, str) else None,
     }
+    timings = payload.get("timings")
+    if isinstance(timings, dict):
+        provenance["timings"] = timings
     retain = os.environ.get("OCCAM_WRB_RETAIN_COMPILE", "").strip().lower()
     if retain in {"1", "true", "yes"}:
         compile_info = payload.get("compile")
@@ -235,6 +238,27 @@ class Runner(BaseRunner):
 
     def __init__(self) -> None:
         self._client = _McpClient()
+        self._timings_log_lock = threading.Lock()
+
+    def _record_timings_row(self, url: str, result: dict[str, Any]) -> None:
+        log_path = os.environ.get("OCCAM_WRB_TIMINGS_LOG", "").strip()
+        if not log_path:
+            return
+        row = {
+            "url": url,
+            "success": result.get("success"),
+            "latency_ms": result.get("latency_ms"),
+            "tokens": result.get("tokens"),
+            "backend": result.get("backend"),
+            "final_url": result.get("final_url"),
+            "failure_code": result.get("failure_code"),
+            "timings": result.get("timings"),
+        }
+        target = Path(log_path)
+        with self._timings_log_lock:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     def close(self) -> None:
         self._client.close()
@@ -253,7 +277,7 @@ class Runner(BaseRunner):
             markdown = payload.get("markdown", "")
             content = markdown[:max_chars] if isinstance(markdown, str) else ""
             provenance = _fetch_provenance(payload)
-            return {
+            result = {
                 "success": payload.get("ok") is True,
                 "content": content,
                 "latency_ms": round((time.monotonic() - started) * 1000),
@@ -261,8 +285,10 @@ class Runner(BaseRunner):
                 "tier": provenance["backend"],
                 **provenance,
             }
+            self._record_timings_row(url, result)
+            return result
         except Exception as exc:
-            return {
+            result = {
                 "success": False,
                 "content": "",
                 "latency_ms": round((time.monotonic() - started) * 1000),
@@ -273,6 +299,8 @@ class Runner(BaseRunner):
                 "failure_code": "runner_error",
                 "error": str(exc),
             }
+            self._record_timings_row(url, result)
+            return result
 
     def search(self, query: str, max_results: int = 10) -> dict[str, Any]:
         started = time.monotonic()

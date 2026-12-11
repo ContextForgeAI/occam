@@ -606,6 +606,7 @@ internal static class L0InfraUnitTests
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "json-path.selftest.mjs"), "json path selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "pagination-next.selftest.mjs"), "pagination next selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "pagination-transcode.selftest.mjs"), "transcode pagination selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "stage-timings.selftest.mjs"), "stage timings selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "field-transforms.selftest.mjs"), "css-extract field transforms selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "css-schema-records.selftest.mjs"), "css-extract records selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "playbook-assertions.selftest.mjs"), "playbook assertions selftest");
@@ -627,6 +628,51 @@ internal static class L0InfraUnitTests
         RunPlaybookSeedResolver(assert);
         RunPlaybookCommunityHygiene(assert);
         RunPlaybookCommunityManifestIntegrity(assert);
+        RunDetailedTimingsGateTests(assert);
+    }
+
+    private static void RunDetailedTimingsGateTests(Action<string, bool> assert)
+    {
+        var prevTimings = Environment.GetEnvironmentVariable("OCCAM_TIMINGS");
+        var prevRetain = Environment.GetEnvironmentVariable("OCCAM_WRB_RETAIN_COMPILE");
+        try
+        {
+            var outcome = new TranscodeOutcome(
+                Ok: true,
+                Markdown: "# Hello",
+                FinalUrl: "https://example.com/",
+                Backend: "node_readability_turndown",
+                FailureCode: null,
+                Message: null,
+                LatencyMs: 50,
+                Timings: new TranscodeTimings(
+                    TotalMs: 60,
+                    PreflightMs: 2,
+                    RouteMs: 50,
+                    NetworkMs: 30,
+                    ParseMs: 18,
+                    PostProcessMs: 3,
+                    CompileMs: 5,
+                    QueueMs: 2,
+                    WorkerStages: new WorkerStageTimingsInfo { Dns = 4, Ttfb = 20, DomParse = 10 },
+                    WorkerMode: "daemon"));
+
+            Environment.SetEnvironmentVariable("OCCAM_TIMINGS", null);
+            Environment.SetEnvironmentVariable("OCCAM_WRB_RETAIN_COMPILE", null);
+            var compact = OccamTranscodeResponseBuilder.BuildTimings(outcome, extraQueueMs: 1, extraCompileMs: 2, receiptSignMs: 3, serializeMs: 4);
+            assert("detailed timings off: worker omitted", compact is not null && compact.Worker is null);
+            assert("detailed timings off: host omitted", compact is not null && compact.Host is null);
+
+            Environment.SetEnvironmentVariable("OCCAM_TIMINGS", "1");
+            var detailed = OccamTranscodeResponseBuilder.BuildTimings(outcome, extraQueueMs: 1, extraCompileMs: 2, receiptSignMs: 3, serializeMs: 4);
+            assert("detailed timings on: worker present", detailed?.Worker?.Dns == 4 && detailed.Worker.DomParse == 10);
+            assert("detailed timings on: host queue+compile+mode", detailed?.Host is { Queue: 3, WorkerCall: 50, WorkerMode: "daemon", Postprocessors: 3, Compile: 7, ReceiptSign: 3, Serialize: 4 });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("OCCAM_TIMINGS", prevTimings);
+            Environment.SetEnvironmentVariable("OCCAM_WRB_RETAIN_COMPILE", prevRetain);
+        }
     }
 
     private static void RunPlaybookSeedResolver(Action<string, bool> assert)

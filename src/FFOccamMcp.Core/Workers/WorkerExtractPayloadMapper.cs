@@ -31,7 +31,8 @@ internal static class WorkerExtractPayloadMapper
                 BrowserProvisioned: payload.BrowserProvisioned,
                 OverlayApplied: payload.OverlayApplied,
                 Access: payload.Access,
-                HarvestedCookieHeader: payload.HarvestedCookieHeader);
+                HarvestedCookieHeader: payload.HarvestedCookieHeader,
+                StageTimings: payload.Timings);
         }
 
         return new ExtractRunResult(
@@ -57,7 +58,8 @@ internal static class WorkerExtractPayloadMapper
             Access: payload.Access,
             HarvestedCookieHeader: payload.HarvestedCookieHeader,
             Pagination: payload.Pagination is { NextUrl.Length: > 0 } p ? p : null,
-            Warnings: payload.Warnings is { Length: > 0 } w ? w : null);
+            Warnings: payload.Warnings is { Length: > 0 } w ? w : null,
+            StageTimings: payload.Timings);
     }
 
     private static bool IsTimeoutFailure(string? failure) =>

@@ -96,12 +96,14 @@ export async function readResponseBodyForExtract(response, maxBytes) {
     return readResponseBodyPartial(response, maxBytes);
   }
 
-  const html = await readResponseBodyWithCap(response, maxBytes);
+  const readRes = await readResponseBodyWithCapTimed(response, maxBytes);
   return {
-    html,
+    html: readRes.html,
     truncated: false,
-    bytesRead: Buffer.byteLength(html, "utf8"),
+    bytesRead: readRes.bytesRead,
     maxBytes,
+    bodyMs: readRes.bodyMs,
+    decodeMs: readRes.decodeMs,
   };
 }
 
@@ -111,19 +113,34 @@ export async function readResponseBodyForExtract(response, maxBytes) {
  * @returns {Promise<string>}
  */
 export async function readResponseBodyWithCap(response, maxBytes) {
+  const { html } = await readResponseBodyWithCapTimed(response, maxBytes);
+  return html;
+}
+
+/**
+ * @param {Response} response
+ * @param {number} maxBytes
+ * @returns {Promise<{ html: string, bytesRead: number, bodyMs: number, decodeMs: number }>}
+ */
+async function readResponseBodyWithCapTimed(response, maxBytes) {
   rejectIfContentLengthExceeds(response, maxBytes);
 
   const body = response.body;
   if (!body || typeof body.getReader !== "function") {
+    const tBody = performance.now();
     const text = await response.text();
+    const bodyMs = performance.now() - tBody;
+    const tDecode = performance.now();
     const byteLength = Buffer.byteLength(text, "utf8");
+    const decodeMs = performance.now() - tDecode;
     if (byteLength > maxBytes) {
       throw new ResponseTooLargeError(byteLength, maxBytes);
     }
 
-    return text;
+    return { html: text, bytesRead: byteLength, bodyMs, decodeMs };
   }
 
+  const tBody = performance.now();
   const reader = body.getReader();
   /** @type {Uint8Array[]} */
   const chunks = [];
@@ -154,8 +171,12 @@ export async function readResponseBodyWithCap(response, maxBytes) {
       // best effort
     }
   }
+  const bodyMs = performance.now() - tBody;
 
-  return Buffer.concat(chunks).toString("utf8");
+  const tDecode = performance.now();
+  const html = Buffer.concat(chunks).toString("utf8");
+  const decodeMs = performance.now() - tDecode;
+  return { html, bytesRead: total, bodyMs, decodeMs };
 }
 
 /**

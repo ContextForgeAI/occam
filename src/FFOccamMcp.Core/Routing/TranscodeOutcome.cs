@@ -55,7 +55,9 @@ public sealed record TranscodeOutcome(
     Compile.ResponseBudgetDiagnostics? BudgetDiagnostics = null,
     // Next listing page, success path only. Not part of markdown, contentHash or receipt.
     Workers.WorkerPaginationInfo? Pagination = null,
-    string[]? Warnings = null);
+    string[]? Warnings = null,
+    Workers.WorkerStageTimingsInfo? WorkerStageTimings = null,
+    string? WorkerMode = null);
 
 /// <summary>
 /// One backend attempt inside the router's http→browser cascade (recovery log entry).
@@ -99,7 +101,10 @@ public sealed record TranscodeTimings(
     int NetworkMs,
     int ParseMs,
     int PostProcessMs,
-    int CompileMs);
+    int CompileMs,
+    int QueueMs = 0,
+    Workers.WorkerStageTimingsInfo? WorkerStages = null,
+    string? WorkerMode = null);
 
 public sealed record TranscodeContext(
     string Url,
@@ -130,7 +135,9 @@ public static class TranscodeOutcomeMapper
                 Screenshot: result.Screenshot,
                 WorkerNetworkMs: result.NetworkMs,
                 WorkerParseMs: result.ParseMs,
-                BrowserProvisioned: result.BrowserProvisioned);
+                BrowserProvisioned: result.BrowserProvisioned,
+                WorkerStageTimings: result.StageTimings,
+                WorkerMode: result.WorkerMode);
         }
 
         if (!result.Ok || string.IsNullOrWhiteSpace(result.Markdown))
@@ -162,7 +169,9 @@ public static class TranscodeOutcomeMapper
                 Reason: result.Reason,
                 Fix: result.Fix,
                 BrowserProvisioned: result.BrowserProvisioned,
-                Access: result.Access);
+                Access: result.Access,
+                WorkerStageTimings: result.StageTimings,
+                WorkerMode: result.WorkerMode);
         }
 
         return new TranscodeOutcome(
@@ -187,7 +196,9 @@ public static class TranscodeOutcomeMapper
             OverlayApplied: result.OverlayApplied,
             Access: result.Access,
             Pagination: result.Pagination,
-            Warnings: result.Warnings);
+            Warnings: result.Warnings,
+            WorkerStageTimings: result.StageTimings,
+            WorkerMode: result.WorkerMode);
     }
 
     private static int ResolveStatusCode(ExtractRunResult result)

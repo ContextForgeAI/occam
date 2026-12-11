@@ -27,6 +27,7 @@ import {
 } from "../../shared/lib/response-body-cap.mjs";
 import { isPrivateIp, isPrivateUrlBlocked, shouldSkipPrivateIpCheck, resolveAndValidateHost, createPinnedDispatcher, pinnedDispatcherForUrl } from "../../shared/lib/private-ip.mjs";
 import { classifyPinSetupError } from "./pin-error-classifier.mjs";
+import { buildStageTimings, createFetchTimingCollector } from "./stage-timings.mjs";
 import { runPlugins } from "../../shared/lib/plugins-runner.mjs";
 import { collectBlocks } from "../../shared/lib/dom-blocks.mjs";
 import { collectTables } from "../../shared/lib/dom-tables.mjs";
@@ -131,12 +132,21 @@ async function runHttpExtractCore(options) {
   let fetchDoneAt = null;
   let requestHeaders = {};
   let sourceAdapterAttempted = false;
+  /** @type {Record<string, number>} */
+  const stage = {};
+  const addStage = (key, ms) => {
+    if (typeof ms === "number" && Number.isFinite(ms)) {
+      stage[key] = (stage[key] ?? 0) + Math.max(0, ms);
+    }
+  };
   const timing = () => {
     const now = performance.now();
+    const timings = buildStageTimings(stage);
     return {
       latency_ms: Math.round(now - started),
       network_ms: fetchDoneAt == null ? 0 : Math.round(fetchDoneAt - started),
       parse_ms: fetchDoneAt == null ? 0 : Math.round(now - fetchDoneAt),
+      ...(timings ? { timings } : {}),
     };
   };
   const maxResponseBytes = resolveMaxResponseBytes();
@@ -179,6 +189,7 @@ async function runHttpExtractCore(options) {
         const pinnedHost = new URL(url).hostname;
         const records = await resolveAndValidateHost(pinnedHost, { allowPrivate });
         pinnedDispatcher = await createPinnedDispatcher(pinnedHost, records, { allowPrivate });
+        addStage("dns", performance.now() - started);
       } catch (error) {
         const classified = classifyPinSetupError(error);
         return {
@@ -195,11 +206,21 @@ async function runHttpExtractCore(options) {
         "User-Agent": defaults.userAgent,
         Accept: defaults.accept,
       };
-      const response = await egressFetch(url, {
-        headers: mergeFetchHeaders(requestHeaders, defaultHeaders),
-        signal: AbortSignal.timeout(30_000),
-        ...(pinnedDispatcher ? { dispatcher: pinnedDispatcher } : {}),
-      });
+      const fetchCollector = createFetchTimingCollector();
+      const fetchStarted = performance.now();
+      let response;
+      try {
+        response = await egressFetch(url, {
+          headers: mergeFetchHeaders(requestHeaders, defaultHeaders),
+          signal: AbortSignal.timeout(30_000),
+          ...(pinnedDispatcher ? { dispatcher: pinnedDispatcher } : {}),
+        });
+      } finally {
+        const net = fetchCollector.finish(performance.now() - fetchStarted);
+        if (net.connect !== undefined) addStage("connect", net.connect);
+        if (net.tls !== undefined) addStage("tls", net.tls);
+        addStage("ttfb", net.ttfb);
+      }
 
       if (!response.ok) {
         // Release the body we are deliberately not reading. Without this the request stays in-flight:
@@ -229,8 +250,15 @@ async function runHttpExtractCore(options) {
         return await extractPdfResponse(response, url, started, responseContentType, options.features);
       }
 
+      const bodyStarted = performance.now();
       const body = await readResponseBodyForExtract(response, maxResponseBytes);
       fetchDoneAt = performance.now(); // body fully read: network leg ends here
+      if (typeof body.bodyMs === "number") {
+        addStage("body", body.bodyMs);
+        addStage("decode", body.decodeMs ?? 0);
+      } else {
+        addStage("body", fetchDoneAt - bodyStarted);
+      }
       html = body.html;
       sizeMeta = body;
       finalUrl = response.url;
@@ -274,8 +302,10 @@ async function runHttpExtractCore(options) {
         // internal host / cloud-metadata endpoint can't slip past via a DNS-resolving name
         // (validateFinalUrl below is a literal-only check and won't catch a hostname).
         let refreshDispatcher;
+        const refreshDnsStarted = performance.now();
         try {
           refreshDispatcher = await pinnedDispatcherForUrl(refreshTarget);
+          addStage("dns", performance.now() - refreshDnsStarted);
         } catch (error) {
           const classified = classifyPinSetupError(error);
           return {
@@ -290,17 +320,34 @@ async function runHttpExtractCore(options) {
         // Drop session Cookie/Authorization when the meta-refresh crosses to a different origin —
         // otherwise host A's credentials leak to a third-party redirect target (host B).
         const refreshHeaders = stripCrossOriginSensitiveHeaders(requestHeaders, finalUrl, refreshTarget);
-        const refreshResponse = await egressFetch(refreshTarget, {
-          headers: mergeFetchHeaders(refreshHeaders, defaultHeaders),
-          signal: AbortSignal.timeout(30_000),
-          ...(refreshDispatcher ? { dispatcher: refreshDispatcher } : {}),
-        });
+        const refreshCollector = createFetchTimingCollector();
+        const refreshFetchStarted = performance.now();
+        let refreshResponse;
+        try {
+          refreshResponse = await egressFetch(refreshTarget, {
+            headers: mergeFetchHeaders(refreshHeaders, defaultHeaders),
+            signal: AbortSignal.timeout(30_000),
+            ...(refreshDispatcher ? { dispatcher: refreshDispatcher } : {}),
+          });
+        } finally {
+          const net = refreshCollector.finish(performance.now() - refreshFetchStarted);
+          if (net.connect !== undefined) addStage("connect", net.connect);
+          if (net.tls !== undefined) addStage("tls", net.tls);
+          addStage("ttfb", net.ttfb);
+        }
         if (!refreshResponse.ok) {
           break;
         }
 
+        const refreshBodyStarted = performance.now();
         const refreshBody = await readResponseBodyForExtract(refreshResponse, maxResponseBytes);
         fetchDoneAt = performance.now(); // refresh hop adds to the network leg
+        if (typeof refreshBody.bodyMs === "number") {
+          addStage("body", refreshBody.bodyMs);
+          addStage("decode", refreshBody.decodeMs ?? 0);
+        } else {
+          addStage("body", fetchDoneAt - refreshBodyStarted);
+        }
         html = refreshBody.html;
         sizeMeta = refreshBody;
         finalUrl = refreshResponse.url;
@@ -339,6 +386,12 @@ async function runHttpExtractCore(options) {
     const wantBlocks = featureActive(options.features, "json_blocks");
     const wantTables = featureActive(options.features, "json_tables");
     const extracted = extractHtmlToMarkdown(html, finalUrl, url, wantBlocks, wantTables);
+    if (extracted.stageTimings) {
+      addStage("dom_parse", extracted.stageTimings.dom_parse);
+      addStage("readability", extracted.stageTimings.readability);
+      addStage("turndown", extracted.stageTimings.turndown);
+      addStage("postprocess", extracted.stageTimings.postprocess);
+    }
     if (!extracted.ok) {
       if (sizeMeta.truncated) {
         return {
@@ -647,6 +700,7 @@ function renderFeedMarkdown(feed) {
 }
 
 function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false, wantTables = false) {
+  const tDomStart = performance.now();
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", () => {});
   const dom = new JSDOM(html, { url: finalUrl, virtualConsole });
@@ -677,6 +731,7 @@ function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false,
         ?? doc.body)
     : null;
   const tables = tableRoot ? collectTables(tableRoot, { doc }) : undefined;
+  const tReadStart = performance.now();
 
   const hasSeedSelectors = getContentSelectorsForUrl(finalUrl).length > 0;
   let article = hasSeedSelectors || isStrictPlaybookOverlay() ? pickMainContent(doc, finalUrl) : null;
@@ -686,6 +741,7 @@ function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false,
   if (!article?.content && !isStrictPlaybookOverlay()) {
     article = pickMainContent(doc, finalUrl);
   }
+  const tTurnStart = performance.now();
 
   if (!article?.content) {
     const bodyText = (doc.body?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -701,6 +757,10 @@ function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false,
         || htmlLower.includes("data-reactroot"));
     return {
       ok: false,
+      stageTimings: {
+        dom_parse: tReadStart - tDomStart,
+        readability: tTurnStart - tReadStart,
+      },
       payload: {
         ok: false,
         backend: "node_readability_turndown",
@@ -713,6 +773,7 @@ function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false,
   const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
   addTableRule(turndown);
   const body = turndown.turndown(article.content);
+  const tPostStart = performance.now();
   const title = (article.title ?? "").trim();
   let markdown = title.length > 0 ? `# ${title}\n\n${body}` : body;
   markdown = appendIframeMarkdownBlocks(markdown, iframeBlocks);
@@ -726,9 +787,17 @@ function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false,
   }
   const media_refs = collectMediaRefs(doc, finalUrl, { root: mediaRoot });
   const meta = collectPageMetadata(doc, finalUrl);
+  const accessOut = applyErrorShellAccess(access, markdown);
+  const tEnd = performance.now();
 
   return {
     ok: true,
+    stageTimings: {
+      dom_parse: tReadStart - tDomStart,
+      readability: tTurnStart - tReadStart,
+      turndown: tPostStart - tTurnStart,
+      postprocess: tEnd - tPostStart,
+    },
     payload: {
       title,
       markdown,
@@ -736,7 +805,7 @@ function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false,
       blocks,
       tables,
       meta,
-      access: applyErrorShellAccess(access, markdown),
+      access: accessOut,
       pagination,
       warnings,
     },

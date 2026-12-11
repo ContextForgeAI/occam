@@ -59,6 +59,11 @@ for line in sys.stdin:
                         "requestedUrl": args["url"],
                         "finalUrl": "https://registry.example.test/package/latest",
                     },
+                    "timings": {
+                        "totalMs": 42,
+                        "worker": {"dns": 3, "ttfb": 20, "dom_parse": 10},
+                        "host": {"queue": 1, "worker_call": 38, "worker_mode": "daemon", "compile": 2},
+                    },
                 }
         elif name == "occam_search":
             payload = {
@@ -101,12 +106,15 @@ def main() -> None:
     Runner = _load_runner()
     old_command = os.environ.get("OCCAM_WRB_COMMAND")
     old_timeout = os.environ.get("OCCAM_WRB_TIMEOUT_MS")
+    old_timings_log = os.environ.get("OCCAM_WRB_TIMINGS_LOG")
     try:
         with tempfile.TemporaryDirectory(prefix="occam-wrb-selftest-") as temp:
             host = Path(temp) / "fake_host.py"
+            timings_log = Path(temp) / "timings.jsonl"
             host.write_text(textwrap.dedent(FAKE_HOST), encoding="utf-8")
             os.environ["OCCAM_WRB_COMMAND"] = f'"{sys.executable}" "{host}"'
             os.environ["OCCAM_WRB_TIMEOUT_MS"] = "5000"
+            os.environ["OCCAM_WRB_TIMINGS_LOG"] = str(timings_log)
 
             runner = Runner()
             fetched = runner.fetch("https://example.com", max_chars=12)
@@ -117,6 +125,8 @@ def main() -> None:
             assert fetched["backend"] == "npm_registry_package"
             assert fetched["final_url"] == "https://registry.example.test/package/latest"
             assert fetched["failure_code"] is None
+            assert fetched["timings"]["worker"]["dom_parse"] == 10
+            assert fetched["timings"]["host"]["worker_mode"] == "daemon"
 
             blocked = runner.fetch("https://example.com/blocked")
             assert blocked["success"] is False
@@ -125,6 +135,13 @@ def main() -> None:
             assert blocked["backend"] == "browser_playwright"
             assert blocked["final_url"] is None
             assert blocked["failure_code"] == "http_401"
+
+            import json as _json
+            rows = [_json.loads(line) for line in timings_log.read_text(encoding="utf-8").splitlines() if line.strip()]
+            assert len(rows) == 2
+            assert rows[0]["url"] == "https://example.com"
+            assert rows[0]["timings"]["worker"]["ttfb"] == 20
+            assert rows[1]["failure_code"] == "http_401"
 
             searched = runner.search("needle", max_results=1)
             assert searched["success"] is True
@@ -148,6 +165,10 @@ def main() -> None:
             os.environ.pop("OCCAM_WRB_TIMEOUT_MS", None)
         else:
             os.environ["OCCAM_WRB_TIMEOUT_MS"] = old_timeout
+        if old_timings_log is None:
+            os.environ.pop("OCCAM_WRB_TIMINGS_LOG", None)
+        else:
+            os.environ["OCCAM_WRB_TIMINGS_LOG"] = old_timings_log
 
     print("WRB_OCCAM_RUNNER_SELFTEST_OK")
 

@@ -378,6 +378,7 @@ WebSocket handshake's `Authorization: Bearer` header. URI query tokens are rejec
 |----------|----------|---------|---------|
 | `OCCAM_BANNER` | `WT_OCCAM_BANNER` | on | `0` hides startup banner |
 | `OCCAM_LOG` | `WT_OCCAM_LOG` | off | `1` enables transcode profiler |
+| `OCCAM_TIMINGS` | — | off | `1` emits detailed `timings.worker` and `timings.host` stage breakdown on `occam_transcode` |
 
 ---
 

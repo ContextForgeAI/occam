@@ -29,4 +29,6 @@ public sealed record ExtractRunResult(
     WorkerAccessEvidenceInfo? Access = null,
     string? HarvestedCookieHeader = null,
     WorkerPaginationInfo? Pagination = null,
-    string[]? Warnings = null);
+    string[]? Warnings = null,
+    WorkerStageTimingsInfo? StageTimings = null,
+    string? WorkerMode = null);

@@ -22,6 +22,10 @@ public sealed class WorkerExtractResponse
     [JsonPropertyName("parse_ms")]
     public int ParseMs { get; init; }
 
+    [JsonPropertyName("timings")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorkerStageTimingsInfo? Timings { get; init; }
+
     [JsonPropertyName("failure")]
     public string? Failure { get; init; }
 
@@ -384,7 +388,52 @@ public sealed class WorkerExtractFixInfo
     public bool RootRequired { get; init; }
 }
 
+/// <summary>Additive per-stage worker timings (ms). Unmeasured stages are omitted.</summary>
+public sealed class WorkerStageTimingsInfo
+{
+    [JsonPropertyName("dns")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Dns { get; init; }
+
+    [JsonPropertyName("connect")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Connect { get; init; }
+
+    [JsonPropertyName("tls")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Tls { get; init; }
+
+    [JsonPropertyName("ttfb")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Ttfb { get; init; }
+
+    [JsonPropertyName("body")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Body { get; init; }
+
+    [JsonPropertyName("decode")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Decode { get; init; }
+
+    [JsonPropertyName("dom_parse")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DomParse { get; init; }
+
+    [JsonPropertyName("readability")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Readability { get; init; }
+
+    [JsonPropertyName("turndown")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Turndown { get; init; }
+
+    [JsonPropertyName("postprocess")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Postprocess { get; init; }
+}
+
 [JsonSerializable(typeof(WorkerExtractResponse))]
+[JsonSerializable(typeof(WorkerStageTimingsInfo))]
 [JsonSerializable(typeof(ProvisionGateProbeResponse))]
 [JsonSerializable(typeof(WorkerBrowserProvisionedInfo))]
 [JsonSerializable(typeof(WorkerExtractFixInfo))]

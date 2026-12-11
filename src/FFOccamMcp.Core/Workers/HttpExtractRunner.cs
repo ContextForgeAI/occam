@@ -57,7 +57,7 @@ public sealed class HttpExtractRunner : IHttpExtractRunner
             if (daemonResult is not null)
             {
                 CompleteLifecycle(lifecycle, daemonResult);
-                return daemonResult;
+                return daemonResult with { WorkerMode = "daemon" };
             }
         }
 
@@ -150,7 +150,7 @@ public sealed class HttpExtractRunner : IHttpExtractRunner
 
             // Single mapping for daemon + one-shot so results never drift (one-shot previously zeroed
             // networkMs/parseMs).
-            return WorkerExtractPayloadMapper.Map(payload);
+            return WorkerExtractPayloadMapper.Map(payload) with { WorkerMode = "spawn" };
         }
         catch
         {
