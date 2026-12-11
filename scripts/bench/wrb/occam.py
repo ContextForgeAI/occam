@@ -28,18 +28,26 @@ def _approx_tokens(text: str) -> int:
     return max(1, len(text) // 4) if text else 0
 
 
-def _fetch_provenance(payload: dict[str, Any]) -> dict[str, Any]:
+def _fetch_provenance(
+    payload: dict[str, Any], profile: str | None = None
+) -> dict[str, Any]:
     url = payload.get("url")
     final_url = url.get("finalUrl") if isinstance(url, dict) else None
     receipt = payload.get("receipt")
     receipt_backend = receipt.get("backend") if isinstance(receipt, dict) else None
     failure = payload.get("failure")
     failure_code = failure.get("code") if isinstance(failure, dict) else failure
+    effective_profile = (
+        profile
+        if isinstance(profile, str) and profile.strip()
+        else (os.environ.get("OCCAM_PROFILE", "").strip() or "full")
+    )
     provenance: dict[str, Any] = {
         "backend": payload.get("backend")
         or (receipt_backend if isinstance(receipt_backend, str) else "unknown"),
         "final_url": final_url if isinstance(final_url, str) else None,
         "failure_code": failure_code if isinstance(failure_code, str) else None,
+        "profile": effective_profile,
     }
     timings = payload.get("timings")
     if isinstance(timings, dict):
@@ -84,10 +92,11 @@ class _McpClient:
             ]
             cwd = home
 
+        self.profile = os.environ.get("OCCAM_PROFILE", "").strip() or "full"
         env = {
             **os.environ,
             "OCCAM_BANNER": "0",
-            "OCCAM_PROFILE": os.environ.get("OCCAM_PROFILE", "reader"),
+            "OCCAM_PROFILE": self.profile,
             "Logging__LogLevel__Default": "None",
         }
         self._proc = subprocess.Popen(
@@ -252,6 +261,7 @@ class Runner(BaseRunner):
             "backend": result.get("backend"),
             "final_url": result.get("final_url"),
             "failure_code": result.get("failure_code"),
+            "profile": result.get("profile", self._client.profile),
             "timings": result.get("timings"),
         }
         target = Path(log_path)
@@ -276,7 +286,7 @@ class Runner(BaseRunner):
             )
             markdown = payload.get("markdown", "")
             content = markdown[:max_chars] if isinstance(markdown, str) else ""
-            provenance = _fetch_provenance(payload)
+            provenance = _fetch_provenance(payload, profile=self._client.profile)
             result = {
                 "success": payload.get("ok") is True,
                 "content": content,
@@ -297,6 +307,7 @@ class Runner(BaseRunner):
                 "backend": "error",
                 "final_url": None,
                 "failure_code": "runner_error",
+                "profile": self._client.profile,
                 "error": str(exc),
             }
             self._record_timings_row(url, result)

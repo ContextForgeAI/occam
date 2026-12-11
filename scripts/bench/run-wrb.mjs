@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveHostBinary } from "../lib/resolve-host-binary.mjs";
 
 const WRB_REPO = "https://github.com/dondai44423/wrb.git";
 const DEFAULT_WRB_REF = "52025c304f6cdd242eb6d3fef2f0cb3700838fbd";
@@ -145,6 +146,17 @@ if (!requestedOutput) {
   runnerArgs.push("--output", outputPath);
 }
 
+const effectiveProfile = process.env.OCCAM_PROFILE?.trim() || "full";
+const forceDotnetRun = process.env.OCCAM_FORCE_DOTNET_RUN === "1";
+const resolvedHostBinary = custom.runner === "occam" && !forceDotnetRun
+  ? resolveHostBinary(root)
+  : null;
+const hostMode = custom.runner !== "occam"
+  ? null
+  : forceDotnetRun
+    ? "dotnet_run"
+    : (resolvedHostBinary ? "aot" : "missing");
+
 const python = process.env.PYTHON
   || (process.platform === "win32" ? "python" : "python3");
 const completed = spawnSync(python, runnerArgs, {
@@ -152,6 +164,7 @@ const completed = spawnSync(python, runnerArgs, {
   env: {
     ...process.env,
     OCCAM_HOME: root,
+    ...(custom.runner === "occam" ? { OCCAM_PROFILE: effectiveProfile } : {}),
   },
   stdio: "inherit",
 });
@@ -169,6 +182,9 @@ try {
     wrbRevision: custom.wrbRef,
     occamRevision,
     runner: custom.runner,
+    profile: custom.runner === "occam" ? effectiveProfile : null,
+    hostMode,
+    hostBinary: resolvedHostBinary,
     searchProvider: custom.runner === "occam"
       ? (process.env.OCCAM_SEARCH_PROVIDER || "duckduckgo")
       : null,
