@@ -17,6 +17,7 @@ import { resolveBrowserLaunchOptions, STEALTH_INIT_SCRIPT, classifyBrowserLaunch
 import { provisionChromium, autoInstallEnabled } from "./browser-provision.mjs";
 import { isUrlAllowed, shouldSkipPrivateIpCheck, resolveAndValidateHost, SsrfBlockedError } from "../../shared/lib/private-ip.mjs";
 import { isLoginRoute } from "../../shared/lib/access-evidence.mjs";
+import { isFastlyClientChallengeDom } from "../../shared/lib/fastly-challenge.mjs";
 import { GATED_CONTENT_FLOOR, classifyGatedNavResult, shouldContinueAfterNavStatus } from "./gated-nav-extract.mjs";
 import { harvestCookiesForRetry } from "./harvest-cookies.mjs";
 
@@ -678,6 +679,31 @@ export async function renderAndExtract(context, url, options = {}) {
       extractStart = performance.now();
       extracted = extractMarkdownFromHtml(html, finalUrl, extractOptionsForVariant(variant, recipe, finalUrl, wantBlocks, wantTables));
       extractMs += Math.round(performance.now() - extractStart);
+    }
+
+    // Post-wait Fastly Client Challenge check: Fastly is intentionally excluded from the pre-wait
+    // challenge wall probe so its JS challenge script can execute and reload to real content. If
+    // the settled DOM is STILL on the interstitial, emit captcha_or_challenge — never content.
+    const postWaitFastlyProbe = await page.evaluate(() => ({
+      title: document.title || "",
+      hasFastlyChallengeScript: Boolean(document.querySelector('script[src*="/_fs-ch-"]')),
+    })).catch(() => null);
+    if (isFastlyClientChallengeDom(postWaitFastlyProbe)) {
+      return done({
+        ok: false,
+        backend: "browser_playwright",
+        failure: "captcha_or_challenge",
+        challenge_kind: "js_challenge",
+        recommended_action: "try_browser",
+        status_code: navStatus > 0 ? navStatus : undefined,
+        extract_variant: variant,
+        url: { requested: url, final: finalUrl },
+        consent_recipe: recipe?.id ?? null,
+        cookies_injected: cookiesInjected,
+        render_ms: renderMs,
+        extract_ms: extractMs,
+        latency_ms: Math.round(performance.now() - started),
+      });
     }
 
     if (extracted?.access) {

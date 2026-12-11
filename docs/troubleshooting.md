@@ -32,7 +32,7 @@
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | Empty or tiny markdown | SPA or thin HTTP extract | `backend_policy=browser` or `http_then_browser` |
-| `captcha_or_challenge` | Cloudflare / bot wall | Stop; export session cookies only if site allows |
+| `captcha_or_challenge` | Cloudflare, Fastly Client Challenge, or generic bot wall | Under `http_then_browser`, JS challenges escalate to local browser automatically; if browser still lands on the interstitial (or under `backend_policy=http`), export session cookies only if site allows, then stop |
 | `requires_login` / `http_403` | Gated content with no usable document | `occam-session.mjs export-state` → `session_profile`. A 401/403 that still yields a real article is `ok:true` with `access.disposition=blocked-but-content-available` — not these failures |
 | npm package permalink returns `http_403` | npmjs.com presentation page is blocked and the URL is not eligible for the bundled package adapter | Use a direct `/package/<name>` permalink. Eligible package pages fall back to public latest-version metadata from `registry.npmjs.org`; this does not bypass Cloudflare or guarantee README content |
 | `http_404` | Bad link | Fix URL |

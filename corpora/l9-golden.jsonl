@@ -1,4 +1,6 @@
 {"id":"golden-challenge","fixture":"challenge-turnstile","expect_ok":false,"failure_code":"captcha_or_challenge"}
+{"id":"golden-challenge-fastly","fixture":"challenge-fastly","expect_ok":false,"failure_code":"captcha_or_challenge"}
+{"id":"golden-challenge-fastly-browser","fixture":"challenge-fastly","backend":"browser","expect_ok":false,"failure_code":"captcha_or_challenge"}
 {"id":"golden-thin","fixture":"thin-shell","expect_ok":false,"failure_code":"thin_extract"}
 {"id":"golden-login","fixture":"login-wall","expect_ok":false,"failure_code":"requires_login"}
 {"id":"golden-table","fixture":"data-table","expect_ok":true,"min_chars":250,"must_contain":["HTTP status code reference","| Code | Name | Category |","| 200 | OK | Success |","| 404 | Not Found | Client error |"]}

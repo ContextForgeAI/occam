@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { isChallengeWall } from "./browser-session.mjs";
+import { isFastlyClientChallengeDom } from "../../shared/lib/fastly-challenge.mjs";
 
 // Q-019: fail-fast anti-bot wall detection is a pure decision over a lightweight DOM probe.
 // A wall = challenge marker (node or phrase) AND near-zero readable content.
@@ -37,5 +38,30 @@ assert.strictEqual(
 // Defensive: null/empty probe (page.evaluate failed) → NOT a wall (fail open to normal extract).
 assert.strictEqual(isChallengeWall(null), false, "null probe must not be a wall");
 assert.strictEqual(isChallengeWall({}), false, "empty probe must not be a wall");
+
+// Fastly Client Challenge must NOT trigger the pre-wait fast-fail wall (script needs to run).
+assert.strictEqual(
+  isChallengeWall({ title: "Client Challenge", textLen: 0, sampleLower: "", hasChallengeNode: false }),
+  false,
+  "Fastly Client Challenge must not pre-wait fast-fail before JS executes");
+
+// Post-wait Fastly check catches pages that are still stuck on the interstitial.
+assert.strictEqual(
+  isFastlyClientChallengeDom({ title: "Client Challenge", hasFastlyChallengeScript: false }),
+  true,
+  "post-wait title 'Client Challenge' must fail as captcha_or_challenge");
+assert.strictEqual(
+  isFastlyClientChallengeDom({ title: "  client challenge  ", hasFastlyChallengeScript: false }),
+  true,
+  "post-wait title check must be case-insensitive and trimmed");
+assert.strictEqual(
+  isFastlyClientChallengeDom({ title: "PyPI", hasFastlyChallengeScript: true }),
+  true,
+  "post-wait /_fs-ch- script presence must fail as captcha_or_challenge");
+assert.strictEqual(
+  isFastlyClientChallengeDom({ title: "Django · PyPI", hasFastlyChallengeScript: false }),
+  false,
+  "settled normal page must not trigger Fastly post-wait check");
+assert.strictEqual(isFastlyClientChallengeDom(null), false, "null post-wait probe must fail open");
 
 console.log("browser-challenge-detect.selftest: OK");

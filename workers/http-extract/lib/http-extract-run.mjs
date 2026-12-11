@@ -38,6 +38,7 @@ import { tryPdfOcr } from "../../shared/lib/pdf-ocr.mjs";
 import { collectPageMetadata } from "../../shared/lib/page-metadata.mjs";
 import { collectAccessEvidence } from "../../shared/lib/access-evidence.mjs";
 import { applyErrorShellAccess } from "../../shared/lib/error-shell.mjs";
+import { isFastlyClientChallengeHtml } from "../../shared/lib/fastly-challenge.mjs";
 import { preserveCodeWrappers } from "../../shared/lib/preserve-code-wrappers.mjs";
 import {
   shouldTrySourceAdapterFirst,
@@ -381,6 +382,21 @@ async function runHttpExtractCore(options) {
           ...timing(),
         }, options.features);
       }
+    }
+
+    // Fail fast on Fastly Client Challenge raw HTML BEFORE JSDOM/Readability so the hidden
+    // #loading-error alert text is never misclassified as usable content.
+    if (isFastlyClientChallengeHtml(html)) {
+      return {
+        ok: false,
+        backend: "node_readability_turndown",
+        failure: "captcha_or_challenge",
+        challenge_kind: "js_challenge",
+        recommended_action: "try_browser",
+        url: { requested: url, final: finalUrl },
+        html_length: html.length,
+        ...timing(),
+      };
     }
 
     const wantBlocks = featureActive(options.features, "json_blocks");

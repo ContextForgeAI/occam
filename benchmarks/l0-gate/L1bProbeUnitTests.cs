@@ -27,6 +27,7 @@ internal static class L1bProbeUnitTests
         RunLoginWall(assert);
         RunSharedAccessClassifier(assert);
         RunHttpThenBrowserPublicReference(assert);
+        RunFastlyChallengeTests(assert);
         RunSocialMeta(assert);
     }
 
@@ -518,6 +519,129 @@ internal static class L1bProbeUnitTests
             mergedCookies.Contains("sid=new", StringComparison.Ordinal)
             && mergedCookies.Contains("theme=dark", StringComparison.Ordinal)
             && !mergedCookies.Contains("sid=old", StringComparison.Ordinal));
+    }
+
+    private static void RunFastlyChallengeTests(Action<string, bool> assert)
+    {
+        var occamHome = WorkerPaths.ResolveOccamHome() ?? Directory.GetCurrentDirectory();
+        var fixturePath = Path.Combine(occamHome, "benchmarks", "l0-gate", "fixtures", "golden", "challenge-fastly.html");
+        assert("l1b fastly fixture exists", File.Exists(fixturePath));
+        if (!File.Exists(fixturePath))
+        {
+            return;
+        }
+
+        var html = File.ReadAllText(fixturePath);
+
+        // 1. HtmlProbeClassifier against the shared committed fixture.
+        var probeClass = HtmlProbeClassifier.Classify(new ProbeFetchResult
+        {
+            Ok = true,
+            StatusCode = 200,
+            RequestedUrl = "https://pypi.org/project/django/",
+            FinalUrl = "https://pypi.org/project/django/",
+            HtmlBytes = html.Length,
+            HtmlSample = html,
+        });
+        assert("l1b fastly probe pageClass is challenge", probeClass.PageClass == "challenge");
+        assert("l1b fastly probe challengeKind is js_challenge", probeClass.Challenge?.Kind == "js_challenge");
+        assert("l1b fastly probe recommendedAction is try_browser", probeClass.Challenge?.RecommendedAction == "try_browser");
+        assert("l1b fastly probe likelyChallenge signal", probeClass.Signals.LikelyChallenge);
+
+        // 2. Vendor-marker strictness: raw HTML only, both markers required, no markdown copy heuristics.
+        assert("l1b fastly title alone not challenge",
+            ChallengeKindClassifier.DetectHint("<html><head><title>Client Challenge</title></head><body><p>Normal</p></body></html>", 200, contentIsHtml: true) is null);
+        assert("l1b fastly path alone not challenge",
+            ChallengeKindClassifier.DetectHint("<html><head><title>Docs</title></head><body><p>/_fs-ch- path</p></body></html>", 200, contentIsHtml: true) is null);
+        assert("l1b fastly markdown copy not challenge",
+            ChallengeKindClassifier.DetectHint(
+                "# Client Challenge\n\nA required part of this site couldn’t load. This may be due to a browser extension, network issues, or browser settings.",
+                200,
+                contentIsHtml: false) is null);
+
+        // 3. Real http-extract worker served the shared fixture over local loopback + OccamRouter:
+        //    - backend_policy=http stays typed captcha_or_challenge
+        //    - backend_policy=http_then_browser escalates to browser
+        var savedPrivate = Environment.GetEnvironmentVariable("OCCAM_ALLOW_PRIVATE_URLS");
+        var savedHttpDaemon = Environment.GetEnvironmentVariable("OCCAM_HTTP_DAEMON");
+        var fixtureBytes = System.Text.Encoding.UTF8.GetBytes(html);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        var fixtureUrl = $"http://127.0.0.1:{port}/project/django/";
+        var serverTask = Task.Run(async () =>
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                System.Net.Sockets.TcpClient client;
+                try
+                {
+                    client = await listener.AcceptTcpClientAsync(cts.Token).ConfigureAwait(false);
+                }
+                catch
+                {
+                    break;
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    using (client)
+                    {
+                        try
+                        {
+                            var stream = client.GetStream();
+                            var buf = new byte[2048];
+                            _ = await stream.ReadAsync(buf, cts.Token).ConfigureAwait(false);
+                            var header = $"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: private, no-store\r\nContent-Length: {fixtureBytes.Length}\r\nConnection: close\r\n\r\n";
+                            var headerBytes = System.Text.Encoding.ASCII.GetBytes(header);
+                            await stream.WriteAsync(headerBytes, cts.Token).ConfigureAwait(false);
+                            await stream.WriteAsync(fixtureBytes, cts.Token).ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            // ignore disconnect
+                        }
+                    }
+                });
+            }
+        });
+
+        try
+        {
+            Environment.SetEnvironmentVariable("OCCAM_ALLOW_PRIVATE_URLS", "1");
+            Environment.SetEnvironmentVariable("OCCAM_HTTP_DAEMON", "0");
+            HttpDaemonHost.Stop();
+            var workerPaths = WorkerPaths.Resolve();
+            var httpBackend = new OccamMcp.Core.Backends.HttpExtractBackend(
+                new HttpExtractRunner(workerPaths, new OccamMcp.Core.Services.RoundRobinProxyRotationService()),
+                workerPaths);
+            const string resolvedMd = "# Django\n\nDjango is a high-level Python web framework that encourages rapid development and clean, pragmatic design with batteries included and full documentation.";
+            var browserBackend = new CountingStubBackend(
+                "browser",
+                _ => new ExtractRunResult(true, resolvedMd, "browser_playwright", null, 150, fixtureUrl, false, StatusCode: 200));
+            var router = new OccamRouter([httpBackend, browserBackend]);
+
+            var httpOnly = router.Transcode(fixtureUrl, OccamBackendPolicy.Http, CancellationToken.None);
+            assert("l1b fastly http policy fails typed", !httpOnly.Ok && httpOnly.FailureCode == "captcha_or_challenge");
+            assert("l1b fastly http policy does not call browser", browserBackend.CallCount == 0);
+
+            var escalated = router.Transcode(fixtureUrl, OccamBackendPolicy.HttpThenBrowser, CancellationToken.None);
+            assert("l1b fastly http_then_browser escalates to browser", browserBackend.CallCount == 1);
+            assert("l1b fastly http_then_browser succeeds via browser", escalated.Ok && escalated.Backend == "browser_playwright");
+            assert("l1b fastly http_then_browser records http captcha_or_challenge",
+                escalated.Recovery is { Count: 2 }
+                && escalated.Recovery[0].FailureCode == "captcha_or_challenge"
+                && escalated.Recovery[1].EscalationReason == "captcha_or_challenge");
+        }
+        finally
+        {
+            cts.Cancel();
+            listener.Stop();
+            try { serverTask.Wait(TimeSpan.FromSeconds(2)); } catch { }
+            Environment.SetEnvironmentVariable("OCCAM_ALLOW_PRIVATE_URLS", savedPrivate);
+            Environment.SetEnvironmentVariable("OCCAM_HTTP_DAEMON", savedHttpDaemon);
+        }
     }
 
     private sealed class CountingStubBackend : IExtractBackend

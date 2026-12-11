@@ -26,6 +26,7 @@ assertions.
 | `benchmarks/l0-gate/fixtures/golden/mdn-doc.html` | MDN — “HTTP request methods” documentation page | Frozen snapshot used for extract/marker assertions; page chrome may include third-party consent/script references that are **not fetched** at test time | MDN content: typically CC-BY-SA (see page / MDN terms); retain attribution |
 | `benchmarks/l0-gate/fixtures/golden/nginx-doc.html` | nginx.org — Beginner’s Guide | Frozen snapshot; may contain promotional chrome from the capture era | nginx documentation terms; retain attribution |
 | `benchmarks/l0-gate/fixtures/golden/wikipedia-article.html` | English Wikipedia — “Markdown” article | Frozen snapshot; MediaWiki generator/revision metadata may appear in HTML | **CC BY-SA** (Wikipedia); retain attribution |
+| `benchmarks/l0-gate/fixtures/golden/challenge-fastly.html` | Fastly Client Challenge interstitial (scrubbed token `/_fs-ch-SCRUBBEDTOKEN001/`, captured 2026-12-12) | Frozen challenge-detection fixture shared by `http-extract`, `browser-extract`, and `HtmlProbeClassifier` | Minimal edge-challenge shell; scrubbed of session tokens |
 
 Exact upstream revision IDs may appear inside the frozen HTML. Treat those as
 historical metadata of the capture, not as a live pin.

@@ -66,6 +66,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Fixed
 
+- **Fastly Client Challenge false positive (`ok: true` with hidden `#loading-error` text):**
+  detects Fastly Client Challenge on raw HTML vendor markers (`/_fs-ch-` AND
+  `<title>Client Challenge</title>`, case-insensitive) across `http-extract` (fail-fast before
+  JSDOM/Readability → `captcha_or_challenge`, `js_challenge`, `try_browser`), `HtmlProbeClassifier`
+  (`pageClass=challenge` / `js_challenge`), and `browser-extract` (post-wait DOM check only, so the
+  challenge script can execute under `http_then_browser` escalation). Shared scrubbed golden
+  fixture: `benchmarks/l0-gate/fixtures/golden/challenge-fastly.html`.
 - **Windows HTTP daemon 3 s first-call penalty:** the ~3 s cold-start delay on the first transcode
   was Windows-specific — `HttpDaemonHost.TryEnsureRunning` ran a 2 s `HttpClient` health probe
   against the closed loopback port (Windows TCP SYN retry does not fail fast with `ECONNREFUSED`)

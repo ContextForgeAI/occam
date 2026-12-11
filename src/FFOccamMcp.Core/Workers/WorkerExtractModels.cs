@@ -29,6 +29,12 @@ public sealed class WorkerExtractResponse
     [JsonPropertyName("failure")]
     public string? Failure { get; init; }
 
+    [JsonPropertyName("challenge_kind")]
+    public string? ChallengeKind { get; init; }
+
+    [JsonPropertyName("recommended_action")]
+    public string? RecommendedAction { get; init; }
+
     // Human-readable "why this failed" + an actionable fix, emitted by the browser worker for a
     // browser-availability failure (playwright_missing). Additive: null for every other failure.
     [JsonPropertyName("reason")]
