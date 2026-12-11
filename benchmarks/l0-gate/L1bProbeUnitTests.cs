@@ -203,9 +203,16 @@ internal static class L1bProbeUnitTests
         assert("l1b script-only shell still challenge", scriptOnlyShellClass.PageClass == "challenge" && scriptOnlyShellClass.Signals.LikelyChallenge);
         assert("l1b script-only shell generic_challenge kind", scriptOnlyShellClass.Challenge?.Kind == "generic_challenge");
 
-        // 4. Transcode markdown path unchanged: positive captcha wall + golden-antibot-article negative.
+        // 4. Transcode markdown path unchanged: positive captcha wall + unclosed `<script` in markdown + golden-antibot-article negative.
         assert("l1b transcode markdown captcha positive",
             ChallengePageDetector.LooksLikeChallengePage("Access blocked. Please solve the captcha to continue."));
+        var unclosedScriptMarkdown =
+            "Inline snippet `<script src=\"app.js\"` mentioned before wall. " +
+            string.Concat(Enumerable.Repeat("Additional filler text explaining temporary verification step. ", 10)) +
+            "Please complete the captcha to continue.";
+        assert("l1b transcode markdown unclosed script > 500 chars", unclosedScriptMarkdown.Length > 500);
+        assert("l1b transcode markdown unclosed script still detects captcha",
+            ChallengePageDetector.LooksLikeChallengePage(unclosedScriptMarkdown));
         var antibotArticleMd = "# How anti-bot challenge pages work\n\n" +
             string.Concat(Enumerable.Repeat("Content length is the tell when distinguishing a real article about captcha, Cloudflare, and 429 Too Many Requests from a thin interstitial wall. ", 20));
         assert("l1b antibot article > 2000 chars", antibotArticleMd.Length > 2000);

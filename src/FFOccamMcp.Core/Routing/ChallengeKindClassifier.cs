@@ -14,7 +14,8 @@ public static class ChallengeKindClassifier
         int statusCode = 0,
         string? url = null,
         double visibleTextRatio = 1.0,
-        int visibleTextChars = 0)
+        int visibleTextChars = 0,
+        bool contentIsHtml = false)
     {
         if (string.IsNullOrWhiteSpace(content) && statusCode == 0)
         {
@@ -89,7 +90,8 @@ public static class ChallengeKindClassifier
             "why have i been blocked",
             "sorry, you have been blocked");
         var hasBareCaptchaSignal = lower.Contains("captcha", StringComparison.Ordinal)
-            && (ContainsInVisibleText(lower, "captcha")
+            && (!contentIsHtml
+                || ContainsInVisibleText(lower, "captcha")
                 || proseChars < SpaShellDetector.StubVisibleTextMax);
 
         if (hasExplicitBlockPhrase || hasBareCaptchaSignal)

@@ -127,7 +127,8 @@ public static class HtmlProbeClassifier
             fetch.StatusCode,
             pageUrl,
             visibleRatio,
-            visibleText);
+            visibleText,
+            contentIsHtml: true);
         if (challenge is not null)
         {
             likelyChallenge = true;
