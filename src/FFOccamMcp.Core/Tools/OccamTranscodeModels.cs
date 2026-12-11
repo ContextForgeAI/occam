@@ -293,7 +293,17 @@ public sealed record OccamTranscodeSuccessResponse(
     OccamTranscodeMustContainInfo? MustContain = null,
     /// <summary>HTTP status when it is not a normal 2xx grant of access (typically 401/403 with usable content).</summary>
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? StatusCode = null);
+    int? StatusCode = null,
+    /// <summary>Next listing page when one was detected; omitted otherwise (absence = unknown, not "last page").</summary>
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    OccamPaginationInfo? Pagination = null);
+
+/// <summary><c>source</c>: <c>playbook</c> (site recipe) | <c>rel_next</c> (generic link rel=next).</summary>
+public sealed record OccamPaginationInfo(string NextUrl, string Source)
+{
+    public static OccamPaginationInfo? From(Workers.WorkerPaginationInfo? info) =>
+        info is { NextUrl.Length: > 0 } ? new OccamPaginationInfo(info.NextUrl, info.Source) : null;
+}
 
 public sealed record OccamTranscodeTocEntry(int Level, string Heading, string? Anchor, int Ordinal);
 
@@ -531,6 +541,7 @@ internal static class OccamTranscodeResponseBuilder
 [JsonSerializable(typeof(OccamTranscodeSuccessResponse))]
 [JsonSerializable(typeof(OccamTranscodeTocEntry))]
 [JsonSerializable(typeof(OccamTranscodeTocEntry[]))]
+[JsonSerializable(typeof(OccamPaginationInfo))]
 [JsonSerializable(typeof(OccamTranscodeMustContainInfo))]
 [JsonSerializable(typeof(OccamTranscodeCompileInfo))]
 [JsonSerializable(typeof(OccamTranscodeOmittedInfo))]

@@ -8,6 +8,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Added
 
+- **Listing records, pagination discovery & self-verification ([ADR-0020](docs/adr/0020-crawl-pagination-records.md)):**
+  - `occam_extract_knowledge` supports reserved `records` schemas (JSON via `JSON.parse` only, or CSS rows) with a closed transform vocabulary (`trim`, `parse_number`, `zero_to_null`, `divide:N`, `multiply:N`, `round:D`, `lower`, `upper`, `absolute_url`, `parse_date`, `to_string`), per-page dedupe, and single `recordSchema` with final units.
+  - `occam_transcode` and `occam_extract_knowledge` emit `pagination: { nextUrl, source }` from the host-resolved winning playbook (respecting `playbook_policy=off`) or generic `link`/`a rel=next` fallback, surfacing `pagination_*` warnings.
+  - Playbook `assertions` (`records_min`, `unit_from`, `range_from`, `total_from`, `empty_result`) cross-check extracted values against page JSON-LD/state and fail closed with `playbook_assertion_failed` when >10% of values fall outside the declared range.
+  - `occam_crawl` gains `follow="pagination"`, `output="records"`, and server-side `filters` (`lt`/`lte`/`gt`/`gte`/`eq`/`contains` + per-field boolean `or_null`, default `false`), with serial ≥1000 ms same-host politeness, cross-page dedupe, partial success (`complete: false`, `stoppedAt`, v2 `resume_token`), and no markdown bloat.
+  - Added `profiles/playbooks/seeds/kufar.by.seed.json` (`kufar.by` in `corpora/golden-hosts.json`).
+
 - **Stack Exchange question adapter:** `/questions/{id}` permalinks on Stack Overflow (and
   sibling SE sites) fetch via the public API (`backend=stackexchange_question`) when HTML is
   Cloudflare-walled — closes the WRB Tier-2 SO gap without a CAPTCHA unlocker.

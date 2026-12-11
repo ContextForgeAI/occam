@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OccamMcp.Core.Playbooks;
 using OccamMcp.Core.Routing;
 using OccamMcp.Core.Tools;
 using OccamMcp.Core.Workers;
@@ -89,8 +90,37 @@ internal static class L9GoldenRunner
                     JsonTables = entry.JsonTables,
                     JsonBlocks = entry.JsonBlocks,
                     JsonFeed = entry.JsonFeed,
+                    PlaybookPolicy = string.IsNullOrWhiteSpace(entry.PlaybookSeed) ? PlaybookPolicy.Off : PlaybookPolicy.Auto,
                 };
-                var result = pipeline.Transcode(url, policy, options, CancellationToken.None);
+
+                TranscodeOutcome result;
+                if (!string.IsNullOrWhiteSpace(entry.PlaybookSeed))
+                {
+                    var localTemp = Path.Combine(Path.GetTempPath(), $"occam-l9-seed-{Guid.NewGuid():N}");
+                    Directory.CreateDirectory(localTemp);
+                    var savedLocal = PlaybookPaths.LocalRootOverrideForTests;
+                    try
+                    {
+                        var home = WorkerPaths.ResolveOccamHome() ?? Directory.GetCurrentDirectory();
+                        var seedPath = Path.Combine(home, "profiles", "playbooks", "seeds", $"{entry.PlaybookSeed}.seed.json");
+                        var host = new Uri(url).Host;
+                        var seedJson = File.ReadAllText(seedPath)
+                            .Replace($"\"id\": \"{entry.PlaybookSeed}\"", $"\"id\": \"{host}\"", StringComparison.Ordinal)
+                            .Replace($"[\"{entry.PlaybookSeed}\"]", $"[\"{host}\"]", StringComparison.Ordinal);
+                        File.WriteAllText(Path.Combine(localTemp, $"{host}.json"), seedJson);
+                        PlaybookPaths.LocalRootOverrideForTests = localTemp;
+                        result = pipeline.Transcode(url, policy, options, CancellationToken.None);
+                    }
+                    finally
+                    {
+                        PlaybookPaths.LocalRootOverrideForTests = savedLocal;
+                        try { Directory.Delete(localTemp, recursive: true); } catch { }
+                    }
+                }
+                else
+                {
+                    result = pipeline.Transcode(url, policy, options, CancellationToken.None);
+                }
 
                 assert($"l9 golden/{entry.Id} ok={entry.ExpectOk}", result.Ok == entry.ExpectOk);
 
@@ -104,6 +134,14 @@ internal static class L9GoldenRunner
                     }
 
                     continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(entry.ExpectPaginationContains))
+                {
+                    assert(
+                        $"l9 golden/{entry.Id} pagination contains \"{entry.ExpectPaginationContains}\"",
+                        result.Pagination is { NextUrl.Length: > 0 } p
+                        && p.NextUrl.Contains(entry.ExpectPaginationContains, StringComparison.Ordinal));
                 }
 
                 var md = result.Markdown ?? string.Empty;
@@ -213,7 +251,7 @@ internal static class L9GoldenRunner
         }
     }
 
-    private static async Task<(Process? Process, string? Url)> StartGoldenFixtureProcess()
+    internal static async Task<(Process? Process, string? Url)> StartGoldenFixtureProcess()
     {
         var home = WorkerPaths.ResolveOccamHome() ?? Directory.GetCurrentDirectory();
         var fixture = Path.Combine(home, "benchmarks", "l0-gate", "fixtures", "golden-http-fixture-launch.mjs");
@@ -291,6 +329,8 @@ internal sealed class L9GoldenCase
     [JsonPropertyName("table_contains")] public string[]? TableContains { get; set; }
     [JsonPropertyName("feed_title")] public string? FeedTitle { get; set; }
     [JsonPropertyName("min_feed_items")] public int? MinFeedItems { get; set; }
+    [JsonPropertyName("playbook_seed")] public string? PlaybookSeed { get; set; }
+    [JsonPropertyName("expect_pagination_contains")] public string? ExpectPaginationContains { get; set; }
 }
 
 [JsonSerializable(typeof(L9GoldenCase))]

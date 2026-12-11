@@ -79,13 +79,26 @@ internal static class OccamExtractKnowledgeResponseMapper
             result.Url,
             result.PlaybookId ?? string.Empty,
             result.PageClass ?? string.Empty,
-            result.Facts?.Select(f => new OccamKnowledgeFactInfo(f.Name, f.Value, f.Selector)).ToArray()
-                ?? Array.Empty<OccamKnowledgeFactInfo>(),
+            result.Facts?.Select(MapFact).ToArray() ?? Array.Empty<OccamKnowledgeFactInfo>(),
             new OccamExtractKnowledgeMetaInfo(result.Meta!.KoId),
             result.LatencyMs,
             result.Backend,
             result.Confidence,
-            new OccamExtractKnowledgeReceiptInfo(result.Confidence, result.LatencyMs));
+            new OccamExtractKnowledgeReceiptInfo(result.Confidence, result.LatencyMs),
+            result.Records,
+            result.RecordCount,
+            result.RecordKey,
+            result.RecordsDeduped,
+            result.RecordSchema?.ToDictionary(
+                p => p.Key,
+                p => new OccamRecordFieldSchemaInfo(p.Value.Unit, p.Value.Final, p.Value.Note),
+                StringComparer.Ordinal),
+            result.Warnings,
+            OccamPaginationInfo.From(result.Pagination),
+            result.Empty,
+            result.DeclaredTotal);
+
+    private static OccamKnowledgeFactInfo MapFact(KnowledgeFact f) => new(f.Name, f.Value, f.Selector, f.Unit, f.Raw);
 
     public static OccamExtractKnowledgeFailureResponse MapFailure(KnowledgeExtractResult result)
     {
@@ -98,13 +111,32 @@ internal static class OccamExtractKnowledgeResponseMapper
             result.FailureMessage ?? "Knowledge extract failed.",
             result.PlaybookId,
             result.PageClass,
-            result.PartialFacts?.Select(f => new OccamKnowledgeFactInfo(f.Name, f.Value, f.Selector)).ToArray(),
+            result.PartialFacts?.Select(MapFact).ToArray(),
             hints is null ? null : new OccamExtractFailureAgentHintsInfo(hints.Decisions),
-            result.LatencyMs);
+            result.LatencyMs,
+            result.FailureDetail);
     }
 }
 
-public sealed record OccamKnowledgeFactInfo(string Name, string Value, string Selector);
+public sealed record OccamKnowledgeFactInfo(
+    string Name,
+    string Value,
+    string Selector,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Unit = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Raw = null);
+
+/// <summary>
+/// Response-level description of a record field. Worded as a statement, never as an instruction:
+/// no transform list or source path (a weak model re-applied divide:100 when it saw one).
+/// </summary>
+public sealed record OccamRecordFieldSchemaInfo(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Unit,
+    bool Final,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Note);
 
 public sealed record OccamExtractKnowledgeMetaInfo(string KoId);
 
@@ -131,7 +163,25 @@ public sealed record OccamExtractKnowledgeSuccessResponse(
     string? Backend,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     double Confidence = 0.0,
-    OccamExtractKnowledgeReceiptInfo? Receipt = null);
+    OccamExtractKnowledgeReceiptInfo? Receipt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    JsonElement? Records = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? RecordCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? RecordKey = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? RecordsDeduped = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    Dictionary<string, OccamRecordFieldSchemaInfo>? RecordSchema = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string[]? Warnings = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    OccamPaginationInfo? Pagination = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    bool? Empty = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? DeclaredTotal = null);
 
 public sealed record OccamExtractKnowledgeFailureResponse(
     bool Ok,
@@ -146,7 +196,9 @@ public sealed record OccamExtractKnowledgeFailureResponse(
     OccamKnowledgeFactInfo[]? PartialFacts,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     OccamExtractFailureAgentHintsInfo? AgentHints,
-    int LatencyMs);
+    int LatencyMs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Detail = null);
 
 public sealed record OccamExtractFailureAgentHintsInfo(ProbeDecision[] Decisions);
 
@@ -154,6 +206,8 @@ public sealed record OccamExtractFailureAgentHintsInfo(ProbeDecision[] Decisions
 [JsonSerializable(typeof(OccamExtractKnowledgeFailureResponse))]
 [JsonSerializable(typeof(OccamExtractFailureAgentHintsInfo))]
 [JsonSerializable(typeof(OccamExtractKnowledgeReceiptInfo))]
+[JsonSerializable(typeof(OccamRecordFieldSchemaInfo))]
+[JsonSerializable(typeof(OccamPaginationInfo))]
 [JsonSerializable(typeof(ProbeDecision))]
 [JsonSerializable(typeof(ProbeDecision[]))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

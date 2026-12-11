@@ -224,6 +224,25 @@ export function wasOverlayApplied(url) {
   return Boolean(seed && hostMatchesSeed(seed, host));
 }
 
+/**
+ * Pagination block from the host-resolved winning playbook overlay ONLY.
+ * Never falls back to on-disk seeds: when playbook_policy=off the host pushes no overlay,
+ * so transcode falls back to generic rel=next only.
+ */
+export function getActiveOverlayPaginationForUrl(url) {
+  const host = hostFromUrl(url);
+  if (!host) {
+    return null;
+  }
+
+  const { seed } = activeOverlay();
+  if (!seed || !hostMatchesSeed(seed, host)) {
+    return null;
+  }
+
+  return seed.pagination ?? null;
+}
+
 export function loadSeedForUrl(url) {
   const host = hostFromUrl(url);
   if (!host) {

@@ -32,6 +32,25 @@ If there is no schema, use [`occam_transcode`](read-one-page.md) for prose inste
 - `facts[]` aligned to the playbook schema — values are as-extracted, unsigned.
 - **`receipt` is extraction telemetry**, not Receipt v1. Do not pass it to [`occam_verify`](../tools/occam_verify.md). For signed integrity on the same page, use `occam_transcode` or `occam_claim_check`.
 
+## Multi-page listing with `occam_crawl`
+
+For paginated listings backed by a `records` schema and `pagination` block:
+
+```json
+{
+  "name": "occam_crawl",
+  "arguments": {
+    "url": "https://classifieds.example/l/electronics?query=gpu",
+    "follow": "pagination",
+    "output": "records",
+    "max_pages": 5,
+    "filters": "{\"price\":{\"lte\":1000,\"or_null\":true}}"
+  }
+}
+```
+
+Returns flat deduplicated `records[]` (with `recordSchema` declaring final units, `complete`, `declaredTotal`, and no markdown bloat). `price: null` means no numeric price; `or_null: true` retains those records alongside numeric matches ≤ 1000.
+
 ## Next
 
 - [Guide: structured extraction](../guides/structured-extraction.md)

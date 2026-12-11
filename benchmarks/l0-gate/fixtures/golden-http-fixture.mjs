@@ -13,8 +13,12 @@ const GOLDEN_DIR = join(dirname(fileURLToPath(import.meta.url)), "golden");
  */
 export async function startGoldenHttpFixture() {
   const server = http.createServer((req, res) => {
-    // /<name> → golden/<name>.html ; basename guards against path traversal.
-    const name = basename((req.url ?? "/").replace(/^\/+/, "").split("?")[0]);
+    // /<name> (or /l/<name>) → golden/<name>.html ; basename guards against path traversal.
+    const parsedUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+    let name = basename(parsedUrl.pathname.replace(/^\/+/, ""));
+    if (name === "kufar-listing-p1" && parsedUrl.searchParams.has("cursor")) {
+      name = "kufar-listing-p2";
+    }
     const hasExt = name.endsWith(".html") || name.endsWith(".xml");
     const file = join(GOLDEN_DIR, hasExt ? name : `${name}.html`);
     if (name && existsSync(file) && file.startsWith(GOLDEN_DIR)) {

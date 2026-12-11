@@ -476,7 +476,9 @@ public sealed class TranscodePipeline(
             MaterializationAssessment: planned.Assessment,
             BudgetDiagnostics: budgetDiagnostics,
             Access: raw.Access,
-            AccessAssessment: raw.AccessAssessment);
+            AccessAssessment: raw.AccessAssessment,
+            Pagination: raw.Pagination,
+            Warnings: raw.Warnings);
 
         var quality = ExtractQualityEvaluator.EvaluateOutcome(outcome);
         var confidence = ExtractQualityEvaluator.ComputeConfidence(outcome);

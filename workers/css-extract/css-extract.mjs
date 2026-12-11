@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { extractStructuredData, NuxtAttrDisabledError } from "./lib/css-schema-extract.mjs";
+import { extractStructured, NuxtAttrDisabledError } from "./lib/css-schema-extract.mjs";
 import { EgressProxyError, egressFetch } from "../shared/lib/egress-proxy.mjs";
 import { getDefaultFetchHeaders } from "../shared/lib/default-fetch-headers.mjs";
 import {
@@ -138,13 +138,36 @@ try {
       }
     }
 
-    const data = extractStructuredData(html, finalUrl, spec);
+    const extracted = extractStructured(html, finalUrl, spec);
+    if (extracted.assertionFailure) {
+      console.log(
+        JSON.stringify({
+          ok: false,
+          backend,
+          url: { requested: url, final: finalUrl },
+          failure: "playbook_assertion_failed",
+          detail: extracted.assertionFailure.detail,
+          message: extracted.assertionFailure.message,
+          ...(extracted.warnings ? { warnings: extracted.warnings } : {}),
+          html_length: html.length,
+          latency_ms: Math.round(performance.now() - started),
+        }),
+      );
+      process.exit(0);
+    }
+
     console.log(
       JSON.stringify({
         ok: true,
         backend,
         url: { requested: url, final: finalUrl },
-        data,
+        data: extracted.data,
+        ...(extracted.raw ? { raw: extracted.raw } : {}),
+        ...(extracted.records ? { records: extracted.records, record_stats: extracted.recordStats } : {}),
+        ...(extracted.pagination ? { pagination: extracted.pagination } : {}),
+        ...(extracted.empty ? { empty: true } : {}),
+        ...(extracted.declaredTotal !== undefined ? { declared_total: extracted.declaredTotal } : {}),
+        ...(extracted.warnings ? { warnings: extracted.warnings } : {}),
         html_length: html.length,
         latency_ms: Math.round(performance.now() - started),
       }),

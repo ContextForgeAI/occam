@@ -52,7 +52,10 @@ public sealed record TranscodeOutcome(
     OccamMcp.Core.Access.AccessAssessment? AccessAssessment = null,
     // PR-E internal planning truth; public additive mapping is owned by PR-F.
     Knowledge.MaterializationAssessment? MaterializationAssessment = null,
-    Compile.ResponseBudgetDiagnostics? BudgetDiagnostics = null);
+    Compile.ResponseBudgetDiagnostics? BudgetDiagnostics = null,
+    // Next listing page, success path only. Not part of markdown, contentHash or receipt.
+    Workers.WorkerPaginationInfo? Pagination = null,
+    string[]? Warnings = null);
 
 /// <summary>
 /// One backend attempt inside the router's http→browser cascade (recovery log entry).
@@ -182,7 +185,9 @@ public static class TranscodeOutcomeMapper
             WorkerParseMs: result.ParseMs,
             BrowserProvisioned: result.BrowserProvisioned,
             OverlayApplied: result.OverlayApplied,
-            Access: result.Access);
+            Access: result.Access,
+            Pagination: result.Pagination,
+            Warnings: result.Warnings);
     }
 
     private static int ResolveStatusCode(ExtractRunResult result)

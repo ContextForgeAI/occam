@@ -1,6 +1,7 @@
 {"id":"genome-pilot-nginx-auto","tier":"pilot","sub_slice":"PB4a","url":"https://nginx.org/en/docs/","expect":"playbook_policy=auto; seed #content + nginxIndexModuleSpam; Fidelity≥3"}
 {"id":"genome-pilot-k8s-resolve","tier":"pilot","sub_slice":"PB4a","url":"https://kubernetes.io/docs/concepts/overview/","expect":"genome.page_classes; knowledgeSchema.concepts; pageClass=concepts; audit § Часть 2 шаг 1"}
 {"id":"genome-pilot-k8s-extract","tier":"pilot","sub_slice":"PB4b","url":"https://kubernetes.io/docs/concepts/overview/","expect":"resolve→extract_knowledge; facts.title non-empty; meta.koId present; audit § Часть 2 шаг 7 POS"}
+{"id":"genome-pilot-kufar-extract","tier":"pilot","sub_slice":"PB4b","url":"https://www.kufar.by/l/r~minsk/videokarty","expect":"resolve→extract_knowledge on kufar seed fixture; 5 records, declaredTotal=8, pagination cursor="}
 {"id":"genome-pilot-local-overlay","tier":"pilot","sub_slice":"PB4a","url":"https://nginx.org/en/docs/","expect":"after local save; transcode auto picks local tier without prior resolve"}
 {"id":"genome-pilot-lessons-export","tier":"pilot","sub_slice":"PB4a","expect":"resolve include_lessons=true returns local lessons[] only"}
 {"id":"genome-neg-no-well-known","tier":"negative","sub_slice":"PB4a","url":"https://nginx.org/en/docs/","fetch_site_genome":true,"expect":"genomeFetch ok=false http_404; resolve ok from seed"}

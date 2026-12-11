@@ -23,16 +23,17 @@ occam_playbook_resolve(url)
 ## Expected result
 
 - `facts[]` plus metadata such as `meta.koId` when the schema applies.
+- When the matched schema class defines `records`: flat `records[]` with final typed values, `recordCount`, `recordKey`, `recordsDeduped`, `recordSchema` (`unit`, `final: true`), optional `pagination: { nextUrl, source }`, `declaredTotal`, and `empty: true` on confirmed empty listings.
 - `confidence` — heuristic extraction confidence, not a correctness guarantee.
 - **`receipt` — extraction telemetry only** (`confidence`, `elapsedMs`). This is **not** Occam Receipt v1: no `contentHash`, no signature, **`occam_verify` does not accept it**. For signed integrity, use [`occam_transcode`](../tools/occam_transcode.md) or [`occam_claim_check`](../tools/occam_claim_check.md) on the same URL.
 
-## Session note
+## Multi-page listings
 
-`occam_extract_knowledge` is **Tier 1** for sessions: HTTP headers and Playwright `storageState` both apply (browser fallback uses `storageState`). See [Guide: sessions](sessions.md).
+For paginated catalogs or classifieds, use `occam_crawl(url=..., follow="pagination", output="records", filters=...)` to follow `nextUrl` serially, deduplicate across pages, and filter records server-side without pulling page markdown into context. See [ADR-0020](../adr/0020-crawl-pagination-records.md).
 
 ## What can go wrong?
 
-No schema → use transcode. Bad selectors → playbook heal/lint/save (authoring path only).
+No schema → use transcode. `playbook_assertion_failed` → extracted values failed self-verification (e.g., `price_out_of_declared_range` or `unit_mismatch`) and are **untrusted**; do not use them. Bad selectors → playbook heal/lint/save (authoring path only).
 
 ## Next
 

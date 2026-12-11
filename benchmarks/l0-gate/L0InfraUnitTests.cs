@@ -603,6 +603,12 @@ internal static class L0InfraUnitTests
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "error-shell.selftest.mjs"), "error shell selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "preserve-code-wrappers.selftest.mjs"), "preserve code wrappers selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "playbook-seed.selftest.mjs"), "playbook seed selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "json-path.selftest.mjs"), "json path selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "pagination-next.selftest.mjs"), "pagination next selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "pagination-transcode.selftest.mjs"), "transcode pagination selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "field-transforms.selftest.mjs"), "css-extract field transforms selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "css-schema-records.selftest.mjs"), "css-extract records selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "playbook-assertions.selftest.mjs"), "playbook assertions selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "playbook-community-hygiene.selftest.mjs"), "playbook community hygiene selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "media-refs.selftest.mjs"), "media refs selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "dom-blocks.selftest.mjs"), "dom-blocks heading-level selftest");
