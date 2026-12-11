@@ -82,13 +82,17 @@ public static class ChallengeKindClassifier
             return Hint("js_challenge", "try_browser");
         }
 
-        if (Contains(
-                lower,
-                "captcha",
-                "verify you are human",
-                "attention required",
-                "why have i been blocked",
-                "sorry, you have been blocked"))
+        var hasExplicitBlockPhrase = Contains(
+            lower,
+            "verify you are human",
+            "attention required",
+            "why have i been blocked",
+            "sorry, you have been blocked");
+        var hasBareCaptchaSignal = lower.Contains("captcha", StringComparison.Ordinal)
+            && (ContainsInVisibleText(lower, "captcha")
+                || proseChars < SpaShellDetector.StubVisibleTextMax);
+
+        if (hasExplicitBlockPhrase || hasBareCaptchaSignal)
         {
             if (!string.IsNullOrWhiteSpace(url)
                 && DomainTierRegistry.ShouldSuppressProbeChallengeStop(url, visibleTextRatio, proseChars))
@@ -126,6 +130,38 @@ public static class ChallengeKindClassifier
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Returns true when <paramref name="needle"/> appears in user-visible text (with &lt;script&gt;
+    /// and &lt;style&gt; blocks removed, keeping &lt;noscript&gt; visible). Plain markdown without
+    /// script/style tags takes the fast path and behaves identically to <c>lower.Contains(needle)</c>.
+    /// </summary>
+    internal static bool ContainsInVisibleText(string lowerContent, string needle)
+    {
+        if (!lowerContent.Contains(needle, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!lowerContent.Contains("<script", StringComparison.Ordinal)
+            && !lowerContent.Contains("<style", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var stripped = System.Text.RegularExpressions.Regex.Replace(
+            lowerContent,
+            "<script\\b[^>]*>[\\s\\S]*?(?:</script>|$)",
+            " ",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        stripped = System.Text.RegularExpressions.Regex.Replace(
+            stripped,
+            "<style\\b[^>]*>[\\s\\S]*?(?:</style>|$)",
+            " ",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        stripped = System.Text.RegularExpressions.Regex.Replace(stripped, "<[^>]+>", " ");
+        return stripped.Contains(needle, StringComparison.Ordinal);
     }
 
     private static int EstimateVisibleTextChars(string lowerHtml)

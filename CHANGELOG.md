@@ -59,6 +59,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Fixed
 
+- **Probe bare `"captcha"` false positive on script config & `low_visible_text` guard:**
+  `ChallengeKindClassifier.DetectHint` and `HtmlProbeClassifier` now treat bare `"captcha"` as a
+  challenge signal only when it appears in visible text (`<script>`/`<style>` stripped, `<noscript>`
+  preserved) or when visible text is below `SpaShellDetector.StubVisibleTextMax` (500 chars), so
+  content-rich SSR pages that ship a reCAPTCHA sitekey in inline `<script>` config (e.g.
+  `kufar.by`) are no longer misclassified as `pageClass=challenge` (`generic_challenge`).
+  `low_visible_text` is emitted only when `visibleRatio < 0.03 && !contentIsSelfSufficient`.
+  Transcode markdown detection (`ChallengePageDetector`) is unchanged.
 - **`occam --version` / `-V` (#51):** print the installed version (same source as `occam status`)
   and exit 0. `--json` returns `{ "version": "…" }`.
 - **`occam contract` fingerprint (#52):** the check spawns the host with `OCCAM_PROFILE=full`
