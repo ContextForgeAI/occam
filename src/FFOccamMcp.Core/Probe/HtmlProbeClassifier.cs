@@ -88,6 +88,9 @@ public static class HtmlProbeClassifier
         var likelyConsent = ContainsAny(lower,
             "cookie consent", "accept all", "onetrust", "gdpr", "privacy settings",
             "we use cookies", "consent banner");
+        var hasBareCaptchaChallenge = lower.Contains("captcha", StringComparison.Ordinal)
+            && (ChallengeKindClassifier.ContainsInVisibleText(lower, "captcha")
+                || visibleText < SpaShellDetector.StubVisibleTextMax);
         var likelyChallenge = ContainsAny(lower,
             "captcha-delivery.com", "geo.captcha-delivery.com",
             "cf-challenge", "hcaptcha", "turnstile",
@@ -95,7 +98,8 @@ public static class HtmlProbeClassifier
             "performance & security by cloudflare", "ray id:",
             "verify you are human", "attention required",
             "why have i been blocked")
-            || (ContainsAny(lower, "captcha", "please enable js and disable any ad blocker")
+            || ((hasBareCaptchaChallenge
+                    || lower.Contains("please enable js and disable any ad blocker", StringComparison.Ordinal))
                 && visibleRatio < 0.05);
         var pageUrl = fetch.FinalUrl ?? fetch.RequestedUrl;
         var likelyLogin = DomainTierRegistry.IsLoginPath(pageUrl)
@@ -123,7 +127,8 @@ public static class HtmlProbeClassifier
             fetch.StatusCode,
             pageUrl,
             visibleRatio,
-            visibleText);
+            visibleText,
+            contentIsHtml: true);
         if (challenge is not null)
         {
             likelyChallenge = true;
@@ -161,7 +166,7 @@ public static class HtmlProbeClassifier
         if (likelyLogin) risks.Add("login_required");
         if (likelyPaywall) risks.Add("paywall");
         if (spaShell) risks.Add("spa_shell");
-        if (visibleRatio < 0.03) risks.Add("low_visible_text");
+        if (visibleRatio < 0.03 && !contentIsSelfSufficient) risks.Add("low_visible_text");
 
         return new PageClassification
         {

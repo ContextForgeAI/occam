@@ -59,6 +59,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Fixed
 
+- **Probe bare `"captcha"` false positive on script config & `low_visible_text` guard:**
+  `ChallengeKindClassifier.DetectHint` and `HtmlProbeClassifier` now treat bare `"captcha"` as a
+  challenge signal only when it appears in visible text (`<script>`/`<style>` stripped, `<noscript>`
+  preserved) or when visible text is below `SpaShellDetector.StubVisibleTextMax` (500 chars), so
+  content-rich SSR pages that ship a reCAPTCHA sitekey in inline `<script>` config (e.g.
+  `kufar.by`) are no longer misclassified as `pageClass=challenge` (`generic_challenge`).
+  `low_visible_text` is emitted only when `visibleRatio < 0.03 && !contentIsSelfSufficient`.
+  Transcode markdown detection (`ChallengePageDetector`) is unchanged.
 - **Node runtime version selection & honest worker failure (minimum Node 20.18.1):**
   `NodeRuntime.ResolveExecutable` now probes `node --version` once per process for well-known
   and `PATH` candidates, skipping binaries `< 20.18.1` (matching `undici` 7.30.1 `engines.node`)

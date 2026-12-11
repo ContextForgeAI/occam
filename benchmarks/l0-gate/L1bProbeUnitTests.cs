@@ -140,6 +140,88 @@ internal static class L1bProbeUnitTests
         assert("l1b openai probe transcode consistent", !truncatedClass.Signals.LikelyChallenge);
         assert("l1b openai probe not challenge class", truncatedClass.PageClass != "challenge");
 
+        // 1. FP: content-rich SSR listing (visibleText >= 1000, visibleRatio ~0.023 via markup)
+        //    with reCAPTCHA sitekey inside inline <script> config must NOT be classified as challenge.
+        var listingText = string.Concat(Enumerable.Repeat("RTX 3060 12GB GDDR6 graphics card Minsk listing card item. ", 20));
+        var markupPadding = string.Concat(Enumerable.Repeat("<div class=\"card-grid-slot-wrapper-shell\" data-slot=\"item\"></div>", 720));
+        var scriptConfigListingHtml =
+            "<!DOCTYPE html><html><head><title>Listings</title>" +
+            "<script>window.__ENV__={\"recaptchaData\":{\"recaptchaKey\":\"6Le3U7sUAAAAAC_VZhuDx36gELY8WqZ4wnqyI\"}};</script>" +
+            "</head><body><main><h1>Graphics cards</h1><p>" + listingText + "</p>" + markupPadding + "</main></body></html>";
+        var scriptConfigVis = HtmlProbeClassifierVisibleText(scriptConfigListingHtml);
+        var scriptConfigRatio = (double)scriptConfigVis / scriptConfigListingHtml.Length;
+        assert("l1b captcha-in-script fixture shape", scriptConfigVis >= 1000 && scriptConfigRatio < 0.03);
+        var scriptConfigClass = HtmlProbeClassifier.Classify(new ProbeFetchResult
+        {
+            Ok = true,
+            StatusCode = 200,
+            RequestedUrl = "https://classifieds.example/l/videokarty?query=rtx",
+            FinalUrl = "https://classifieds.example/l/videokarty?query=rtx",
+            HtmlBytes = scriptConfigListingHtml.Length,
+            HtmlSample = scriptConfigListingHtml,
+        });
+        assert("l1b captcha-in-script not challenge class", scriptConfigClass.PageClass != "challenge");
+        assert("l1b captcha-in-script likelyChallenge false", !scriptConfigClass.Signals.LikelyChallenge);
+        assert("l1b captcha-in-script challenge null", scriptConfigClass.Challenge is null);
+        assert("l1b captcha-in-script no low_visible_text", !scriptConfigClass.RiskFlags.Contains("low_visible_text"));
+
+        // 2. Visible soft wall: HTTP 200 with ~800 chars visible text incl. "Please complete the captcha to continue"
+        //    must STILL trigger generic_challenge (location-based, NOT length-based).
+        var visibleWallFooter = string.Concat(Enumerable.Repeat("Terms of service privacy policy help center support contact footer links. ", 11));
+        var visibleSoftWallHtml =
+            "<!DOCTYPE html><html><head><title>Security Check</title><script>window.__cfg={};</script></head>" +
+            "<body><main><p>Please complete the captcha to continue browsing this site.</p><p>" + visibleWallFooter + "</p></main></body></html>";
+        var visibleWallChars = HtmlProbeClassifierVisibleText(visibleSoftWallHtml);
+        assert("l1b visible soft wall >= 700 chars", visibleWallChars >= 700);
+        var visibleWallClass = HtmlProbeClassifier.Classify(new ProbeFetchResult
+        {
+            Ok = true,
+            StatusCode = 200,
+            RequestedUrl = "https://market.example/protected",
+            FinalUrl = "https://market.example/protected",
+            HtmlBytes = visibleSoftWallHtml.Length,
+            HtmlSample = visibleSoftWallHtml,
+        });
+        assert("l1b visible soft wall still generic_challenge", visibleWallClass.Challenge?.Kind == "generic_challenge");
+        assert("l1b visible soft wall still challenge class", visibleWallClass.PageClass == "challenge" && visibleWallClass.Signals.LikelyChallenge);
+
+        // 3. Script-only shell: visible text < 200 + recaptcha script must STILL be challenge.
+        var scriptOnlyShellHtml =
+            "<!DOCTYPE html><html><head><title>Loading</title>" +
+            "<script>window.__ENV__={\"recaptchaData\":{\"recaptchaKey\":\"6Le3U7sU\"}};</script></head>" +
+            "<body><div id=\"__next\">Loading...</div></body></html>";
+        assert("l1b script-only shell visible < 200", HtmlProbeClassifierVisibleText(scriptOnlyShellHtml) < 200);
+        var scriptOnlyShellClass = HtmlProbeClassifier.Classify(new ProbeFetchResult
+        {
+            Ok = true,
+            StatusCode = 200,
+            RequestedUrl = "https://market.example/shell",
+            FinalUrl = "https://market.example/shell",
+            HtmlBytes = scriptOnlyShellHtml.Length,
+            HtmlSample = scriptOnlyShellHtml,
+        });
+        assert("l1b script-only shell still challenge", scriptOnlyShellClass.PageClass == "challenge" && scriptOnlyShellClass.Signals.LikelyChallenge);
+        assert("l1b script-only shell generic_challenge kind", scriptOnlyShellClass.Challenge?.Kind == "generic_challenge");
+
+        // 4. Transcode markdown path unchanged: positive captcha wall + unclosed `<script` in markdown + golden-antibot-article negative.
+        assert("l1b transcode markdown captcha positive",
+            ChallengePageDetector.LooksLikeChallengePage("Access blocked. Please solve the captcha to continue."));
+        var unclosedScriptMarkdown =
+            "Inline snippet `<script src=\"app.js\"` mentioned before wall. " +
+            string.Concat(Enumerable.Repeat("Additional filler text explaining temporary verification step. ", 10)) +
+            "Please complete the captcha to continue.";
+        assert("l1b transcode markdown unclosed script > 500 chars", unclosedScriptMarkdown.Length > 500);
+        assert("l1b transcode markdown unclosed script still detects captcha",
+            ChallengePageDetector.LooksLikeChallengePage(unclosedScriptMarkdown));
+        var antibotArticleMd = "# How anti-bot challenge pages work\n\n" +
+            string.Concat(Enumerable.Repeat("Content length is the tell when distinguishing a real article about captcha, Cloudflare, and 429 Too Many Requests from a thin interstitial wall. ", 20));
+        assert("l1b antibot article > 2000 chars", antibotArticleMd.Length > 2000);
+        var postProc = new ChallengePagePostProcessor();
+        var antibotOutcome = postProc.Process(
+            new TranscodeOutcome(true, antibotArticleMd, "https://docs.example/antibot", "http", null, null, 10),
+            new TranscodeContext("https://docs.example/antibot", OccamBackendPolicy.Http, new OccamTranscodeOptions()));
+        assert("l1b transcode antibot article negative passes", antibotOutcome.Ok && antibotOutcome.FailureCode is null);
+
         var igHtml = """
             <!DOCTYPE html><html><head><title>Nat Geo (@natgeo) • Instagram</title>
             <meta property="og:description" content="Step into wonder with National Geographic." /></head>
