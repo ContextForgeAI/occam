@@ -19,6 +19,30 @@ public static class HttpDaemonHost
     private static long _lastActivityUtcTicks = DateTime.UtcNow.Ticks;
     private static bool _shutdownHooked;
     private static volatile bool _lastReadyReceived;
+    private static volatile bool _lastAddrInUseReceived;
+    private static int _externalDaemonPort;
+    private static int _spawnCount;
+
+    internal static bool ForceInitialProbeMissForTests { get; set; }
+    internal static int SpawnCountForTests => Volatile.Read(ref _spawnCount);
+    internal static bool HasOwnedProcessForTests
+    {
+        get { lock (Gate) { return _daemonProcess is { HasExited: false }; } }
+    }
+
+    internal static void ResetStateForTests()
+    {
+        lock (Gate)
+        {
+            NodeWorkerLifecycle.TerminateAndDispose(_daemonProcess);
+            _daemonProcess = null;
+            _lastReadyReceived = false;
+            _lastAddrInUseReceived = false;
+            _externalDaemonPort = 0;
+            Volatile.Write(ref _spawnCount, 0);
+            ForceInitialProbeMissForTests = false;
+        }
+    }
 
     internal static bool TimingsEnabled =>
         string.Equals(Environment.GetEnvironmentVariable("OCCAM_TIMINGS")?.Trim(), "1", StringComparison.Ordinal);
@@ -79,10 +103,24 @@ public static class HttpDaemonHost
                 return true;
             }
 
+            if (_externalDaemonPort == Port)
+            {
+                if (HttpDaemonClient.IsHealthy(Port, "external_reuse", timeoutMs: 1500))
+                {
+                    MarkActivityUnsafe();
+                    LogTiming("try_ensure_external_reused", $"caller={caller} port={Port}");
+                    return true;
+                }
+
+                _externalDaemonPort = 0;
+            }
+
             var h0 = Stopwatch.GetTimestamp();
-            if (HttpDaemonClient.IsPortOpenFast(Port, timeoutMs: 60)
+            if (!ForceInitialProbeMissForTests
+                && HttpDaemonClient.IsPortOpenFast(Port, timeoutMs: 60)
                 && HttpDaemonClient.IsHealthy(Port, "initial_check", timeoutMs: 500))
             {
+                _externalDaemonPort = Port;
                 LogTiming("try_ensure_already_healthy", $"caller={caller} check_ms={Math.Round(Stopwatch.GetElapsedTime(h0).TotalMilliseconds, 1)}");
                 MarkActivityUnsafe();
                 return true;
@@ -118,6 +156,8 @@ public static class HttpDaemonHost
 
             var p0 = Stopwatch.GetTimestamp();
             _lastReadyReceived = false;
+            _lastAddrInUseReceived = false;
+            Interlocked.Increment(ref _spawnCount);
             _daemonProcess = WorkerProcessGroup.Start(psi);
             var readySignal = new ManualResetEventSlim(false);
             DrainStdoutAndSignalReady(_daemonProcess, readySignal);
@@ -230,6 +270,12 @@ public static class HttpDaemonHost
                         LogTiming("daemon_ready_signal_received", $"line={line}");
                         readySignal.Set();
                     }
+                    else if (!readySignal.IsSet && line.StartsWith("OCCAM_HTTP_DAEMON_ADDRINUSE", StringComparison.Ordinal))
+                    {
+                        _lastAddrInUseReceived = true;
+                        LogTiming("daemon_addrinuse_signal_received", $"line={line}");
+                        readySignal.Set();
+                    }
                 }
             }
             catch
@@ -255,6 +301,20 @@ public static class HttpDaemonHost
         // so custom OCCAM_HTTP_DAEMON_SCRIPT overrides without the READY line still fall back cleanly.
         var readyWaitMs = (int)Math.Min(1_500, Math.Max(100, timeout.TotalMilliseconds));
         var signaled = readySignal.Wait(readyWaitMs);
+        if (_lastAddrInUseReceived || (process.HasExited && process.ExitCode == 98))
+        {
+            NodeWorkerLifecycle.TerminateAndDispose(_daemonProcess);
+            _daemonProcess = null;
+            if (HttpDaemonClient.IsHealthy(Port, "addrinuse_reuse", timeoutMs: 2000))
+            {
+                _externalDaemonPort = Port;
+                LogTiming("daemon_addrinuse_reused_external", $"port={Port}");
+                return true;
+            }
+
+            return false;
+        }
+
         if (process.HasExited)
         {
             LogTiming("daemon_exited_during_startup", $"exit_code={process.ExitCode}");

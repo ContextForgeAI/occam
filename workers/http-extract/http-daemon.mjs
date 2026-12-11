@@ -128,6 +128,15 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.on("error", (err) => {
+  if (err && err.code === "EADDRINUSE") {
+    process.stdout.write(`OCCAM_HTTP_DAEMON_ADDRINUSE ${port}\n`);
+    process.exit(98);
+  }
+  process.stderr.write(`occam-http-daemon server error: ${err?.message ?? err}\n`);
+  process.exit(1);
+});
+
 server.listen(port, "127.0.0.1", () => {
   process.stdout.write(`OCCAM_HTTP_DAEMON_READY ${port}\n`);
   process.stderr.write(`occam-http-daemon listening on 127.0.0.1:${port}\n`);

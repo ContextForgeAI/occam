@@ -66,6 +66,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Fixed
 
+- **Windows HTTP daemon 3 s first-call penalty:** the ~3 s cold-start delay on the first transcode
+  was Windows-specific — `HttpDaemonHost.TryEnsureRunning` ran a 2 s `HttpClient` health probe
+  against the closed loopback port (Windows TCP SYN retry does not fail fast with `ECONNREFUSED`)
+  followed by a 1 s SYN retry when polling before Node bound `server.listen`. Replaced with a
+  60 ms disposable-socket port probe, an explicit `OCCAM_HTTP_DAEMON_READY` stdout handshake, and
+  `EADDRINUSE` external-daemon reuse so slow-accepting existing daemons are reused without a spawn
+  loop.
 - **Probe bare `"captcha"` false positive on script config & `low_visible_text` guard:**
   `ChallengeKindClassifier.DetectHint` and `HtmlProbeClassifier` now treat bare `"captcha"` as a
   challenge signal only when it appears in visible text (`<script>`/`<style>` stripped, `<noscript>`
