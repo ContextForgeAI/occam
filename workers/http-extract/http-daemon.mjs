@@ -129,5 +129,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
+  process.stdout.write(`OCCAM_HTTP_DAEMON_READY ${port}\n`);
   process.stderr.write(`occam-http-daemon listening on 127.0.0.1:${port}\n`);
 });

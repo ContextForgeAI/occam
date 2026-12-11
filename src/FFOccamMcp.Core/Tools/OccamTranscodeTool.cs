@@ -91,6 +91,7 @@ public sealed class OccamTranscodeTool(
         }
 
         var toolStarted = Stopwatch.GetTimestamp();
+        HttpDaemonHost.LogTiming("transcode_tool_enter", $"url={url}");
         if (!sourceHandles.TryBind(url, out var boundUrl, out var bindCode, out var bindMessage))
         {
             return SerializeFailure(url, bindCode!, bindMessage!);
