@@ -1,7 +1,7 @@
 /**
  * Thin human CLI over shipped MCP tools. Not a second extractor and not a new MCP tool.
  *
- *   occam read   <url>     → occam_transcode
+ *   occam read   <url>     → occam          (default profile facade)
  *   occam search <query>   → occam_search
  *   occam digest <url...>  → occam_digest
  */
@@ -11,8 +11,8 @@ import { buildStableLaunchSpec } from "./connect/launch-spec.mjs";
 import { mcpToolText, openOccamMcpSession } from "../mcp-stdio-client.mjs";
 
 const USAGE = {
-  read: `usage: occam read <url> [--json] [--focus Q] [--max-tokens N] [--fit|--no-fit] [--backend http|browser|http_then_browser]
-Read one live URL via occam_transcode. Exit 0 when ok:true, 1 when ok:false or host error, 2 on usage.`,
+  read: `usage: occam read <url> [--json] [--focus Q] [--max-tokens N]
+Read one live URL via the occam facade on the default profile. --focus maps to task; --max-tokens maps to budget. --backend, --fit, and --no-fit need OCCAM_PROFILE=researcher or full. Exit 0 when ok:true, 1 when ok:false or host error, 2 on usage.`,
   search: `usage: occam search <query> [--json] [--max-results N]
 Search the open web via occam_search (keyless DuckDuckGo by default). Exit 0 when ok:true, 1 when ok:false or host error, 2 on usage.`,
   digest: `usage: occam digest <url> [url...] [--json] [--focus Q] [--max-tokens N] [--fit|--no-fit] [--backend http|browser|http_then_browser]
@@ -35,6 +35,8 @@ export function parseDataArgs(command, argv) {
     maxResults: null,
     positionals: [],
     error: null,
+    /** @type {string[]} Flags that exist only on occam_transcode (researcher / full). */
+    transcodeOnlyFlags: [],
   };
   const args = [...argv];
   while (args.length) {
@@ -51,12 +53,12 @@ export function parseDataArgs(command, argv) {
       flags.help = true;
       continue;
     }
-    if (token === "--fit") {
-      flags.fit = true;
-      continue;
-    }
-    if (token === "--no-fit") {
-      flags.fit = false;
+    if (token === "--fit" || token === "--no-fit") {
+      if (command === "read") {
+        if (!flags.transcodeOnlyFlags.includes(token)) flags.transcodeOnlyFlags.push(token);
+        continue;
+      }
+      flags.fit = token === "--fit";
       continue;
     }
     if (token === "--focus" || token.startsWith("--focus=")) {
@@ -72,6 +74,11 @@ export function parseDataArgs(command, argv) {
       continue;
     }
     if (token === "--backend" || token.startsWith("--backend=")) {
+      if (command === "read") {
+        if (!flags.transcodeOnlyFlags.includes("--backend")) flags.transcodeOnlyFlags.push("--backend");
+        if (token === "--backend") args.shift();
+        continue;
+      }
       flags.backend = token.includes("=") ? token.slice("--backend=".length) : args.shift();
       if (!["http", "browser", "http_then_browser", "http-then-browser"].includes(flags.backend ?? "")) {
         flags.error = "--backend must be http, browser, or http_then_browser";
@@ -103,11 +110,9 @@ export function buildToolCall(flags) {
     if (!url) return { error: "missing url" };
     /** @type {Record<string, unknown>} */
     const arguments_ = { url };
-    if (flags.backend) arguments_.backend_policy = flags.backend.replaceAll("-", "_");
-    if (flags.focus) arguments_.focus_query = flags.focus;
-    if (flags.maxTokens != null) arguments_.max_tokens = flags.maxTokens;
-    if (flags.fit != null) arguments_.fit_markdown = flags.fit;
-    return { tool: "occam_transcode", arguments: arguments_ };
+    if (flags.focus) arguments_.task = flags.focus;
+    if (flags.maxTokens != null) arguments_.budget = flags.maxTokens;
+    return { tool: "occam", arguments: arguments_ };
   }
   if (flags.command === "search") {
     const query = flags.positionals.join(" ").trim();
@@ -187,6 +192,12 @@ export async function runDataCommand(command, argv, hooks = {}) {
   if (flags.help) {
     console.log(USAGE[command] ?? USAGE.read);
     return 0;
+  }
+  if (flags.transcodeOnlyFlags.length > 0) {
+    const names = flags.transcodeOnlyFlags.join(", ");
+    const verb = flags.transcodeOnlyFlags.length === 1 ? "needs" : "need";
+    console.error(`error: ${names} ${verb} OCCAM_PROFILE=researcher or full`);
+    return 2;
   }
   if (flags.error) {
     console.error(`error: ${flags.error}`);

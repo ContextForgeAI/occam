@@ -108,7 +108,7 @@ directory to `PATH`.
 | `occam status` | Install / onboarding state |
 | `occam session` | Session profiles |
 | `occam skill` | Portable agent skill |
-| `occam read <url>` | One live page as Markdown (`occam_transcode`) |
+| `occam read <url>` | One live page as Markdown (`occam` on the default profile) |
 | `occam search <query>` | Open-web search (DuckDuckGo default) |
 | `occam digest <url…>` | Several pages in one call (`occam_digest`) |
 | `occam pack --task …` | Context pack folder (excerpts, sources, omissions; `--budget` is content + wrapper) |

@@ -262,8 +262,8 @@ export const COMMAND_REGISTRY = [
   },
   {
     id: "occam-read",
-    summary: "Read one live URL as Markdown — thin CLI over occam_transcode",
-    usage: "occam read <url> [--json] [--focus Q] [--max-tokens N] [--fit|--no-fit] [--backend http|browser|http_then_browser]",
+    summary: "Read one live URL as Markdown — thin CLI over the occam facade (default profile)",
+    usage: "occam read <url> [--json] [--focus Q] [--max-tokens N]",
     tier: "operator",
     path: "scripts/occam-read.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_PROFILE"],

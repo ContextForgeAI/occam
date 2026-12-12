@@ -8,24 +8,20 @@ const read = parseDataArgs("read", [
   "timeout",
   "--max-tokens",
   "800",
-  "--fit",
-  "--backend",
-  "http",
 ]);
 assert.equal(read.json, true);
 assert.equal(read.focus, "timeout");
 assert.equal(read.maxTokens, 800);
-assert.equal(read.fit, true);
-assert.equal(read.backend, "http");
+assert.equal(read.fit, null);
+assert.equal(read.backend, null);
+assert.deepEqual(read.transcodeOnlyFlags, []);
 assert.deepEqual(read.positionals, ["https://example.com/"]);
 assert.deepEqual(buildToolCall(read), {
-  tool: "occam_transcode",
+  tool: "occam",
   arguments: {
     url: "https://example.com/",
-    backend_policy: "http",
-    focus_query: "timeout",
-    max_tokens: 800,
-    fit_markdown: true,
+    task: "timeout",
+    budget: 800,
   },
 });
 
@@ -65,14 +61,39 @@ assert.equal(usage, 0);
 const bad = await runDataCommand("read", []);
 assert.equal(bad, 2);
 
-const hooked = await runDataCommand("read", ["https://example.com/", "--json"], {
+const hooked = await runDataCommand("read", ["https://example.com/", "--focus", "timeout", "--max-tokens", "800", "--json"], {
   callTool: async (tool, args) => {
-    assert.equal(tool, "occam_transcode");
-    assert.equal(args.url, "https://example.com/");
+    assert.equal(tool, "occam");
+    assert.deepEqual(args, { url: "https://example.com/", task: "timeout", budget: 800 });
     return { ok: true, markdown: "ok" };
   },
 });
 assert.equal(hooked, 0);
+
+const originalError = console.error;
+try {
+  for (const [argv, expected] of [
+    [["https://example.com/", "--backend", "http"], "error: --backend needs OCCAM_PROFILE=researcher or full"],
+    [["https://example.com/", "--fit"], "error: --fit needs OCCAM_PROFILE=researcher or full"],
+    [["https://example.com/", "--no-fit"], "error: --no-fit needs OCCAM_PROFILE=researcher or full"],
+    [["https://example.com/", "--backend=browser", "--fit"], "error: --backend, --fit need OCCAM_PROFILE=researcher or full"],
+  ]) {
+    const lines = [];
+    console.error = (line) => lines.push(String(line));
+    let called = false;
+    const code = await runDataCommand("read", argv, {
+      callTool: async () => {
+        called = true;
+        return { ok: true, markdown: "nope" };
+      },
+    });
+    assert.equal(code, 2, argv.join(" "));
+    assert.equal(called, false);
+    assert.deepEqual(lines, [expected]);
+  }
+} finally {
+  console.error = originalError;
+}
 
 const failed = await runDataCommand("search", ["q"], {
   callTool: async () => ({ ok: false, failure: { code: "search_unconfigured", message: "off" } }),
