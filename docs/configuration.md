@@ -28,7 +28,7 @@ OCR is off until `OCCAM_PDF_OCR=1` and `OCCAM_PDF_OCR_BIN` points at a local bin
 
 ## Limits and public variables
 
-The table is generated from production reads. Internal names are in the contributor section of [AGENTS.md](../AGENTS.md).
+The table is generated from production reads. Internal names are in the contributor section of [AGENTS.md](https://github.com/ContextForgeAI/occam/blob/main/AGENTS.md).
 
 <!-- gen:env-public -->
 HTTP extract timeout: 35 s (`HttpExtractBackend.DefaultHttpTimeoutMs`).

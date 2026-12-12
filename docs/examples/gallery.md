@@ -3,7 +3,7 @@
 Three recorded jobs. Each one is a prompt you can type, a captured result you
 can inspect, and a named host build — not a global quality score.
 
-Start with the [connection test](../quick-start.md#choose-how-you-use-ai)
+Start with the [quick start](../quick-start.md)
 (`example.com`). Then run **Understand an instruction**. Host-specific
 where-to-type notes: [Host onboarding](../onboarding/index.md).
 

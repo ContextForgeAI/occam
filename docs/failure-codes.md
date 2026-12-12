@@ -14,7 +14,7 @@ Common reader cases:
 | `private_url_blocked` | Local and private addresses are refused. |
 | `tool_not_on_surface` | That tool is not on this profile. Stay with `occam`, or switch profile and call `tools/list`. |
 
-`occam` and `http_then_browser` do not send a terminal HTTP result to the browser: `http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, `response_too_large`.
+`occam` and `occam_transcode` keep the HTTP result when `ShouldKeepHttpResult` is true. That covers a terminal failure (`http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, `response_too_large`, or status 404 or 410) and a public reference page. See [Escalation](concepts.md#escalation).
 
 ## Codes {#codes}
 

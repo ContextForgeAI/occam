@@ -75,7 +75,7 @@ new conversation.
   end-to-end run is recorded. [Explicit --only](../connect/explicit-only.md).
 - **Assisted** (Goose, Junie) — detect + paste. [Manual connect](../connect/manual.md).
 - **Model runtimes** (Ollama, llama.cpp, LM Studio, MLX) are not MCP hosts.
-  Experimental local chat: [Quick Start — Ollama](../quick-start.md#path-d-local-ollama-model-experimental).
+  Experimental local chat is `occam chat` (Ollama). It is optional, and the first read is still `occam`.
 
 ## If Occam was not used
 

@@ -14,7 +14,7 @@ More than one AI app was detected, so `occam connect` waits. Re-run with `--only
 
 ## The tool list is shorter than an old screenshot
 
-That is the reader profile. `occam_transcode` and `occam_probe` are not on it. Call `occam`. `occam smoke` and `occam read` call tools outside that profile, so they are the wrong success test here.
+That is the reader profile. `occam_transcode` and `occam_probe` are not on it. Call `occam`, or run `occam read` from the shell. `occam smoke` checks that same default call.
 
 ## `ok:false`
 

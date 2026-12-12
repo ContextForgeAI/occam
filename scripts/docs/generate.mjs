@@ -20,6 +20,11 @@ function cell(value) {
   return String(value ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
 
+function profileSummary(profiles) {
+  const names = profiles.reader.map((name) => `\`${name}\``).join(", ");
+  return `Default profile: ${profiles.reader.length} tools — ${names}. Full catalog: ${profiles.full.length}. Widen with \`occam_client_capabilities(profile=…)\` or \`OCCAM_PROFILE\`.`;
+}
+
 function profileCounts(profiles, optIn) {
   const line = (id, names) => `\`${id}\`: ${names.map((name) => `\`${name}\``).join(", ")} (${names.length}).`;
   const flags = [...new Set(optIn.values())].sort();
@@ -236,6 +241,7 @@ function main() {
   const challenges = parseChallenges(repoRoot);
   const schemas = specSchemas(repoRoot, tools, optIn);
   const fragments = {
+    "profile-summary.md": profileSummary(profiles),
     "profile-counts.md": profileCounts(profiles, optIn),
     "tools-reference.md": toolsBody(tools, profiles, optIn),
     "failure-codes.md": failureTable(codes, FAILURE_ACTION),
@@ -250,13 +256,14 @@ function main() {
   for (const [name, body] of Object.entries(fragments)) writeFragment(name, body.trim() + "\n");
 
   const use = (name) => fragments[name].trim();
-  splice("README.md", "profile-counts", use("profile-counts.md"));
-  splice("docs/index.md", "profile-counts", use("profile-counts.md"));
-  splice("docs/quick-start.md", "profile-counts", use("profile-counts.md"));
-  splice("docs/why-occam.md", "profile-counts", use("profile-counts.md"));
-  splice("docs/install.md", "profile-counts", use("profile-counts.md"));
-  splice("llms.txt", "profile-counts", use("profile-counts.md"));
-  splice("skills/occam/SKILL.md", "profile-counts", use("profile-counts.md"));
+  splice("README.md", "profile-summary", use("profile-summary.md"));
+  splice("docs/index.md", "profile-summary", use("profile-summary.md"));
+  splice("docs/quick-start.md", "profile-summary", use("profile-summary.md"));
+  splice("docs/why-occam.md", "profile-summary", use("profile-summary.md"));
+  splice("docs/install.md", "profile-summary", use("profile-summary.md"));
+  splice("llms.txt", "profile-summary", use("profile-summary.md"));
+  splice("skills/occam/SKILL.md", "profile-summary", use("profile-summary.md"));
+  splice("docs/tools-reference.md", "profile-counts", use("profile-counts.md"));
   splice("docs/tools-reference.md", "tools", use("tools-reference.md"));
   splice("docs/failure-codes.md", "failures", `${use("failure-codes.md")}\n\n${use("challenges.md")}`);
   splice("docs/configuration.md", "env-public", `${use("limits.md")}\n\n${use("env-public.md")}`);
