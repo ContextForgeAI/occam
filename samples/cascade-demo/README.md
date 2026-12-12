@@ -32,4 +32,4 @@ JSON on stdout includes `steps[]` and optional `omitted[]`. Exit 0 only when `ok
 ## MCP
 
 With `OCCAM_PROFILE=minimal` the host exposes a single tool: `occam(url, task?, budget?)`.
-See [ADR-0017](../../docs/adr/0017-cascade-facade.md) and [docs/tools/occam.md](../../docs/tools/occam.md).
+See [ADR-0017](../../docs/adr/0017-cascade-facade.md) and [`occam`](../../docs/tools-reference.md#occam).

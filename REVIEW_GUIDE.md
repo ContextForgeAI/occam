@@ -133,7 +133,7 @@ not against scattered prose:
 | Contract | Canonical |
 |----------|-----------|
 | Tool params + JSON shapes | `MCP_API_SPEC.md` |
-| Tool runtime reference | `docs/tools-reference.md` + `docs/tools/` |
+| Tool runtime reference | `docs/tools-reference.md` |
 | Environment variables | `docs/configuration.md` |
 | Failure codes | `docs/failure-codes.md` |
 | Backend policy / timeouts | `docs/concepts.md` |

@@ -91,7 +91,7 @@ if ($FromUrl) {
     Write-Host ""
     Write-Host "Next: `$env:PATH = `"$InstallDir\scripts;`$env:PATH`" ; occam"
     Write-Host "      occam doctor  # or occam onboard"
-    Write-Host "Docs: docs/operator_journey.md"
+    Write-Host "Docs: docs/quick-start.md"
     Write-Host ""
     Write-Host "Wire any MCP host:" -ForegroundColor Cyan
     Write-Host "  occam onboard"
@@ -219,7 +219,7 @@ Write-Host "ref=$Ref commit=$commit"
 Write-Host ""
 Write-Host "Next: `$env:PATH = `"$InstallDir\scripts;`$env:PATH`" ; occam"
 Write-Host "      occam doctor  # or occam onboard"
-Write-Host "Docs: docs/operator_journey.md"
+Write-Host "Docs: docs/quick-start.md"
 Write-Host ""
 Write-Host "Wire any MCP host:" -ForegroundColor Cyan
 Write-Host "  occam onboard"

@@ -168,7 +168,7 @@ function cmdImport(args) {
       source: keepImport ? `_imports/${basenameOnly(sourcePath)}` : basenameOnly(sourcePath),
       cookieCount: parsed.count,
       importMode: importAll ? "all" : "host",
-      notes: "See docs/19-occam-sessions.md",
+      notes: "See docs/configuration.md#session-profiles",
     },
     force: Boolean(args.force),
   });

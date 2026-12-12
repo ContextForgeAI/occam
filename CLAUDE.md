@@ -230,7 +230,7 @@ L0 gate architecture fact: the L0 gate runner bench `benchmarks/l0-gate` provide
 4. **GENERATE DON'T GUESS** — Never write docs from memory. Read the source code. If a parameter exists in code but not in docs, that's a bug.
 5. **LEGACY CHECK** — Before adding new doc, grep existing docs. Check for outdated references (old namespace `FFOccamMCP`, old tool names `web_*`).
 6. **REVIEW GATE** — If you changed a tool signature, you MUST update `docs/tools-reference.md` and `MCP_API_SPEC.md`.
-7. **TESTING DOCS** — Testing methodology lives in `docs/testing_methodology.md`. The key principle: **self-use testing** (Cursor uses Occam, compares with raw data) is the primary quality gate. Synthetic unit tests are necessary but not sufficient.
+7. **TESTING DOCS** — Self-use testing (Cursor uses Occam, compares with raw data) is the primary quality gate. Synthetic unit tests are necessary but not sufficient. Public comparison notes live in `docs/quality.md`.
 
 #### Doc change matrix
 
@@ -241,7 +241,7 @@ L0 gate architecture fact: the L0 gate runner bench `benchmarks/l0-gate` provide
 | `backend_policy` / router logic | `docs/concepts.md`, `docs/tools-reference.md` |
 | Timeouts in backends | `docs/concepts.md`, `MCP_API_SPEC.md` |
 | Env vars | `docs/configuration.md`, `MCP_API_SPEC.md` |
-| Install / doctor / scripts | `docs/getting-started.md`, `docs/troubleshooting.md`, `README.md` |
+| Install / doctor / scripts | `docs/quick-start.md`, `docs/troubleshooting.md`, `README.md` |
 | New user-visible capability | `docs/choosing-a-tool.md`, `MCP_API_SPEC.md`, `CHANGELOG.md` |
 | Release-worthy milestone | `CHANGELOG.md` |
 

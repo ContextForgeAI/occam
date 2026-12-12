@@ -186,7 +186,7 @@ When changing code, update the doc matrix:
 |-------------|----------------|
 | New tool parameter | `MCP_API_SPEC.md`, `docs/tools-reference.md` |
 | New failure code | `MCP_API_SPEC.md`, `docs/failure-codes.md`, `docs/troubleshooting.md`, `FailureCodeStrings.cs` |
-| New env var | `docs/configuration.md`, `MCP_API_SPEC.md`; `docs/getting-started.md` when MCP-related |
+| New env var | `docs/configuration.md`, `MCP_API_SPEC.md`; `docs/quick-start.md` when MCP-related |
 | New gate level | `AGENTS.md`; `CHANGELOG.md` when release-worthy |
 | Architecture change | `AGENTS.md`, plus `docs/concepts.md` when user-visible |
 

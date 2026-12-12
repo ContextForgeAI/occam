@@ -18,9 +18,7 @@ occam read https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Functio
   --focus "function scope closures" --max-tokens 800
 ```
 
-Recorded runs with prompts, settings, hashes and omissions live in
-[`docs/examples/golden-workflows/`](../docs/examples/golden-workflows/) — those are captured against
-named releases, which makes them more useful than a sample script.
+Recipes for the same calls are in [playbooks](../docs/playbooks.md).
 
 ## Cascade
 

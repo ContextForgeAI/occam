@@ -21,7 +21,7 @@ alwaysApply: false
 ## Quality
 
 - Site tweaks: recipes under `browser-extract/lib/recipes/` — not new MCP tools
-- Live URL regressions: add/adjust `corpora/l0-smoke.jsonl` + update `docs/04`, `docs/11`
+- Live URL regressions: add/adjust `corpora/l0-smoke.jsonl` + update `docs/playbooks.md`
 
 ## Verify
 

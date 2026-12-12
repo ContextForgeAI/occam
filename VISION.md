@@ -46,7 +46,7 @@ That honesty is the foundation the moat is built on: a result you can *trust* is
 
 ## 3. What ships today (honest inventory)
 
-Canonical detail: [docs/roadmap.md](docs/roadmap.md) · [MCP_API_SPEC.md](MCP_API_SPEC.md) ·
+Canonical detail: [CHANGELOG.md](CHANGELOG.md) · [MCP_API_SPEC.md](MCP_API_SPEC.md) ·
 [REVIEW_GUIDE.md](REVIEW_GUIDE.md).
 
 - **Core MCP tools** — eighteen always-on core tools (see `OccamMcpServerRegistration.OccamToolNames`
@@ -69,7 +69,7 @@ Canonical detail: [docs/roadmap.md](docs/roadmap.md) · [MCP_API_SPEC.md](MCP_AP
 - **Transport** — stdio (default) + WebSocket + Remote MCP (TLS + JWT).
 
 **Thin-core thesis:** Core stays lean. No vector DB / embeddings / crawl-engine / VLM *inside*
-Core — those belong in optional satellites around it (see roadmap “Not shipped”).
+Core — those belong in optional satellites around it (see [CHANGELOG.md](CHANGELOG.md)).
 
 ---
 
@@ -121,4 +121,4 @@ New features are only "on-brand" if they keep these:
 - Not a summarizer — summarization belongs to the calling LLM, not the transcoder.
 - Not a vector DB — RAG storage is a satellite, never Core.
 - Not a shipped VS Code/Cursor marketplace extension or WASM edge extractor in `1.0.0-rc.2`
-  (see [docs/roadmap.md](docs/roadmap.md) “Not shipped”).
+  (see [CHANGELOG.md](CHANGELOG.md)).

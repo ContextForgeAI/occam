@@ -197,7 +197,7 @@ echo ""
 echo "Next: export PATH=\"\$INSTALL_DIR/scripts:\$PATH\" && occam"
 echo "      occam doctor   # if not already run"
 echo "      occam onboard  # MCP snippet for your host"
-echo "Docs: docs/operator_journey.md"
+echo "Docs: docs/quick-start.md"
 echo ""
 echo "Paste-ready MCP config (generic stdio — Cursor, VS Code, bridges):"
 node "$INSTALL_DIR/scripts/lib/print-connection-snippet.mjs" "$INSTALL_DIR" generic-stdio

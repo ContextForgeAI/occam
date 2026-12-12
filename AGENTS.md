@@ -35,7 +35,7 @@ Any new tool requires an ADR + explicit human approval. Opt-in env-gated tools
 
 **PB3 heal-learn (shipped v0.8.4-pb3-heal-learn):** `occam_playbook_heal` + `occam_playbook_save`; gate `L3_HEAL_LEARN_OK` — see `MCP_API_SPEC.md` + `corpora/l3-heal-learn.jsonl`.
 
-**PB4a genome (shipped v0.8.5-pb4a-genome):** resolve extensions (`genome`, `knowledgeSchema`, `pageClass`, `genomeFetch`, `include_lessons`, `fetch_site_genome`, `schema_version`) + transcode `playbook_policy=off|auto` + worker tier overlay. Gate: `L4_GENOME_OK` PB4a subset. See `MCP_API_SPEC.md` · [roadmap.md](docs/roadmap.md).
+**PB4a genome (shipped v0.8.5-pb4a-genome):** resolve extensions (`genome`, `knowledgeSchema`, `pageClass`, `genomeFetch`, `include_lessons`, `fetch_site_genome`, `schema_version`) + transcode `playbook_policy=off|auto` + worker tier overlay. Gate: `L4_GENOME_OK` PB4a subset. See `MCP_API_SPEC.md` · [CHANGELOG.md](CHANGELOG.md).
 
 **PB4b extract (shipped v0.8.6-pb4b-extract):** **eighth tool** — `occam_extract_knowledge` (documented exception like PB3 heal/save). Recipe D: resolve → extract; failure codes §4.3; K7 ≥70%. Gate: `L4_GENOME_OK` **full** + `genome-pilot-k8s-extract`, `genome-neg-extract-no-schema`. Does **not** ship: publish CLI, `occam_playbook_publish`, PB4c gate merge.
 
@@ -79,14 +79,14 @@ Documentation is **part of the deliverable**, not a follow-up ticket.
 | Failure codes / post-processors | `MCP_API_SPEC.md`, `docs/failure-codes.md`, `docs/troubleshooting.md` |
 | `backend_policy` / router logic | `docs/concepts.md`, `docs/tools-reference.md` |
 | Timeouts in backends | `docs/concepts.md`, `MCP_API_SPEC.md` |
-| Env vars (`WorkerPaths`, daemon, logger) | `docs/configuration.md`, `MCP_API_SPEC.md`, `docs/getting-started.md` if MCP-related |
-| Install / doctor / scripts | `docs/getting-started.md`, `docs/troubleshooting.md`, root `README.md` if quick start shifts |
-| Operator onboarding / MCP snippets | `docs/getting-started.md`, `docs/transports.md`, `docs/receipts.md`, `corpora/occam-host-wizard-manifest.json` |
-| Smoke corpus `l0-smoke.jsonl` | `docs/tools-reference.md`, `docs/recipes.md` |
+| Env vars (`WorkerPaths`, daemon, logger) | `docs/configuration.md`, `MCP_API_SPEC.md`, `docs/quick-start.md` if MCP-related |
+| Install / doctor / scripts | `docs/quick-start.md`, `docs/troubleshooting.md`, root `README.md` if quick start shifts |
+| Operator onboarding / MCP snippets | `docs/quick-start.md`, `docs/transports.md`, `docs/receipts.md`, `corpora/occam-host-wizard-manifest.json` |
+| Smoke corpus `l0-smoke.jsonl` | `docs/tools-reference.md`, `docs/playbooks.md` |
 | New user-visible capability | `docs/choosing-a-tool.md`, `MCP_API_SPEC.md`, `CHANGELOG.md` |
-| Agent / host integration docs | `docs/choosing-a-tool.md`, `docs/getting-started.md`, `docs/recipes.md`, `docs/index.md` agent path |
+| Agent / host integration docs | `docs/choosing-a-tool.md`, `docs/quick-start.md`, `docs/playbooks.md`, `docs/index.md` agent path |
 | Deferred / planning | `CHANGELOG.md` + local `docs-internal/` |
-| MCP wiring / Cursor | `docs/getting-started.md` |
+| MCP wiring / Cursor | `docs/quick-start.md` |
 | Release-worthy milestone | `CHANGELOG.md` |
 
 ### 3.2 Doc audit before finishing
@@ -178,8 +178,8 @@ Leave the repo **tidier** than you found it.
 
 ### 4.3 Scripts and corpora
 
-- New user-facing script → document in `docs/02` or `docs/09`; maintainer-only script → `docs-internal/runbooks/` only
-- New smoke URL → `corpora/l0-smoke.jsonl` + `docs/04` + `docs/recipes.md`
+- New user-facing script → document in `docs/install.md` or `docs/troubleshooting.md`; maintainer-only script → `docs-internal/runbooks/` only
+- New smoke URL → `corpora/l0-smoke.jsonl` + `docs/playbooks.md`
 
 ---
 
@@ -243,7 +243,7 @@ scripts/lib/operator/update-check.mjs
 scripts/check-docs.mjs
 scripts/get-ff-occam.sh
 corpora/occam-host-wizard-manifest.json
-docs/getting-started.md
+docs/quick-start.md
 .github/workflows/occam-release.yml
 scripts/run-l0-fast.ps1
 scripts/run-l0-visual.ps1
@@ -344,7 +344,7 @@ Policies: `http` | `browser` | `http_then_browser` (also `http-then-browser`).
 
 Failure codes (representative; **canonical taxonomy → [docs/failure-codes.md](docs/failure-codes.md)**): `invalid_arguments`, `invalid_policy`, `workers_unavailable`, `timeout`, `extraction_failed`, `thin_extract`, `captcha_or_challenge`, `requires_login`, `http_403`, `http_404`, `response_too_large`, `private_url_blocked`, `dns_error`, `tls_error`, `network_error`.
 
-Deep guide: [docs/tools-reference.md](docs/tools-reference.md) · Examples: [docs/recipes.md](docs/recipes.md)
+Deep guide: [docs/tools-reference.md](docs/tools-reference.md) · Examples: [docs/playbooks.md](docs/playbooks.md)
 
 ---
 
@@ -395,7 +395,7 @@ Report drafts: `artifacts/quality-audit/YYYY-MM-DD-….md` (gitignored). Public 
 
 | Task | Action |
 |------|--------|
-| Bad extract on URL | workers, post-processors, corpus, visual artifacts; update docs/04, 05, 09, 11 |
+| Bad extract on URL | workers, post-processors, corpus, visual artifacts; update `docs/concepts.md`, `docs/troubleshooting.md`, `docs/playbooks.md` |
 | Quality sprint P0–P2 | `docs-internal/archive/corpora/quality-sprint-p0-p2.PROMPT.md` → implement → `docs-internal/archive/corpora/quality-audit-agent.PROMPT.md` re-audit |
 | Post-QA polish | `docs-internal/archive/corpora/quality-sprint-post-qa.PROMPT.md` — verify gates + tier-3 re-audit |
 | PB1 playbooks | ✅ done (`0627d45`) — see `docs-internal/archive/corpora/quality-sprint-audit-followup.PROMPT.md` for F3–F5 verify |
@@ -404,18 +404,18 @@ Report drafts: `artifacts/quality-audit/YYYY-MM-DD-….md` (gitignored). Public 
 | Next frozen items only | P3 heal/save — **CUT** (L0 CLOSED); quality micro backlog only |
 | PB4a genome engineering | ✅ shipped — `L4_GENOME_OK`; see `MCP_API_SPEC.md` |
 | PB4b extract engineering | unfreeze ✅ — [`quality-sprint-pb4b-extract-engineering.PROMPT.md`](docs-internal/archive/corpora/quality-sprint-pb4b-extract-engineering.PROMPT.md) PROPOSED |
-| `workers_unavailable` | doctor, `OCCAM_HOME`; update docs/02, 03, 08, 09 if root cause was doc gap |
+| `workers_unavailable` | doctor, `OCCAM_HOME`; update `docs/install.md`, `docs/quick-start.md`, `docs/configuration.md`, `docs/troubleshooting.md` if root cause was doc gap |
 | StackOverflow / Cloudflare `http_403` with cookies | document TLS bind honesty; prefer `occam-session.mjs export-state` + `backend_policy=browser`; keep UA-only HTTP profile as fallback only |
-| SPA blank | Playwright chromium; update docs/02, 05, 09 |
-| Mojibake `тАЭ` | UTF-8 chain; update docs/09 if new symptom |
+| SPA blank | Playwright chromium; update `docs/install.md`, `docs/concepts.md`, `docs/troubleshooting.md` |
+| Mojibake `тАЭ` | UTF-8 chain; update `docs/troubleshooting.md` if new symptom |
 | New MCP tool | **out of L0** unless user expands scope — then full doc pass |
-| `OccamProbeTool` params/response | `MCP_API_SPEC.md`, `docs/tools-reference.md`, `docs/06`, `docs/07` |
-| `OccamDigestTool` params/response | `MCP_API_SPEC.md`, `docs/tools-reference.md`, `docs/06`, `docs/07` |
-| `OccamMapTool` params/response | `MCP_API_SPEC.md`, `docs/tools-reference.md`, `docs/06`, `docs/07` |
+| `OccamProbeTool` params/response | `MCP_API_SPEC.md`, `docs/tools-reference.md`, `docs/failure-codes.md` |
+| `OccamDigestTool` params/response | `MCP_API_SPEC.md`, `docs/tools-reference.md`, `docs/failure-codes.md` |
+| `OccamMapTool` params/response | `MCP_API_SPEC.md`, `docs/tools-reference.md`, `docs/failure-codes.md` |
 | Any MCP tool signature/defaults changed | `docs/tools-reference.md`, `MCP_API_SPEC.md`, tool-specific page(s) |
 | P2-4 MCP transport | `docs/transports.md`, `docs/quick-start.md`, `docs/install.md`, `MCP_API_SPEC.md` (if contract changes), `CHANGELOG.md` |
 | P2-5a install + system browser | `scripts/install.sh`, `scripts/install.ps1`, `scripts/lib/install-preflight.mjs`, `scripts/lib/verify-install.mjs`, `scripts/lib/print-mcp-snippet.mjs`, `workers/browser-extract/lib/verify-browser-launch.mjs`, `docs/install.md`, `docs/configuration.md`, `CHANGELOG.md` |
-| `docs/roadmap.md` → `CHANGELOG.md`
+| Roadmap / planning notes | `CHANGELOG.md` |
 | Hermes CI / MVP gate | `scripts/ci-agent-mvp-gate.*`, `.github/workflows/agent-mvp-gate.yml`, `docs/install.md`, `docs/troubleshooting.md`, `CHANGELOG.md` |
 | User asked “docs only” | Still run §3.2 audit across **all** docs, not just one file |
 | Any merged change | `CHANGELOG.md` under `[Unreleased]` when user-visible |
@@ -472,7 +472,7 @@ Subagents **do not** replace doc sync or cleanup — main agent owns §2 through
 - Put AGENT_* prompts in `docs/` (use `docs-internal/internal/`)
 - Tell end users RAM stress / orphan audit is required (maintainer-only)
 - Non-English in committed user-facing markdown
-- Create `docs/12-…` without adding it to `docs/index.md`
+- Create a new `docs/*.md` page without adding it to `docs/index.md`
 - “I'll fix docs later” — **later is now**
 - Add new per-host `*.prune.mjs` or `if (host === …)` branches in workers — use **`profiles/playbooks/seeds/`** + `playbook-seed.mjs` + gate instead
 

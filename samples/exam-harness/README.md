@@ -3,7 +3,7 @@
 The host **does not** auto-run the four exam tasks on MCP connect (ADR-0016). This sample
 turns a behaviour record into a grade. Offline: set `OCCAM_PROFILE` for the *next* process
 start. Opt-in live surface: `OCCAM_EXAM_MCP=1` + MCP tool `occam_exam_submit` with the same
-JSON (see [docs/tools/occam_exam_submit.md](../../docs/tools/occam_exam_submit.md)).
+JSON (see [`occam_exam_submit`](../../docs/tools-reference.md#occam_exam_submit)).
 
 ## Grade a submission
 
@@ -56,6 +56,6 @@ See fixtures. Fields:
 
 ## H2 / H3
 
-- Task corpus: [`docs/research/tasks/h2-web-reading.jsonl`](../../docs/research/tasks/h2-web-reading.jsonl) (12 tasks; methodology targets 60)
+- Exam tool: [`occam_exam_submit`](../../docs/tools-reference.md#occam_exam_submit) (`OCCAM_EXAM_MCP`)
+- Profile the grade writes: [`OCCAM_PROFILE`](../../docs/configuration.md#tool-surface-profile-occam_profile)
 - Scorecard runners: `scripts/research/run-h2-disclosure.mjs`, `run-h3-competence.mjs`
-- Design: [`docs/research/methodology.md`](../../docs/research/methodology.md) §2–3
