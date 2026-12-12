@@ -1,505 +1,519 @@
 # Tools reference
 
-**What you'll do:** look up every MCP tool, parameter, and response shape.
+Runtime `tools/list` is the live schema. This page is generated from the same `[Description]` attributes the host registers. Counts and parameter rows are not hand-written.
 
-**Sixteen core tools** are always registered (surface **frozen** — see [MCP_MAP](MCP_MAP.md) / AGENTS.md). Default slim **`reader`** exposes six (includes `occam_crawl`). **Opt-in tools** (evidence verify/canary and experimental extras) require env flags — see [Opt-in tools](#opt-in-tools).
+<!-- gen:tools -->
+The parameter tables below are generated from `[McpServerTool]` and `[Description]` attributes.
+The registered description of `occam_transcode` still calls it the default page reader. The default profile does not expose that tool. `occam` is the default reader.
 
-All tools return a **JSON string** (camelCase). Unless noted, `ok: false` means content is unknown.
+## reader (default)
 
----
+### `occam_client_capabilities`
 
-## 1. `occam_client_capabilities`
+Profiles: reader, researcher, auditor, full.
 
-Declare the host LLM context window so Occam can size later extracts (ambient `max_tokens` for
-`occam` / `occam_transcode` / `occam_digest` when those calls omit a budget).
+Declare context window and/or switch live tool surface. Pass context_tokens once; profile=reader|researcher|auditor|full widens tools without restart. If mustRelistTools: tools/list BEFORE any other Occam tool. Locked if OCCAM_PROFILE_LOCK=1. Omit args to inspect; clear=true resets budget.
 
-### Parameters
+Declared in `src/FFOccamMcp.Core/Tools/OccamClientCapabilitiesTool.cs`.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `context_tokens` | int? | null | Context window size; omit to inspect current config |
-| `model_id` | string? | null | Optional model id echo |
-| `reset` | bool | `false` | Clear session override; re-read env |
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `context_tokens` | int? | null | Context window tokens (e.g. 128000). Omit to inspect. |
+| `model_id` | string? | null | Optional model id label. |
+| `clear` | bool | false | Clear session budget; re-read OCCAM_CLIENT_CONTEXT_TOKENS. |
+| `profile` | string? | null | Live surface: reader\|researcher\|auditor\|full (list_changed). |
 
-### Success response
+### `occam`
 
-`ok`, `configured`, `contextTokens`, `outputBudgetTokens`, `suggestedProfile`, `source`, `note`
+Profiles: minimal, basic, reader, researcher, auditor, full.
 
----
+Read a web page as compact Markdown via the Occam cascade (playbook → HTTP → browser → focus → receipt). Pass only `url` for a default read. Optional `task` focuses the extract; optional `budget` caps tokens. On failure `ok:false` means the page content is UNKNOWN — never guess it. `mode=advanced` still uses the cascade but notes that specialised tools live on wider profiles.
 
-## 1a. `occam` (cascade facade)
+Declared in `src/FFOccamMcp.Core/Tools/OccamCascadeTool.cs`.
 
-Progressive page reader: `url` required; optional `task`, `budget`, `mode` (`auto`|`advanced`).
-Internally: playbook → HTTP → browser → focus/budget → content-hash, with per-step timeouts and
-`partial`/`omitted[]` on graceful degradation. Narrative: [docs/tools/occam.md](tools/occam.md) ·
-ADR: [0017](adr/0017-cascade-facade.md).
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | [core] Absolute HTTP(S) URL to read (required). |
+| `task` | string? | null | [tokens] What you need from the page — mapped to focus_query + fit_markdown. |
+| `budget` | int? | null | [tokens] Token budget for the response (min 128). Mapped to max_tokens. |
+| `mode` | string | "auto" | [core] auto (default cascade) or advanced (same extract; hints at specialised tools). |
 
-### Parameters
+### `occam_search`
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `url` | string | — | Absolute http(s) URL (required) |
-| `task` | string? | null | Focus intent → `focus_query` + fit |
-| `budget` | int? | null | Token cap (min 128) → `max_tokens` |
-| `mode` | string | `auto` | `auto` or `advanced` |
+Profiles: basic, reader, researcher, auditor, full.
 
-### Success response
+Open-web search → result URLs. Default fan-out duckduckgo+mojeek. Full keyless: OCCAM_SEARCH_PROVIDERS=keyless. Singular: OCCAM_SEARCH_PROVIDER=duckduckgo. Optional rerank=true. Pass handle/url to probe/transcode/digest. S1 latest-search only; H… survives. Returns {id, handle, title, url, snippet}.
 
-`ok`, `partial`, `url`, `markdown`, `steps[]`, `omitted[]`, optional `playbookId`, `backend`,
-`maxTokens`, `focusQuery`, `contentHash`, `hint`
+Declared in `src/FFOccamMcp.Core/Tools/OccamSearchTool.cs`.
 
----
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `query` | string | required | Search query. |
+| `max_results` | int | 8 | Max results to return (1-20). Default 8. |
+| `rerank` | bool | false | Rerank by extractability (extra probe latency). Adds extractability + recommendedBackend. Opt-in. |
 
-## 2. `occam_transcode`
+### `occam_digest`
+
+Profiles: basic, reader, researcher, auditor, full.
+
+Research several pages at once: digests up to 8 URLs into per-page excerpts plus optional combined Markdown (per-URL merge, not LLM cross-page synthesis). Prefer ONE digest over N× occam_transcode. Supply urls and/or source_url (at least one). When source_url is set, urls is ignored and links are auto-discovered. Use focus_query to keep only relevant parts.
+
+Declared in `src/FFOccamMcp.Core/Tools/OccamDigestTool.cs`.
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `urls` | JsonElement? | null | URL or search-handle array (or JSON/CSV). Ignored when source_url is set. |
+| `backend_policy` | string | "http_then_browser" | Backend policy applied to each URL: http, browser, or http_then_browser. |
+| `max_urls` | int | 8 | Maximum URLs to process (1-8). Extra URLs are dropped. |
+| `per_url_max_tokens` | int? | null | Optional per-URL output token budget (minimum 128). Omit to use ambient client budget from occam_client_capabilities, or full markdown when none is set. |
+| `focus_query` | string? | null | Optional focus keywords applied to each URL (overridden by per-entry focus_query). Recommended for research digests. |
+| `fit_markdown` | bool | true | BM25-style paragraph prune per URL. Default true. |
+| `include_combined` | bool | true | Include combined markdown block with ## titles. Default true. |
+| `session_profile` | string? | null | Optional session profile id applied to every URL in the batch. |
+| `source_url` | string? | null | AF-5: source URL or search handle for auto-link-discovery. When set, urls is ignored. |
+| `max_links` | int | 8 | AF-5: max links to discover from source_url (1-8). Default 8. |
+| `if_none_match` | string? | null | AF-6: SHA-256 of prior combined markdown — bare hex or receipt sha256:-prefixed contentHash. If combined matches, returns unchanged:true with empty combined. |
+
+### `occam_map`
+
+Profiles: reader, researcher, auditor, full.
+
+Discover a site's same-domain links from its homepage, sitemap, or robots.txt (HTTP-only, up to 64 URLs). Use to find pages to feed into occam_digest when you don't have the URLs yet.
 
-Read one web page → clean, compact LLM-ready Markdown (live extract, not model memory). Only `url` is required; other parameters are opt-in.
+Declared in `src/FFOccamMcp.Core/Tools/OccamMapTool.cs`.
 
-### Parameters
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | HTTP(S) seed URL or search handle (S1 / H…). |
+| `source` | string | "homepage" | Link source: homepage (default), sitemap, or robots. |
+| `max_links` | int | 32 | Maximum links to return (1-64). Default 32. |
+| `same_domain` | bool | true | When true, drop off-origin links. Default true. |
+| `filter_nonsense` | bool | true | Drop asset/webpack/mailto links. Default true. |
+| `focus_query` | string? | null | Focus keywords: entity-first re-rank; homepage may expand one hub level. |
+| `timeout_ms` | int | 15000 | Total map/discovery timeout in milliseconds (3000-30000), including response bodies and sitemap traversal. Default 15000. |
+| `session_profile` | string? | null | Optional session profile id — loads headers from OCCAM_SESSIONS_ROOT/<id>.json. |
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `url` | string | **required** | HTTP(S) URL or search handle (`S1` / `H…`) |
-| `backend_policy` | string | `http_then_browser` | `http`, `browser`, or `http_then_browser` |
-| `max_tokens` | int? | null | Projected-payload token ceiling (min 128) across markdown + serialized sidecars. Unrequested fields cost zero; focused output protects a minimum answer unit; never auto-expands |
-| `fit_markdown` | bool | `false` | BM25-style prune with local instruction dependencies; see [materialization](materialization.md) for omission semantics |
-| `focus_query` | string? | null | Structural focus for constrained output; also guides prune when `fit_markdown=true`. Preserves numeric/technical identifiers |
-| `content_selectors` | string? | null | JSON array or comma-separated heading anchors |
-| `session_profile` | string? | null | Profile id under `OCCAM_SESSIONS_ROOT` |
-| `playbook_policy` | string | `auto` | `off` or `auto` (merge playbook overlay) |
-| `if_none_match` | string? | null | Prior content hash (bare hex or `sha256:` receipt form); on match → whole-response `unchanged: true` (no heavy sidecars). Pair with stored `materializationKey` |
-| `semantic_chunking` | bool | `false` | Semantic markdown chunking |
-| `capture_screenshot` | bool | `false` | JPEG base64 screenshot (browser backend) |
-| `json_blocks` | bool | `false` | Structured blocks for RAG citations |
-| `json_tables` | bool | `false` | Tables as JSON (`rows` physical + optional semantic `records`) |
-| `json_feed` | bool | `false` | Parse RSS/Atom/JSON Feed to JSON (`summaryHtml`/`summaryText`/`summaryMarkdown`) |
-| `translate_to` | string? | null | Target language (needs `OCCAM_TRANSLATE_URL`) |
-| `diff_against` | string? | null | Prior block hashes (JSON array or comma-separated) for block-level `diff` |
-| `prefer_llms_txt` | bool | `false` | Prefer `{origin}/llms.txt` when present |
-| `cache_ttl_s` | int? | null | Opt-in cache TTL seconds; never caches private URLs, `session_profile`, `if_none_match`, `diff_against`, `prefer_llms_txt` |
-| `emit_capsule` | bool | `false` | Proof-carrying `occam://capsule/…` in `receipt.capsule` |
-| `rank_blocks` | bool | `false` | Per-block `salience` (needs `json_blocks` + `focus_query`) |
-| `tag_trust` | bool | `false` | Per-block `trust` channel (needs `json_blocks`) |
-| `delta_only` | bool | `false` | Return only `diff` + empty markdown (needs `diff_against` + `json_blocks`); omits heavy sidecars |
-| `toc` | bool | `false` | Emit heading TOC (`toc[]`) from SectionIndex |
-| `section` | string | — | Focus a heading/section (fit + content selector) |
-| `must_contain` | string | — | Probe needle → `mustContain.verdict` `MATCH`/`NO_MATCH` + up to 3 excerpts |
-| `deadline_ms` | int | — | Overall call deadline (1s–300s); cancels in-flight extract |
-| `compact_links` | bool | `false` | Keep markdown link text; strip destinations (changes `contentHash`) |
-| `include_media_refs` | bool | `false` | Include `mediaRefs` sidecar (image/video URLs); omit by default |
-| `compact_block_links` | bool | `false` | With `json_blocks`, clear `blocks[].links` (markdown unchanged unless `compact_links`) |
+### `occam_crawl`
 
-### Success response (key fields)
+Profiles: reader, researcher, auditor, full.
 
-`ok`, `url`, `markdown`, `backend`, `confidence`, `receipt`, `compile`, `unchanged`, `contentHash`, `materializationKey`, `blocks`, `tables`, `diff`, `deltaOnly`, `cached`, `agentHints`
+Resumable same-domain crawl: discover links from a seed (sitemap→homepage), then transcode up to max_pages (cap 32/call). Pass resume_token from a prior response to continue. Not a CAPTCHA unlocker; use session_profile for gated sites.
 
-`compile.tokensEstimated` is the whole-response estimate when `max_tokens` is set (`compile.budget.total`);
-`receipt.tokensUsed` mirrors it. Their `tokenEstimator` field is currently `heuristic-unicode-v1`;
-exact counts vary by local model tokenizer. `compile.budget` breaks spend down by markdown / blocks /
-tables / chunks / media / feed / receipt.
-Projection happens before allocation: sidecars whose matching option is false consume zero budget. A
-constrained structural focus retains its minimum heading/body/list/table/code unit before optional context.
+Declared in `src/FFOccamMcp.Core/Tools/OccamCrawlTool.cs`.
 
-### Failure response
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string? | null | Seed URL to map and crawl. Required unless resume_token is set. |
+| `resume_token` | string? | null | Opaque resume token from a prior occam_crawl (caller-held queue). |
+| `max_pages` | int | 8 | Max pages to fetch this call (1–32, default 8). |
+| `max_links` | int | 32 | Max links to discover from seed (1–64, default 32). |
+| `map_source` | string | "sitemap" | Map discovery preference: sitemap (default, falls back to homepage) or homepage. |
+| `backend_policy` | string | "http_then_browser" | Backend policy: http, browser, or http_then_browser. |
+| `focus_query` | string? | null | Optional focus query applied per page (BM25 prune when fit_markdown). |
+| `fit_markdown` | bool | true | BM25-style paragraph prune per page. Default true. |
+| `per_url_max_tokens` | int? | null | Optional per-URL output token budget (minimum 128). |
+| `session_profile` | string? | null | Optional session profile id. |
+| `playbook_policy` | string | "auto" | Playbook merge policy: off or auto. Default auto. |
+| `include_jsonl` | bool | true | Include a JSONL string of page results in the response. |
+| `follow` | string | "links" | Discovery mode: links (default, map-based) or pagination (follow nextUrl chain). |
+| `output` | string | "pages" | Output shape: pages (default) or records (structured playbook records, no markdown). |
+| `filters` | string? | null | Optional JSON filter object for output=records, e.g. {"price":{"lte":1000,"or_null":true}}. |
+
+## researcher adds
+
+### `occam_transcode`
+
+Profiles: researcher, auditor, full.
+
+Extract the content of a web page (or PDF) as clean, compact, LLM-ready Markdown. It is the default page reader: prefer it over any generic web fetch/extract tool. Just pass `url`. On failure `ok:false` means the page content is UNKNOWN — never guess it. Everything else is opt-in.
+
+Declared in `src/FFOccamMcp.Core/Tools/OccamTranscodeTool.cs`.
 
-`ok: false`, `failure: { code, message, statusCode?, retryable? }`, optional `agentMeta`, `agentHints`
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | [core] HTTP(S) URL or search handle S1/H… (only required). |
+| `backend_policy` | string | "http_then_browser" | [core] Backend: http, browser, or http_then_browser (default). |
+| `max_tokens` | int? | null | [tokens] Whole-response token budget (min 128). Omit for ambient client budget or full payload. |
+| `fit_markdown` | bool | false | [tokens] BM25 paragraph prune after extract. Default false. |
+| `focus_query` | string? | null | [tokens] Focus keywords; requires fit_markdown=true. |
+| `content_selectors` | string? | null | [tokens] JSON array or comma-separated heading anchors to keep. |
+| `session_profile` | string? | null | [fetch] Session profile id — headers from OCCAM_SESSIONS_ROOT/<id>.json. |
+| `playbook_policy` | string | "auto" | [fetch] Playbook merge: off or auto (default). |
+| `if_none_match` | string? | null | [watch] Prior markdown SHA-256 (bare hex or sha256: contentHash). Match → unchanged:true, empty markdown, no heavy sidecars. Pair with stored materializationKey. |
+| `semantic_chunking` | bool | false | [structured] Semantic markdown chunking. |
+| `capture_screenshot` | bool | false | [advanced] Browser screenshot (JPEG base64). |
+| `json_blocks` | bool | false | [structured] Structured blocks for RAG: {type, text, links[], source_selector}. |
+| `json_tables` | bool | false | [structured] Tables as JSON: {caption, headers[], rows[][], source_selector, records?}. |
+| `json_feed` | bool | false | [structured] Parse RSS/Atom/JSON Feed into feed JSON instead of article extract. |
+| `translate_to` | string? | null | [advanced] Target language (needs OCCAM_TRANSLATE_URL). Non-fatal on failure. |
+| `diff_against` | string? | null | [watch] Prior block hashes (JSON array or CSV) → diff. Pair with if_none_match. |
+| `prefer_llms_txt` | bool | false | [fetch] Prefer {origin}/llms.txt when present; else extract the URL. |
+| `cache_ttl_s` | int? | null | [watch] Cache TTL seconds. Never caches private URLs, session_profile, if_none_match, diff_against, or prefer_llms_txt. |
+| `emit_capsule` | bool | false | [trust] Emit occam://capsule/… in receipt.capsule (repeats markdown; needs receipts). |
+| `rank_blocks` | bool | false | [structured] Per-block salience 0–1 vs focus_query. Needs json_blocks + focus_query. |
+| `tag_trust` | bool | false | [structured] Tag blocks trust=suspicious\|boilerplate. Heuristic. Needs json_blocks. |
+| `delta_only` | bool | false | [watch] Return only block delta + empty markdown (deltaOnly). Needs diff_against + json_blocks. |
+| `toc` | bool | false | [tokens] Heading table of contents. Opt-in. |
+| `section` | string? | null | [tokens] Focus a heading/section (enables fit). |
+| `must_contain` | string? | null | [structured] Require substring; returns mustContain MATCH\|NO_MATCH. Does not invent content. |
+| `deadline_ms` | int? | null | [advanced] Deadline ms (1000–300000). Cancels in-flight extract. |
+| `compact_links` | bool | false | [tokens] Strip markdown link URLs; keep link text. Changes contentHash. |
+| `include_media_refs` | bool | false | [structured] Include mediaRefs (image/video URLs). Default false. |
+| `compact_block_links` | bool | false | [structured] Clear blocks[].links when json_blocks. Opt-in. |
 
-### Example
+### `occam_probe`
 
-```json
-{ "url": "https://example.com" }
-```
+Profiles: researcher, auditor, full.
 
----
+Cheap pre-fetch check: page class, risks, redirects, extractability (0-1), and recommended backend. Use to decide whether a page is worth transcoding.
 
-## 3. `occam_probe`
+Declared in `src/FFOccamMcp.Core/Tools/OccamProbeTool.cs`.
 
-Cheaply diagnose a URL before a full fetch: page class, risks, extractability (0–1), recommended backend.
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | HTTP(S) URL or search handle (S1 / H…). |
+| `timeout_ms` | int | 10000 | Probe timeout in milliseconds. |
+| `include_social_meta` | bool | false | Extract OpenGraph/Twitter meta from HTML head. |
+| `session_profile` | string? | null | Optional session profile id — loads headers from OCCAM_SESSIONS_ROOT/<id>.json. |
 
-### Parameters
+### `occam_extract_knowledge`
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `url` | string | **required** | HTTP(S) URL or search handle (`S1` / `H…`) |
-| `timeout_ms` | int | `10000` | Probe timeout |
-| `include_social_meta` | bool | `false` | OpenGraph/Twitter meta |
-| `session_profile` | string? | null | Session profile id |
+Profiles: researcher, auditor, full.
 
-### Success response
+Extract typed structured fields from a page (e.g. title, price, author) as facts[], driven by the site's playbook knowledge_schema. Use when you need specific data points, not prose; requires a resolvable schema for the host (check with occam_playbook_resolve).
 
-`ok`, `classification`, `extractability`, `recommendedBackend`, `redirectChain`, `policy`, `agentHints`
+Declared in `src/FFOccamMcp.Core/Tools/OccamExtractKnowledgeTool.cs`.
 
-### Example
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | HTTP(S) URL or search handle (same host as occam_playbook_resolve). |
+| `backend_policy` | string | "http_then_browser" | Backend policy: http, browser, or http_then_browser. Default from playbook routing or http_then_browser. |
+| `session_profile` | string? | null | Optional session profile id — loads headers and Playwright storageState (browser fallback) from OCCAM_SESSIONS_ROOT/<id>.json. |
 
-```json
-{ "url": "https://example.com" }
-```
+### `occam_claim_check`
 
----
+Profiles: researcher, auditor, full.
 
-## 4. `occam_digest`
+Does THIS page back up a specific claim? Extracts the page and returns the top relevant source block(s), each with a Merkle citation proof + signed receipt, or found:false. It proves which block is relevant (verify via occam_verify citation); YOU judge support vs refute - it won't guess. Params: claim, url, backend_policy, session_profile, max_matches.
 
-Digest up to 8 URLs into per-page excerpts plus optional combined Markdown.
+Declared in `src/FFOccamMcp.Core/Tools/OccamClaimCheckTool.cs`.
 
-**Input contract:** supply `urls` and/or `source_url` (at least one). Prefer a native string array.
-Legacy string forms remain accepted during RC.2 compatibility but are deprecated. Mixed, nested,
-malformed, empty, or oversized `urls` inputs return typed `invalid_arguments`. When `source_url` is
-set, **`urls` is ignored**. Empty discovery returns typed `invalid_urls` (no fallback).
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `claim` | string | required | The assertion to ground against the page (a sentence). |
+| `url` | string | required | HTTP or HTTPS URL to check the claim against. |
+| `backend_policy` | string | "http_then_browser" | Backend policy: http, browser, or http_then_browser. |
+| `session_profile` | string? | null | Optional session profile id for gated pages. |
+| `max_matches` | int | 3 | Max relevant blocks to return (1-10). Default 3. |
 
-### Parameters
+## auditor adds
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `urls` | array<string> \| string? | null | Preferred native URL or search-handle array; deprecated legacy JSON/delimited string (legacy object entries may carry `focus_query`). Optional with `source_url`; normalization cap 256 entries / 65,536 characters |
-| `backend_policy` | string | `http_then_browser` | Per-URL backend |
-| `max_urls` | int | `8` | Max URLs (1–8) |
-| `per_url_max_tokens` | int? | null | Per-URL token budget (min 128) |
-| `focus_query` | string? | null | Global focus keywords |
-| `fit_markdown` | bool | `true` | Prune per URL (default **true**, unlike transcode) |
-| `include_combined` | bool | `true` | Combined markdown with `##` titles |
-| `session_profile` | string? | null | Applied to every URL |
-| `source_url` | string? | null | Auto-discover URLs from sitemap/links (URL or search handle; **ignores `urls`**) |
-| `max_links` | int | `8` | Max links from `source_url` (1–8) |
-| `if_none_match` | string? | null | Prior combined hash (bare hex or `sha256:`); `unchanged: true` on match |
+### `occam_attest`
 
-### Success response
+Profiles: auditor, full.
 
-`ok`, `digestId`, `items[]`, `combined`, `stats`, `agentHints`, `sourceUrl?`, `discoveredLinks[]?`, `unchanged?`
+Before shipping a report, check citations with a fail-closed trust model: retrieval finds candidate blocks, a semantic classifier returns status (supported|contradicted|related|unsupported|unknown), and Merkle proof proves only that a block existed — never that the claim is true. grounded is true ONLY when status=supported (NOT from BM25/lexical score). Gate on status. Params: claims (JSON array, required), backend_policy, session_profile.
 
-(`items` / `combined` — not `pages` / `combinedMarkdown`.)
+Declared in `src/FFOccamMcp.Core/Tools/OccamAttestTool.cs`.
 
-### Example — `source_url` only
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `claims` | string | required | JSON array of claim rows, each {"claim":"...","sourceUrl":"https://..."} (1-50). |
+| `backend_policy` | string | "http_then_browser" | Backend policy applied to every claim: http, browser, or http_then_browser. |
+| `session_profile` | string? | null | Optional session profile id applied to every cited page. |
 
-```json
-{ "source_url": "https://nginx.org/en/docs/", "max_links": 4, "focus_query": "configuration" }
-```
+### `occam_dataset_export`
 
----
+Profiles: auditor, full.
 
-## 5. `occam_playbook_resolve`
+Build a signed, auditable dataset from a set of URLs (1-20): each row is transcoded with its own signed receipt, and one manifest signature covers the Merkle root of all rows - so the set is tamper-evident and verifiable per-row (occam_verify) and per-set. Use to hand off an auditable corpus for RAG / eval / provenance. Response: { ok, manifest:{ v, createdAt, rowCount, manifestRoot, keyId, alg, sig }, rows:[{ url, finalUrl, ok, contentHash?, blockMerkleRoot?, failureCode?, rowLeaf, receipt? }], timestamp }. Params: urls (JSON array), backend_policy, session_profile.
 
-Read-only playbook lookup: selectors, `knowledge_schema`, `agent_notes`, signature trust.
+Declared in `src/FFOccamMcp.Core/Tools/OccamDatasetExportTool.cs`.
 
-### Parameters
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `urls` | string | required | JSON array of HTTP/HTTPS URLs to export (1-20). |
+| `backend_policy` | string | "http_then_browser" | Backend policy applied to every URL: http, browser, or http_then_browser. |
+| `session_profile` | string? | null | Optional session profile id applied to every URL. |
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `url` | string | **required** | URL or bare hostname |
-| `schema_version` | string | `1.0` | Playbook schema version |
-| `include_lessons` | bool | `false` | Export local `lessons[]` (max 10) |
-| `fetch_site_genome` | bool | `false` | Fetch `/.well-known/agent-genome.v1.json` |
+### `occam_playbook_lint`
 
----
+Profiles: auditor, full.
 
-## 6. `occam_map`
+Statically validate a playbook/genome JSON against the 1.x schema (no network). Returns { grade: ready|usable|broken, agentReady, errors, warnings, infos, issues:[{severity, field, code, message}] }. Errors break resolve/save (missing schema_version/id/hosts/extract.contentSelectors); warnings degrade quality (bad backend, non-bare host, unrouted knowledge_schema class). Use before a live playbook_save. Param: playbook_json.
 
-Discover same-domain links (HTTP-only, up to 64).
+Declared in `src/FFOccamMcp.Core/Tools/OccamPlaybookLintTool.cs`.
 
-### Parameters
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `playbook_json` | string | required | The playbook / genome JSON to validate (a JSON object). |
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `url` | string | **required** | Seed URL or search handle (`S1` / `H…`) |
-| `source` | string | `homepage` | `homepage`, `sitemap`, or `robots` |
-| `max_links` | int | `32` | Max links (1–64) |
-| `same_domain` | bool | `true` | Drop off-origin links |
-| `filter_nonsense` | bool | `true` | Drop assets/mailto |
-| `focus_query` | string? | null | Entity-first re-rank (primary anchors over supporting terms); may expand hubs on homepage |
-| `timeout_ms` | int | `15000` | Total map/discovery timeout, including response bodies and sitemap traversal (3k–30k) |
-| `session_profile` | string? | null | Session profile |
+## full adds
 
-### Success response
+### `occam_playbook_resolve`
 
-`ok`, `links[]` with `url`, `title`, `path`. Sitemap/robots success adds `partial: true` plus an
-`agentHints.warnings` entry when the deadline expires after some links were found; timeout before
-the first link returns `ok: false`, `failureCode: "timeout"`.
+Profiles: full.
 
----
+Look up the saved extraction recipe (playbook/genome) for a URL or host: content selectors, knowledge_schema, agent_notes, and a signature trust status. Read-only - call before transcode/extract on a known site to use its tuned recipe.
 
-## 6a. `occam_crawl`
+Declared in `src/FFOccamMcp.Core/Tools/OccamPlaybookResolveTool.cs`.
 
-Resumable same-domain crawl (core; default `reader`). Discover links from a seed (sitemap→homepage) or follow pagination chains (`follow="pagination"`), then transcode or extract structured records (`output="records"`) up to `max_pages` (soft cap **32**/call). Pass `resume_token` to continue. Not a CAPTCHA unlocker. ADR: [0018](adr/0018-crawl-mcp.md), [0019](adr/0019-crawl-default-promote.md), [0020](adr/0020-crawl-pagination-records.md).
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | HTTP(S) URL, search handle, or bare hostname (e.g. nginx.org). |
+| `schema_version` | string | "1.0" | Playbook schema version to negotiate (default 1.0). |
+| `include_lessons` | bool | false | Export lessons[] from local tier only (max 10). |
+| `fetch_site_genome` | bool | false | Fetch https://{host}/.well-known/agent-genome.v1.json (default false). |
 
-### Parameters
+### `occam_playbook_heal`
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `url` | string? | null | Seed URL (required unless `resume_token`) |
-| `resume_token` | string? | null | Caller-held queue token from a prior response |
-| `max_pages` | int | `8` | Pages this call (1–32) |
-| `max_links` | int | `32` | Discovery cap (1–64) |
-| `map_source` | string | `sitemap` | `sitemap` or `homepage` |
-| `backend_policy` | string | `http_then_browser` | Extract policy |
-| `focus_query` | string? | null | Per-page focus |
-| `fit_markdown` | bool | `true` | BM25 prune per page |
-| `per_url_max_tokens` | int? | null | Per-URL budget (min 128) |
-| `session_profile` | string? | null | Cookies / login profile |
-| `playbook_policy` | string | `auto` | `off` \| `auto` |
-| `include_jsonl` | bool | `true` | Embed JSONL of page results |
-| `follow` | string | `links` | Discovery mode: `links` (map-based) or `pagination` (`nextUrl` chain) |
-| `output` | string | `pages` | Output shape: `pages` or `records` (structured playbook records, no markdown) |
-| `filters` | string? | null | JSON filter object for `output=records` (`lt`/`lte`/`gt`/`gte`/`eq`/`contains`, per-field `or_null` bool, default `false`) |
+Profiles: full.
 
-### Success response
+When a transcode fails on a hard site with no recipe, capture the page's DOM skeleton + selector candidates and a mechanical draftPlaybookJson stub (not LLM-written) so you can review, lint, then save with occam_playbook_save.
 
-`ok`, `seedUrl`, `pages[]`, `requested`, `succeeded`, `failed`, `resumeToken`, `remaining`, optional `jsonl`. In `follow="pagination"` / `output="records"`: `complete`, optional `stoppedAt` (`{ page, url, failureCode }`), `records[]`, `recordCount`, `recordKey`, `recordsDeduped`, `recordsFilteredOut`, `recordSchema`, `declaredTotal`, `empty`, `warnings[]`.
+Declared in `src/FFOccamMcp.Core/Tools/OccamPlaybookHealTool.cs`.
 
----
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | Absolute HTTP(S) URL to heal. |
+| `failure_reason` | string | required | Prior failure.code from occam_transcode (e.g. thin_extract). |
+| `session_profile` | string? | null | Optional session profile id (same as occam_transcode). |
+| `max_skeleton_nodes` | int | 600 | Max skeleton nodes (default 600, cap 600). |
 
-## 7. `occam_playbook_heal`
+### `occam_playbook_save`
 
-Capture DOM skeleton, selector candidates, and optional mechanical `draftPlaybookJson` after a failed transcode.
+Profiles: full.
 
-### Parameters
+Save an extraction playbook/genome JSON you drafted (local only). Default verify=true dry-runs a transcode and rejects a recipe that fails the quality gate. Lint it first with occam_playbook_lint to catch schema errors without a fetch.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `url` | string | **required** | URL to heal |
-| `failure_reason` | string | **required** | Prior `failure.code` (e.g. `thin_extract`) |
-| `session_profile` | string? | null | Session profile |
-| `max_skeleton_nodes` | int | `600` | Max nodes (cap 600) |
+Declared in `src/FFOccamMcp.Core/Tools/OccamPlaybookSaveTool.cs`.
 
----
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | Host key URL for playbook id resolution. |
+| `playbook_json` | string | required | Full playbook JSON document (schema_version 1.x). |
+| `verify` | bool | true | Dry-run transcode before write. Default true. |
+| `verify_url` | string? | null | URL for verify transcode (default: url). |
+| `lesson_note` | string? | null | Optional lesson note appended on verified save (1-500 chars). |
+| `failure_reason` | string? | null | Optional failure_reason echo for lesson entry. |
+| `host_id` | string? | null | Optional host id for lesson entry (never secrets). |
 
-## 8. `occam_playbook_save`
+## opt-in flags
 
-Save a playbook JSON locally. Default `verify=true` dry-runs transcode before write.
+### `occam_batch_results`
 
-### Parameters
+Opt-in `OCCAM_BATCH_MCP`. Not part of a profile.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `url` | string | **required** | Host key URL |
-| `playbook_json` | string | **required** | Full playbook document |
-| `verify` | bool | `true` | Dry-run transcode before write |
-| `verify_url` | string? | null | URL for verify (default: `url`) |
-| `lesson_note` | string? | null | Optional lesson (1–500 chars) |
-| `failure_reason` | string? | null | Echo for lesson entry |
-| `host_id` | string? | null | Host id for lesson (no secrets) |
+Page completed results for a batch job. Returns items[] and next_cursor (null when exhausted). Opt-in — host must set OCCAM_BATCH_MCP=1.
 
----
+Declared in `src/FFOccamMcp.Core/Tools/OccamBatchTools.cs`.
 
-## 9. `occam_extract_knowledge`
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `job_id` | string | required | Job id returned by occam_batch_submit. |
+| `cursor` | int | 0 | Pagination cursor (0 to start; pass the prior next_cursor to continue). |
+| `limit` | int | 50 | Max items to return (1–200, default 50). |
 
-Extract typed `facts[]` driven by playbook `knowledge_schema`.
+### `occam_batch_status`
 
-### Parameters
+Opt-in `OCCAM_BATCH_MCP`. Not part of a profile.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `url` | string | **required** | Same URL or search handle used with resolve |
-| `backend_policy` | string | `http_then_browser` | Extract backend |
-| `session_profile` | string? | null | Session profile |
+Poll a batch job's state (queued/running/done/failed) and progress counts. Opt-in — host must set OCCAM_BATCH_MCP=1.
 
-### Success response
+Declared in `src/FFOccamMcp.Core/Tools/OccamBatchTools.cs`.
 
-`ok`, `facts[]`, `meta` (schema metadata)
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `job_id` | string | required | Job id returned by occam_batch_submit. |
 
----
+### `occam_batch_submit`
 
-## 10. `occam_search`
+Opt-in `OCCAM_BATCH_MCP`. Not part of a profile.
 
-Open-web search → result URLs. Default cautious fan-out duckduckgo+mojeek
-(`provider=fanout`); singular via `OCCAM_SEARCH_PROVIDER`; full HTML set via
-`OCCAM_SEARCH_PROVIDERS=keyless` → `provider=fanout` + `providersUsed[]`.
+Submit a fire-and-forget batch of URLs for asynchronous transcode. Returns job_id immediately (state queued); poll occam_batch_status, then page occam_batch_results. Opt-in — host must set OCCAM_BATCH_MCP=1.
 
-### Parameters
+Declared in `src/FFOccamMcp.Core/Tools/OccamBatchTools.cs`.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `query` | string | **required** | Search query |
-| `max_results` | int | `8` | Results (1–20) |
-| `rerank` | bool | `false` | Rerank by extractability (extra probe latency) |
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `urls` | string | required | URLs to transcode: JSON array or newline/comma/semicolon-separated list. |
+| `backend_policy` | string | "http_then_browser" | Backend policy: http, browser, or http_then_browser. |
+| `focus_query` | string? | null | Optional focus keywords for the per-URL fit_markdown prune. |
+| `max_tokens` | int? | null | Optional per-URL output token budget (minimum 128). |
+| `fit_markdown` | bool | true | BM25-style paragraph prune per URL. Default true. |
+| `session_profile` | string? | null | Optional session profile id applied to every URL in the batch. |
+| `playbook_policy` | string | "auto" | Playbook merge policy: off or auto. Default auto. |
+| `idempotency_key` | string? | null | Optional idempotency key — re-submitting the same key within 24h returns the existing job instead of a new one. |
+| `on_oversize` | string | "fail" | HTTP oversize handling: fail (default) or partial. |
 
-### Success response
+### `occam_browser_interact`
 
-`ok`, `results[]` with `id` (`S1`…`Sn`, latest-search shorthand), `handle` (`H…`, process-local, 60 min / 64 cap), `title`, `url`, `snippet`; optional `extractability`, `recommendedBackend` when `rerank=true`. Fan-out adds `providersUsed`. Pass `handle` or `url` to fetch tools. `S1` remaps on the next search.
+Opt-in `OCCAM_BROWSER_ACTIONS_MCP`. Not part of a profile.
 
----
+Run a short declarative browser action plan (click/type/scroll/wait/…) then materialize the resulting page as Markdown with a signed receipt. Opt-in — host must set OCCAM_BROWSER_ACTIONS_MCP=1. Max 16 steps; first failure stops the plan. Typed text is never returned in traces. Not cached.
 
-## 11. `occam_verify`
+Declared in `src/FFOccamMcp.Core/Tools/OccamBrowserInteractTool.cs`.
 
-**Opt-in:** requires `OCCAM_EVIDENCE_MCP=1`. Verify or cite a receipt without trusting the host.
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | HTTP or HTTPS URL to open before running actions. |
+| `actions` | string | required | JSON array of actions: {do, selector?, text?, key?, to?, ms?, px?, timeout_ms?}. do ∈ wait\|wait_selector\|wait_text\|click\|hover\|type\|press\|scroll. |
+| `session_profile` | string? | null | Optional session profile id. |
+| `focus_query` | string? | null | Focus keywords for optional fit_markdown prune after extract. |
+| `max_tokens` | int? | null | Optional whole-response token budget (min 128). |
+| `deadline_ms` | int? | null | Overall action deadline in milliseconds (default 90000). |
 
-### Parameters
+### `occam_canary_issue`
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `receipt` | string | **required** | Receipt object or envelope; history array in history mode |
-| `markdown` | string? | null | Markdown for offline hash check |
-| `public_key` | string? | null | PEM key; default = host local key |
-| `mode` | string | `offline` | `offline`, `live`, `prove`, `citation`, `history` |
-| `block_index` | int? | null | Prove mode: block index |
-| `block_text` | string? | null | Citation mode: block text |
-| `block_selector` | string? | null | Citation mode: CSS selector |
-| `proof` | string? | null | Citation mode: proof JSON from prove |
-| `chunks` | string? | null | Live mode: JSON array of chunk leaf hashes |
+Opt-in `OCCAM_EVIDENCE_MCP`. Not part of a profile.
 
-See [Receipts](receipts.md).
+Issue a proof-of-read canary URL + session. Returns a canary URL. Quote the sentinel only if you actually fetched the page. Faking it will be detected. Never invent the sentinel. Next: occam_transcode(url) → occam_canary_verify(session_id, sentinel).
 
----
+Declared in `src/FFOccamMcp.Core/Tools/OccamCanaryIssueTool.cs`.
 
-## 12. `occam_claim_check`
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `session_id` | string? | null | Optional session id (1..128 chars of [A-Za-z0-9._-]). Generated when omitted. |
+| `ttl_seconds` | int? | null | Optional advisory TTL seconds for expires_at (30–86400). Crypto buckets are unchanged. |
 
-Check whether a page contains evidence for one claim; returns Merkle citation proof.
-`found`/`retrieved` mean retrieval relevance only; `verdict` is `not_evaluated` (use `occam_attest` for support/refute). Legacy `proven:true` (only when `found:false`) means retrieval-complete negative over an untruncated leaf set — not proof the page omits the claim.
+### `occam_canary_verify`
 
-### Parameters
+Opt-in `OCCAM_EVIDENCE_MCP`. Not part of a profile.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `claim` | string | **required** | Sentence to ground |
-| `url` | string | **required** | Page URL |
-| `backend_policy` | string | `http_then_browser` | Extract backend |
-| `session_profile` | string? | null | Session profile |
-| `max_matches` | int | `3` | Max blocks (1–10) |
+Verify that an agent actually read a canary page. Pass session_id from occam_canary_issue and the sentinel quoted from the fetched page. Verdicts: READ_VERIFIED, READ_STALE, HALLUCINATED, REPLAY_SUSPECT. Faking the sentinel will be detected.
 
----
+Declared in `src/FFOccamMcp.Core/Tools/OccamCanaryVerifyTool.cs`.
 
-## 13. `occam_attest`
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `session_id` | string | required | Session id returned by occam_canary_issue. |
+| `sentinel` | string | required | Sentinel value quoted from the canary page (must have been fetched, not guessed). |
 
-Heuristic citation assessment for claims against cited pages (retrieval → semantic `status` → Merkle membership proof) — **not** cryptographic attestation.
-Gate on `status`; `grounded` is true only when `status=supported`. See [occam_attest](tools/occam_attest.md).
+### `occam_crosscheck`
 
-### Parameters
+Opt-in `OCCAM_CONSENSUS_MCP`. Not part of a profile.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `claims` | string | **required** | JSON array of `{claim, sourceUrl}` (1–50) |
-| `backend_policy` | string | `http_then_browser` | Per-claim backend |
-| `session_profile` | string? | null | Applied to all pages |
+Cross-check a URL across vantage points (http vs browser, anon vs session) and report whether they agree: verdict consensus | divergent | access_divergent | inconclusive, plus per-vantage signed receipts. Detects cloaking/personalization. Opt-in — host must set OCCAM_CONSENSUS_MCP=1.
 
----
+Declared in `src/FFOccamMcp.Core/Tools/OccamCrosscheckTool.cs`.
 
-## 14. `occam_playbook_lint`
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | HTTP or HTTPS URL to cross-check. |
+| `vantages` | string | "http,browser" | Comma list of backend vantages to compare: http, browser. Default "http,browser". |
+| `session_profile` | string? | null | Optional session profile id — adds an authenticated vantage per backend (anon-vs-authed axis). |
+| `focus_query` | string? | null | Focus keywords for the fit_markdown prune, applied identically to every vantage. |
 
-Static playbook validation (no network).
+### `occam_exam_submit`
 
-### Parameters
+Opt-in `OCCAM_EXAM_MCP`. Not part of a profile.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `playbook_json` | string | **required** | Playbook JSON object |
+Grade a capability-exam submission (same JSON as `occam exam grade`). Returns score/tier/recommended profile. When OCCAM_PROFILE is not pinned, applies the tier surface and sends tools/list_changed. Opt-in — host must set OCCAM_EXAM_MCP=1. Does not fetch the web; pass a behaviour record.
 
-### Response
+Declared in `src/FFOccamMcp.Core/Tools/OccamExamSubmitTool.cs`.
 
-`grade` (`ready` \| `usable` \| `broken`), `agentReady`, `errors`, `warnings`, `issues[]`
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `submission` | string | required | Harness submission JSON: clientInfo, modelHint, sessionId, canaryVerdict, basicCallArguments, focusBudgetArguments, chain. |
 
----
+### `occam_failure_atlas`
 
-## 15. `occam_dataset_export`
+Opt-in `OCCAM_ATLAS_MCP`. Not part of a profile.
 
-Build a signed dataset from 1–20 URLs.
+Read the running host's per-host failure atlas (opt-in, OCCAM_ATLAS_MCP=1). Returns { ok, hostCount, walledCount, hosts:[{ host, attempts, successes, failures, closureRate, walled, dominantFailure, byCode:[{code,count}], lastFailureAt }] } worst-first. 'walled' = never succeeded and the dominant failure is an honest closure (captcha/login/4xx) — retrying is wasted. In-memory over the current run; not persisted. Param: only_walled (default false).
 
-### Parameters
+Declared in `src/FFOccamMcp.Core/Tools/OccamFailureAtlasTool.cs`.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `urls` | string | **required** | JSON array of URLs (1–20) |
-| `backend_policy` | string | `http_then_browser` | Per-row backend |
-| `session_profile` | string? | null | Applied to all URLs |
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `only_walled` | bool | false | Return only hosts classified as walled (provable dead ends). Default false. |
 
-### Success response
+### `occam_verify`
 
-`ok`, `manifest`, `rows[]` with per-row `receipt`
+Opt-in `OCCAM_EVIDENCE_MCP`. Not part of a profile.
 
----
+Verify or cite an extraction receipt without trusting Occam. Modes: offline = check the signature (+ contentHash if you pass the markdown); live = re-fetch and report how much drifted and which of your RAG chunks went stale; prove = emit a compact proof that one block was in the page; citation = verify such a block+proof against the signed root without the page; history = verify a signed occam_watch change-chain.
 
-## 16. `occam_canary_issue`
+Declared in `src/FFOccamMcp.Core/Tools/OccamVerifyTool.cs`.
 
-**Opt-in:** requires `OCCAM_EVIDENCE_MCP=1`. Mint a canary URL + session. **Never returns the sentinel** — fetch `url` then verify. Integrity/sentinel checks are **not** proof the model understood the page.
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `receipt` | string | required | The receipt JSON: a transcode response's `receipt` object ({signed, blockLeaves}) or a bare signed envelope; OR a proof-carrying `occam://capsule/…` capsule (an agent-to-agent bundle that also carries its own markdown, verified offline with no re-fetch). In history mode, the watch `history` array or `{history:[...]}`. |
+| `markdown` | string? | null | Optional extracted markdown to check against contentHash (offline). |
+| `public_key` | string? | null | Optional PEM public key to verify against; omit to use this host's local key. |
+| `mode` | string | "offline" | offline (default) \| live \| prove \| citation \| history. |
+| `block_index` | int? | null | prove mode: index of the block to build a citation proof for. |
+| `block_text` | string? | null | citation mode: the block's text. |
+| `block_selector` | string? | null | citation mode: the block's source_selector. |
+| `proof` | string? | null | citation mode: the proof JSON (array of {hash, siblingIsRight}) from a prove call. |
+| `chunks` | string? | null | live mode (SI-12): JSON array of chunk leaf-hashes your RAG store holds for this URL — the response reports which of THESE went stale. Omit to check the receipt's own block leaves. |
 
-### Parameters
+### `occam_watch`
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `session_id` | string? | generated | Optional session token |
-| `ttl_seconds` | int? | protocol | Advisory TTL for `expiresAt` (30–86400) |
+Opt-in `OCCAM_WATCH_MCP`. Not part of a profile.
 
-### Success response
+Stateful page-change watch. First call records the page; later calls return changed:true/false plus a block-level diff when it changed. State is kept server-side keyed by URL. Opt-in — host must set OCCAM_WATCH_MCP=1.
 
-`ok`, `url`, `sessionId`, `expiresAt`, `bucket`
+Declared in `src/FFOccamMcp.Core/Tools/OccamWatchTool.cs`.
 
----
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | required | HTTP or HTTPS URL to watch. |
+| `backend_policy` | string | "http_then_browser" | Backend policy: http, browser, or http_then_browser. |
+| `focus_query` | string? | null | Focus keywords for the fit_markdown prune (narrows what counts as a change). |
+| `session_profile` | string? | null | Optional session profile id. |
+| `playbook_policy` | string | "auto" | Playbook merge policy: off or auto. Default auto. |
+| `include_diff` | bool | true | Include the block-level diff (addedBlocks/removedHashes) when the page changed. Default true. |
+| `reset` | bool | false | Reset the stored baseline: treat this call as the first sighting (changed=false) and overwrite prior state. |
+| `include_history` | bool | false | Return the full signed change-history chain (SI-05) in `history`. Default false — the response always carries historyLength + the latest entry. |
+<!-- /gen:tools -->
 
-## 17. `occam_canary_verify`
+## Anchors kept for existing links
 
-**Opt-in:** requires `OCCAM_EVIDENCE_MCP=1`. Adjudicate a claimed sentinel for a canary session.
+## 2. occam_transcode {#2-occam_transcode}
 
-### Parameters
+See `occam_transcode` in the researcher section above. It is not on the default profile.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `session_id` | string | **required** | From `occam_canary_issue` |
-| `sentinel` | string | **required** | Quoted from the fetched page |
+## 3. occam_probe {#3-occam_probe}
 
-### Success response
+See `occam_probe` in the researcher section above.
 
-`ok`, `verdict` (`READ_VERIFIED` \| `READ_STALE` \| `HALLUCINATED` \| `REPLAY_SUSPECT`), `bucket`, `reason`, …
+## 4. occam_digest {#4-occam_digest}
 
----
+See `occam_digest` in the reader section above.
 
-## Opt-in tools
+## 6. occam_map {#6-occam_map}
 
-Enable via host environment before starting MCP.
+See `occam_map` in the reader section above.
 
-### Evidence (`OCCAM_EVIDENCE_MCP=1`)
+## 6a. occam_crawl {#6a-occam_crawl}
 
-Registers `occam_verify`, `occam_canary_issue`, `occam_canary_verify`. Also turns Receipt v1 on unless `OCCAM_RECEIPTS=off`. See sections 11 / 16 / 17 above.
+See `occam_crawl` in the reader section above.
 
-### Batch (`OCCAM_BATCH_MCP=1`)
+## 10. occam_search {#10-occam_search}
 
-| Tool | Purpose |
-|------|---------|
-| `occam_batch_submit` | Queue URLs; returns `job_id` |
-| `occam_batch_status` | Poll `queued` / `running` / `done` / `failed` |
-| `occam_batch_results` | Page results with `next_cursor` |
+See `occam_search` in the reader section above.
 
-**Submit parameters:** `urls`, `backend_policy`, `focus_query`, `max_tokens`, `fit_markdown`, `session_profile`, `playbook_policy`, `idempotency_key`, `on_oversize` (`fail` \| `partial`)
+## 11. occam_verify {#11-occam_verify}
 
-### Watch (`OCCAM_WATCH_MCP=1`)
+See `occam_verify` under opt-in flags. It requires `OCCAM_EVIDENCE_MCP=1`.
 
-**`occam_watch`** — stateful page-change detection.
+## 12. occam_claim_check {#12-occam_claim_check}
 
-Parameters: `url`, `backend_policy`, `focus_query`, `session_profile`, `playbook_policy`, `include_diff`, `reset`, `include_history`
+See `occam_claim_check` in the researcher section above.
 
-### Cross-check (`OCCAM_CONSENSUS_MCP=1`)
+## 13. occam_attest {#13-occam_attest}
 
-**`occam_crosscheck`** — compare HTTP vs browser (and optional session) vantage points.
+See `occam_attest` in the auditor section above.
 
-Parameters: `url`, `vantages` (default `"http,browser"`), `session_profile`, `focus_query`
+## 14. occam_playbook_lint {#14-occam_playbook_lint}
 
-Verdicts: `consensus`, `divergent`, `access_divergent`, `inconclusive`
+See `occam_playbook_lint` in the auditor section above.
 
-### Failure atlas (`OCCAM_ATLAS_MCP=1`)
+## 15. occam_dataset_export {#15-occam_dataset_export}
 
-**`occam_failure_atlas`** — per-host failure summary for current host process.
+See `occam_dataset_export` in the auditor section above.
 
-Parameter: `only_walled` (default `false`)
+## Opt-in tools {#opt-in-tools}
 
-### Browser interact (`OCCAM_BROWSER_ACTIONS_MCP=1`)
-
-**`occam_browser_interact`** — run a short declarative browser action plan, then materialize Markdown + Receipt v1.
-
-Parameters: `url`, `actions` (JSON array, max 16), `session_profile`, `focus_query`, `max_tokens`, `deadline_ms`
-
-Allowed `do`: `wait`, `wait_selector`, `wait_text`, `click`, `hover`, `type`, `press`, `scroll`. First failure stops remaining steps (`action_failed`). Typed text is redacted from `actionTrace`. Never cached. Raw page JS (`js_before_wait` / `wait_for.js`) is not exposed. On success, `actionPlanHash` is on the response and in `receipt.signed.actionPlanHash` when receipts are on.
-
----
-
-## Backend policies
-
-| Value | Meaning |
-|-------|---------|
-| `http` | HTTP worker only (35 s) |
-| `browser` | Playwright (60 s default) |
-| `http_then_browser` | HTTP then browser fallback |
-
-Alias: `http-then-browser`
-
----
-
-## Related
-
-- [Choosing a tool](choosing-a-tool.md)
-- [Failure codes](failure-codes.md)
-- [MCP API](reference/mcp-api.md) — normative contract overview (full file on GitHub)
+See the opt-in flags section above, and [receipts](receipts.md#experimental).

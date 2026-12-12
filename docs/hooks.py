@@ -26,6 +26,9 @@ _PROSE_PAGES = {
     "faq.md",
     "install.md",
     "recipes.md",
+    "security.md",
+    "quality.md",
+    "playbooks.md",
     "roadmap.md",
     "quality-baseline.md",
 }

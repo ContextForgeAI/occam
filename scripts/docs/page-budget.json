@@ -1,0 +1,28 @@
+{
+  "narrative": [
+    "docs/index.md",
+    "docs/install.md",
+    "docs/quick-start.md",
+    "docs/choosing-a-tool.md",
+    "docs/tools-reference.md",
+    "docs/concepts.md",
+    "docs/playbooks.md",
+    "docs/failure-codes.md",
+    "docs/troubleshooting.md",
+    "docs/configuration.md",
+    "docs/transports.md",
+    "docs/receipts.md",
+    "docs/security.md",
+    "docs/quality.md",
+    "docs/why-occam.md"
+  ],
+  "readmeMaxLines": 120,
+  "forbiddenDocDirs": [
+    "docs/rc2",
+    "docs/research",
+    "docs/testing",
+    "docs/development",
+    "docs/maintenance"
+  ],
+  "enforceForbiddenDocDirs": false
+}

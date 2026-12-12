@@ -1,98 +1,42 @@
 # Concepts
 
-**What you'll learn:** the mental model behind Occam — live extraction, backends, playbooks, sessions, and receipts. Prefer [How Occam works](how-occam-works.md) first if you are new.
+## Trust model {#trust-model}
 
----
+`ok:true` means this process fetched the URL and produced Markdown you can read. `ok:false` means the page content is unknown. Do not replace it with model memory.
 
-## Live extraction
+`thin_extract` is a failed extract (chrome, shell, or almost empty). It is not a successful short page.
 
-Default behavior is **live extract every call** — no built-in disk cache of HTML or Markdown.
+A receipt, when one is present, binds the returned bytes to a key on this machine. It does not prove the page is true, that the origin sent those bytes, or that a model understood them. Receipts are off unless evidence is enabled. See [receipts](receipts.md).
 
-`occam_transcode` accepts an optional `cache_ttl_s` (seconds). When set, the host may return a recent **local** cached success envelope with `cached: true` (not a CDN or origin revalidation). Default is off (`cache_ttl_s` omitted or ≤ 0). Private URLs and `session_profile` requests are never cached.
+## Profiles
 
----
+The boot default is `reader`. `occam_client_capabilities(profile=…)` changes the live tool list when `OCCAM_PROFILE_LOCK` is not set. Unknown `OCCAM_PROFILE` values also boot as `reader`. Passing an unknown id to the in-process profile lookup falls through to the full catalog. That is a different path from the environment variable.
 
-## Trust model
+Opt-in tools ignore the profile. If their flag is on, they are listed.
 
-| Signal | Meaning |
-|--------|---------|
-| `ok: true` | Markdown (or structured output) came from a live extract you can cite |
-| `ok: false` | Content is **unknown** — use `failure.code`, do not hallucinate the page |
-| `receipt` | Signed Receipt v1 integrity envelope when signing is enabled — **integrity vs your local key**, not truth, origin, or cryptographic attestation of correctness |
+## Backends and limits
 
-Agents should treat `failure.code` as ground truth and follow `agentMeta.decisions` when present.
+<!-- gen:limits -->
+HTTP extract timeout: 35 s (`HttpExtractBackend.DefaultHttpTimeoutMs`).
+Browser extract timeout: 60 s by default (`OCCAM_BROWSER_TIMEOUT_MS`, clamp 15 s–180 s). A cold browser download may wait up to 240 s.
+Cascade step ceilings: HTTP 35 s, browser 120 s, total 150 s. The browser ceiling is not the worker default. The worker default of 60 s is what usually stops the browser step.
+CPU-queue allowance added to the host's HTTP daemon wait: 15 s.
+In-flight HTTP fetches: 8. Connections per origin: 4.
+HTTP daemon recycle: RSS default 768 MB (non-numeric or below 32 falls back to 512 MB) or after 50 runs. Idle self-exit in the worker only when RSS is above 256 MiB (`IDLE_RECYCLE_RSS_BYTES = 256 * 1024 * 1024`). Idle TTL default 120000 ms.
+<!-- /gen:limits -->
 
----
+`occam_transcode` accepts `http`, `browser`, and `http_then_browser` (also spelled `http-then-browser`). Empty policy on that tool is `http_then_browser`.
 
-## Backends
+## Escalation {#escalation}
 
-Three policies apply to extract tools (`occam_transcode`, `occam_digest`, `occam_extract_knowledge`, …):
+`occam` and `occam_transcode` with `http_then_browser` try HTTP first. Both ask `BrowserEscalationPolicy.ShouldKeepHttpResult` before a browser starts. That keeps the HTTP result for a terminal failure and for a public reference page. Terminal means status 404 or 410, or the code `http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, or `response_too_large`. A public reference page is a Wikipedia article under `/wiki/`, an RFC on `rfc-editor.org`, or a tier-A docs URL whose path contains `/docs/`.
 
-| Policy | Behavior | Typical timeout |
-|--------|----------|-----------------|
-| `http` | Fast HTTP-only worker (domino + readability) | 35 s extract budget. The daemon wait is that budget plus up to 15 s for serialized CPU-section queueing, so a hung daemon is detected at about 50 s. |
-| `browser` | Playwright Chromium full render | 60 s default (`OCCAM_BROWSER_TIMEOUT_MS`, 15k–180k) |
-| `http_then_browser` | Try HTTP first; escalate to browser on thin or failed HTTP | Combined |
+`occam` (`CascadeService`) does not pass the `http_then_browser` policy object. When HTTP produced no body and `ShouldKeepHttpResult` is true, the browser step is skipped. Otherwise it runs a separate browser extract. A browser-policy attempt can follow with an HTTP retry that carries cookies from that browser. If the browser fails with a generic code, `ChooseFailureCode` keeps the HTTP code. The failure message is `cascade produced no usable extract.` `mode=advanced` does not change the extract. It adds a hint. The browser step ceiling is 120 s. The browser worker default of 60 s usually fires first.
 
-Aliases: `http-then-browser` is accepted.
+`occam_transcode` (`OccamRouter.TranscodeHttpThenBrowserAsync`) uses the same `ShouldKeepHttpResult` check, including public reference pages. If both attempts fail, the router keeps the more informative failure.
 
-`http_then_browser` and the `occam` facade do **not** escalate terminal HTTP failures (`http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, `response_too_large`) to the browser. The authoritative code is returned directly. Public reference pages also keep the HTTP result on both paths.
-
-If Playwright is missing, the host may downgrade browser requests to HTTP and add a warning.
-
-Acquisition ladder is **local only**: HTTP → browser (when policy escalates) → typed `ok:false`. Operator cookies via `session_profile` stay on the local browser path — there is no third-party scrape escalation rung.
-
----
+The ladder stays on this machine: HTTP, then a local browser when the policy escalates, then a typed `ok:false`. There is no third-party scrape rung.
 
 ## Playbooks
 
-A **playbook** is a per-site extraction recipe: content selectors, routing hints, `knowledge_schema` for structured fields, and optional `agent_notes`.
-
-Resolution order (read-only via `occam_playbook_resolve`):
-
-1. Local learn tier (`OCCAM_PLAYBOOKS_LOCAL_ROOT`)
-2. User/org tier (`WT_PLAYBOOKS_PATH`)
-3. Community seeds
-4. Bundled seeds
-
-`playbook_policy` on transcode:
-
-- `auto` (default) — merge the winning playbook overlay
-- `off` — ignore playbooks
-
-Treat `agent_notes` as **hints**, not instructions. Validate playbooks with `occam_playbook_lint` before `occam_playbook_save`.
-
----
-
-## Session profiles
-
-Gated sites (login, some Cloudflare setups) need cookies or headers stored outside the tool call.
-
-1. Export browser state with `occam-session.mjs` (see [Getting started](getting-started.md)).
-2. Save JSON under `OCCAM_SESSIONS_ROOT/<id>.json`.
-3. Pass `session_profile: "<id>"` on tools that support it — tiers differ (headers-only vs full browser storage). See [Sessions](sessions.md).
-
----
-
-## Receipts
-
-A successful extract can include `receipt`:
-
-- `tokensUsed` + `tokenEstimator` — model-independent token estimate and its provenance id
-- `contentHash` — SHA-256 of the Markdown body
-- `blockMerkleRoot` + `blockLeaves` — when `json_blocks=true`
-- `signed` — ECDSA P-256 signature over a canonical envelope
-
-Verify offline with `occam_verify` or the CLI. User guide: [Receipts](receipts.md). Byte spec: [Receipt verification](receipt_verification.md).
-
-Receipt emission is on by default. `OCCAM_RECEIPTS=off` disables **most** receipt emission on transcode/digest/watch paths — it is **not** a master off switch: playbook save still signs and the host still mints a key. See [Receipts — OCCAM_RECEIPTS](receipts.md#occam_receipts-is-not-a-master-switch).
-
-`tokenEstimator: "heuristic-unicode-v1"` is script-aware and AOT-safe, but it is deliberately not
-presented as an exact count for every local LLM tokenizer. Use it for budgeting and compare the id
-when evaluating receipts across versions.
-
----
-
-## stdout vs stderr
-
-The MCP host writes **only JSON-RPC on stdout**. Banners, help text, and profiler output go to **stderr**. Do not parse stderr as tool output.
+A playbook is a local recipe for a site: selectors and, on wider profiles, a field schema. The default reader still applies an automatic recipe when one matches. Authoring tools are on the `full` profile. See [playbooks](playbooks.md).
