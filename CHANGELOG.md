@@ -8,6 +8,10 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ## [Unreleased]
 
+### Changed
+
+- **Front door:** the README and quick start say why a read is bounded (HTTP first, a local browser when that attempt might be fixed, a token budget), state that release `1.4.0` requires `cosign`, point at playbooks, and split the expectation list.
+
 ## [1.4.0] — 2026-12-13
 
 ### Fixed

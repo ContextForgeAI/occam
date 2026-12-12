@@ -1,6 +1,6 @@
 # Occam
 
-Occam is a local MCP server that fetches a URL and returns its text as compact Markdown, or a typed `ok:false` when it does not know the page.
+Occam is a local MCP server that fetches a URL and returns its text as compact Markdown, or a typed `ok:false` when it does not know the page. A raw fetch spends the context window on HTML chrome. Occam tries HTTP first, opens a local browser when that attempt failed for a reason a browser might fix, and can cap the Markdown with a token budget.
 
 [![Release](https://img.shields.io/github/v/release/ContextForgeAI/occam?label=release)](https://github.com/ContextForgeAI/occam/releases/latest)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
@@ -22,7 +22,7 @@ A successful `occam` call looks like this:
 
 ## Install
 
-Use the release tarball. You need Node.js 20 or newer, and you do not need a .NET SDK. If the release manifest requires a Cosign signature, install the `cosign` command first so the installer can check that the archive was signed.
+Use the release tarball. You need Node.js 20 or newer and the `cosign` command. You do not need a .NET SDK. Release `1.4.0` declares `signaturePolicy=required-cosign-v1`: the installer checks the Cosign bundle and stops if `cosign` is missing. The signature checks the archive, not the page text.
 
 Windows (PowerShell):
 
@@ -64,13 +64,20 @@ From the shell, the same read is:
 
 ```text
 occam read https://example.com
+occam read https://example.com --max-tokens 1500
 ```
 
-`--focus` becomes `task`, and `--max-tokens` becomes `budget`.
+`--max-tokens` is sent as `budget` (minimum 128). `--focus` is sent as `task`.
 
 ## Expectations
 
-`ok:true` includes `markdown`. `ok:false` means the page text is unknown: read `failure.code` and do not fill the page in from memory. Occam does not solve CAPTCHAs. A challenge comes back as `captcha_or_challenge`. A thin extract is a failed extract, not proof that the page was short. Receipts stay off until you turn evidence on. A dated latency comparison is in [Quality and performance](docs/quality.md).
+- `ok:true` includes `markdown`.
+- `ok:false` means the page text is unknown. Read `failure.code` and do not fill the page in from memory.
+- Occam does not solve CAPTCHAs. A challenge comes back as `captcha_or_challenge`.
+- `thin_extract` is a failed extract, not proof that the page was short.
+- Receipts stay off until you turn evidence on. A dated latency comparison is in [Quality and performance](docs/quality.md).
+
+When a site has a local recipe, the read uses it. Those recipes are [playbooks](docs/playbooks.md). Saving one needs the `full` profile.
 
 ## Next
 
@@ -78,6 +85,7 @@ occam read https://example.com
 |---|---|
 | The short path | [docs/index.md](docs/index.md) · [quick start](docs/quick-start.md) |
 | Which tool | [choosing a tool](docs/choosing-a-tool.md) |
+| A site recipe | [playbooks](docs/playbooks.md) |
 | Parameters | [tools reference](docs/tools-reference.md) |
 | Agents | [llms.txt](llms.txt) |
 | Contract | [MCP_API_SPEC.md](MCP_API_SPEC.md) |
