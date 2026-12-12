@@ -135,11 +135,9 @@ public sealed class OccamRouter
             return Finish(http);
         }
 
-        // A definitive terminal HTTP status (404/410) means the resource does not exist — a browser
-        // render cannot resurrect it, and on some 404 pages the browser worker throws, masking the
-        // authoritative http_404 as a generic extraction_failed (TypeError). Short-circuit so the agent
-        // gets the real status + the correct "stop / fix the URL" guidance and no pointless heal hint.
-        if (IsTerminalHttpFailure(http))
+        // Terminal HTTP failures cannot be repaired by a browser render (same resolver, same
+        // missing resource, same policy block). Shared with the cascade facade.
+        if (BrowserEscalationPolicy.IsTerminalHttpFailure(ResolveAttemptFailure(http), http.StatusCode))
         {
             return Finish(http);
         }
@@ -314,11 +312,6 @@ public sealed class OccamRouter
         return FailureRanking.Informativeness(
             FailureCodeStrings.ResolveTranscodeFailure(result.Failure, result.StatusCode));
     }
-
-    // http_then_browser should not escalate a definitive "resource gone" status to the browser.
-    private static bool IsTerminalHttpFailure(ExtractRunResult result) =>
-        result.StatusCode is 404 or 410
-        || FailureCodeStrings.ResolveTranscodeFailure(result.Failure, result.StatusCode) is "http_404" or "http_410";
 
     private static string ResolveAttemptFailure(ExtractRunResult result)
     {

@@ -53,6 +53,7 @@ internal static class L0InfraUnitTests
         RunWorkerProcessLifecycle(assert);
         RunOccamLogger(assert, paths);
         RunExtractQuality(assert);
+        CascadeEscalationUnitTests.Run(assert);
         RunServerInstructions(assert);
         RunOccamToolProfile(assert);
         RunClientCapabilityBudget(assert);
