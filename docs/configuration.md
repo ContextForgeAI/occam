@@ -81,6 +81,8 @@ or the MCP response.
 | `OCCAM_HTTP_DAEMON_SCRIPT` | auto | Override `http-daemon.mjs` |
 | `OCCAM_HTTP_DAEMON_IDLE_TTL_MS` | `120000` | Idle shutdown |
 | `OCCAM_HTTP_DAEMON_PREWARM` | on | Background warm at host startup |
+| `OCCAM_HTTP_DAEMON_RSS_MB` | `768` | Resident-set cap in MiB (minimum 32). Default sits above the measured live plateau (about 520–670 MiB) so ordinary sequential reuse is kept. When RSS reaches the cap, the daemon finishes in-flight extracts and exits; the host starts a new daemon on the next call |
+| `OCCAM_HTTP_DAEMON_RECYCLE_AFTER_RUNS` | `50` | Completed extracts before the same drain-and-exit recycle |
 
 ---
 
@@ -378,7 +380,7 @@ WebSocket handshake's `Authorization: Bearer` header. URI query tokens are rejec
 |----------|----------|---------|---------|
 | `OCCAM_BANNER` | `WT_OCCAM_BANNER` | on | `0` hides startup banner |
 | `OCCAM_LOG` | `WT_OCCAM_LOG` | off | `1` enables transcode profiler |
-| `OCCAM_TIMINGS` | — | off | `1` emits detailed `timings.worker` and `timings.host` stage breakdown on `occam_transcode` |
+| `OCCAM_TIMINGS` | — | off | `1` emits detailed `timings.worker` and `timings.host` stage breakdown on `occam_transcode`, including `timings.worker.cpu_queue` (wait for the serialized DOM/Readability section) |
 
 ---
 

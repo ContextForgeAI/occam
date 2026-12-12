@@ -30,7 +30,7 @@ Three policies apply to extract tools (`occam_transcode`, `occam_digest`, `occam
 
 | Policy | Behavior | Typical timeout |
 |--------|----------|-----------------|
-| `http` | Fast HTTP-only worker (domino + readability) | 35 s |
+| `http` | Fast HTTP-only worker (domino + readability) | 35 s extract budget. The daemon wait is that budget plus up to 15 s for serialized CPU-section queueing, so a hung daemon is detected at about 50 s. |
 | `browser` | Playwright Chromium full render | 60 s default (`OCCAM_BROWSER_TIMEOUT_MS`, 15k–180k) |
 | `http_then_browser` | Try HTTP first; escalate to browser on thin or failed HTTP | Combined |
 

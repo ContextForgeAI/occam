@@ -17,7 +17,36 @@ const portArg = args.find((a) => a.startsWith("--port="));
 const port = Number(portArg?.split("=")[1] ?? process.env.OCCAM_HTTP_DAEMON_PORT ?? 39_218);
 
 let runsSinceRecycle = 0;
-const RECYCLE_AFTER_RUNS = 10;
+let inFlight = 0;
+let recyclePending = false;
+let exiting = false;
+
+function recycleAfterRuns() {
+  const raw = Number(process.env.OCCAM_HTTP_DAEMON_RECYCLE_AFTER_RUNS ?? 50);
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 50;
+}
+
+function recycleRssBytes() {
+  const raw = Number(process.env.OCCAM_HTTP_DAEMON_RSS_MB ?? 768);
+  const mb = Number.isFinite(raw) && raw >= 32 ? raw : 512;
+  return mb * 1024 * 1024;
+}
+
+function scheduleExitIfIdle() {
+  if (!recyclePending || inFlight > 0 || exiting) {
+    return;
+  }
+  exiting = true;
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1000).unref();
+}
+
+async function waitForDrain(timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (inFlight > 0 && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
 
 function readJson(req) {
   return new Promise((resolve, reject) => {
@@ -37,44 +66,49 @@ function readJson(req) {
 
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);
-  res.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Content-Length": Buffer.byteLength(body),
+  return new Promise((resolve) => {
+    res.writeHead(status, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Length": Buffer.byteLength(body),
+    });
+    res.end(body, resolve);
   });
-  res.end(body);
 }
 
 function noteRunResult(result, forceRecycle) {
-  if (forceRecycle || !result?.ok) {
-    runsSinceRecycle = 0;
-    return;
-  }
-
+  void result;
   runsSinceRecycle += 1;
-  if (runsSinceRecycle >= RECYCLE_AFTER_RUNS) {
-    runsSinceRecycle = 0;
+  if (forceRecycle || process.memoryUsage().rss >= recycleRssBytes() || runsSinceRecycle >= recycleAfterRuns()) {
+    recyclePending = true;
   }
 }
 
-/** Serializes /extract — JSDOM extract is not safe for concurrent runs in one process. */
-let extractChain = Promise.resolve();
-
-function enqueueExtract(work) {
-  const run = extractChain.then(work, work);
-  extractChain = run.catch(() => {});
-  return run;
-}
+// Network fetch runs concurrently inside runHttpExtract (bounded there).
+// DOM/Readability/Turndown stays serialized inside the worker CPU section.
 
 const server = http.createServer(async (req, res) => {
   try {
-    if (req.method === "GET" && req.url === "/health") {
-      sendJson(res, 200, { ok: true, backend: "http_daemon" });
+    if (req.method === "GET" && (req.url === "/health" || req.url?.startsWith("/health?"))) {
+      if (req.url.includes("gc=1") && typeof global.gc === "function") {
+        global.gc();
+      }
+      const mem = process.memoryUsage();
+      sendJson(res, 200, {
+        ok: true,
+        backend: "http_daemon",
+        rss: mem.rss,
+        heapUsed: mem.heapUsed,
+        heapTotal: mem.heapTotal,
+        external: mem.external,
+      });
       return;
     }
 
     if (req.method === "POST" && req.url === "/recycle") {
-      runsSinceRecycle = 0;
-      sendJson(res, 200, { ok: true, recycled: true });
+      recyclePending = true;
+      await waitForDrain(30_000);
+      await sendJson(res, 200, { ok: true, recycled: true });
+      scheduleExitIfIdle();
       return;
     }
 
@@ -97,13 +131,14 @@ const server = http.createServer(async (req, res) => {
       }
       const overlayStrict = body.playbook_overlay_strict === true;
 
-      const result = await enqueueExtract(async () => {
-        const headersFile =
-          body.headers_file
-          ?? process.env.OCCAM_REQUEST_HEADERS_FILE
-          ?? null;
+      const headersFile =
+        body.headers_file
+        ?? process.env.OCCAM_REQUEST_HEADERS_FILE
+        ?? null;
 
-        return runWithOverlay(overlaySeed, overlayStrict, () =>
+      inFlight += 1;
+      try {
+        const result = await runWithOverlay(overlaySeed, overlayStrict, () =>
           runHttpExtract({
             url,
             headersFile,
@@ -111,10 +146,13 @@ const server = http.createServer(async (req, res) => {
             finalUrl: body.final_url ?? null,
             features: body.features ?? null,
           }));
-      });
 
-      noteRunResult(result, body.force_recycle === true);
-      sendJson(res, 200, result);
+        noteRunResult(result, body.force_recycle === true);
+        await sendJson(res, 200, result);
+      } finally {
+        inFlight = Math.max(0, inFlight - 1);
+        scheduleExitIfIdle();
+      }
       return;
     }
 

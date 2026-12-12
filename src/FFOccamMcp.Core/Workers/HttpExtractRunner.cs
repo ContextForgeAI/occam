@@ -80,6 +80,19 @@ public sealed class HttpExtractRunner : IHttpExtractRunner
                 options.PlaybookOverlayStrict,
                 cancellationToken);
 
+            if (daemonResult is null && forceRecycle && HttpDaemonHost.TryEnsureRunning(_workerPaths, caller: "recycle_respawn"))
+            {
+                daemonResult = HttpDaemonClient.TryExtract(
+                    options.Url,
+                    timeoutMs,
+                    false,
+                    options.HeadersFile,
+                    options.Features,
+                    overlayJson,
+                    options.PlaybookOverlayStrict,
+                    cancellationToken);
+            }
+
             if (daemonResult is not null)
             {
                 CompleteLifecycle(lifecycle, daemonResult);

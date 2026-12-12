@@ -301,18 +301,17 @@ public sealed class DigestService(
                     foreach (var index in indices)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        using (HttpExtractRoutingScope.PushOneShot())
-                        {
-                            parallelResults[index] = await TranscodeEntryAsync(
-                                entries[index],
-                                focusQuery,
-                                fitMarkdown,
-                                perUrlMaxTokens,
-                                sessionProfile,
-                                backendPolicy,
-                                cancellationToken).ConfigureAwait(false);
-                            ReportDone(entries[index].Url);
-                        }
+                        // Prefer the shared HTTP daemon so parallel digest reuses pooled connections.
+                        // One-shot remains the fallback inside HttpExtractRunner when the daemon is unavailable.
+                        parallelResults[index] = await TranscodeEntryAsync(
+                            entries[index],
+                            focusQuery,
+                            fitMarkdown,
+                            perUrlMaxTokens,
+                            sessionProfile,
+                            backendPolicy,
+                            cancellationToken).ConfigureAwait(false);
+                        ReportDone(entries[index].Url);
                     }
                 }
                 finally

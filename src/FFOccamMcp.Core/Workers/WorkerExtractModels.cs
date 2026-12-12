@@ -436,6 +436,11 @@ public sealed class WorkerStageTimingsInfo
     [JsonPropertyName("postprocess")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Postprocess { get; init; }
+
+    /// <summary>Wait for the serialized DOM/Readability CPU section. 0 when the section ran immediately.</summary>
+    [JsonPropertyName("cpu_queue")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CpuQueue { get; init; }
 }
 
 [JsonSerializable(typeof(WorkerExtractResponse))]

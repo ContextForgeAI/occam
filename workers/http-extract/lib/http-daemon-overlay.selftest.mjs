@@ -19,8 +19,10 @@ function startFixtureServer() {
   </body>
 </html>`;
     const server = http.createServer((_req, res) => {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(html);
+      setTimeout(() => {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(html);
+      }, 120);
     });
     server.listen(0, "127.0.0.1", () => {
       const addr = server.address();
@@ -112,6 +114,32 @@ try {
   assert.equal(resB.overlay_applied, true, "overlay B applied");
   assert.match(resB.markdown, /BETA-7722/, "overlay B selects #sec-b");
   assert.doesNotMatch(resB.markdown, /ALPHA-9911/, "overlay B excludes #sec-a");
+
+  // Concurrent overlapping requests with different overlays (one strict) must not cross-talk.
+  const [concA, concB, concNone] = await Promise.all([
+    postExtract(daemonPort, {
+      url: targetUrl,
+      playbook_overlay_json: overlayA,
+      playbook_overlay_strict: true,
+    }),
+    postExtract(daemonPort, {
+      url: targetUrl,
+      playbook_overlay_json: overlayB,
+      playbook_overlay_strict: false,
+    }),
+    postExtract(daemonPort, { url: targetUrl }),
+  ]);
+  assert.equal(concA.ok, true, "concurrent overlay A ok");
+  assert.match(concA.markdown, /ALPHA-9911/, "concurrent overlay A selects #sec-a");
+  assert.doesNotMatch(concA.markdown, /BETA-7722/, "concurrent overlay A excludes #sec-b");
+  assert.equal(concB.ok, true, "concurrent overlay B ok");
+  assert.match(concB.markdown, /BETA-7722/, "concurrent overlay B selects #sec-b");
+  assert.doesNotMatch(concB.markdown, /ALPHA-9911/, "concurrent overlay B excludes #sec-a");
+  assert.equal(concNone.ok, true, "concurrent no-overlay ok");
+  assert.match(concNone.markdown, /DEFAULT-3344/, "concurrent no-overlay extracts default article");
+  assert.doesNotMatch(concNone.markdown, /ALPHA-9911/, "concurrent no-overlay does not leak overlay A");
+  assert.doesNotMatch(concNone.markdown, /BETA-7722/, "concurrent no-overlay does not leak overlay B");
+  assert.equal(typeof concA.timings?.cpu_queue, "number", "concurrent overlay A reports cpu_queue");
 
   // 3. Third request WITHOUT overlay — must not leak overlay A or B
   const resNone = await postExtract(daemonPort, { url: targetUrl });

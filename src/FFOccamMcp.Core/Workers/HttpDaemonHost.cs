@@ -127,6 +127,13 @@ public static class HttpDaemonHost
             }
             LogTiming("try_ensure_initial_unhealthy", $"caller={caller} check_ms={Math.Round(Stopwatch.GetElapsedTime(h0).TotalMilliseconds, 1)}");
 
+            if (_daemonProcess is { HasExited: true })
+            {
+                NodeWorkerLifecycle.TerminateAndDispose(_daemonProcess);
+                _daemonProcess = null;
+                _lastReadyReceived = false;
+            }
+
             if (_daemonProcess is { HasExited: false })
             {
                 var w0 = Stopwatch.GetTimestamp();
@@ -454,13 +461,15 @@ internal static class HttpDaemonClient
         try
         {
             var postStart = Stopwatch.GetTimestamp();
-            if (forceRecycle)
+            if (forceRecycle && TryRecycle(port, cancellationToken))
             {
-                TryRecycle(port, cancellationToken);
+                WaitUntilUnhealthy(port);
+                return null;
             }
 
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(timeoutMs);
+            // Hung-daemon wait is the extract timeout plus a CPU-queue allowance of at most 15 s.
+            cts.CancelAfter(timeoutMs + CpuQueueAllowanceMs);
 
             var request = new HttpDaemonExtractRequest
             {
@@ -499,20 +508,43 @@ internal static class HttpDaemonClient
         }
     }
 
-    private static void TryRecycle(int port, CancellationToken cancellationToken)
+    /// <summary>
+    /// CPU-queue allowance added to the extract timeout. Measured cpu_queue stayed 0 ms because
+    /// synchronous JSDOM blocks the event loop, while 8 concurrent extracts serialized behind each
+    /// other. B3 Wikipedia parseMs is about 1.2–1.4 s, so 8 queued sections are about 12 s; 15 s
+    /// covers that backlog and is the maximum allowance. A hung daemon is detected at timeoutMs + 15 s.
+    /// </summary>
+    internal const int CpuQueueAllowanceMs = 15_000;
+
+    private static bool TryRecycle(int port, CancellationToken cancellationToken)
     {
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(TimeSpan.FromSeconds(5));
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
             using var content = new StringContent("{}", Encoding.UTF8, "application/json");
-            SharedClient.PostAsync($"http://127.0.0.1:{port}/recycle", content, cts.Token)
+            using var response = SharedClient.PostAsync($"http://127.0.0.1:{port}/recycle", content, cts.Token)
                 .GetAwaiter()
                 .GetResult();
+            return response.IsSuccessStatusCode;
         }
         catch
         {
-            // best effort
+            return false;
+        }
+    }
+
+    private static void WaitUntilUnhealthy(int port)
+    {
+        var deadline = Environment.TickCount64 + 3000;
+        while (Environment.TickCount64 < deadline)
+        {
+            if (!IsHealthy(port, "recycle_exit", timeoutMs: 150))
+            {
+                return;
+            }
+
+            Thread.Sleep(30);
         }
     }
 }
