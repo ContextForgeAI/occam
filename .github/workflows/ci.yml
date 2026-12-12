@@ -107,7 +107,7 @@ jobs:
         run: dotnet run --project src/FFOccamMcp.Core -c Release -- canary selftest
 
       - name: Canary sentinel derivation matches the published vectors
-        run: dotnet run --project src/FFOccamMcp.Core -c Release -- canary vectors --verify docs/testing/canary-vectors.json
+        run: dotnet run --project src/FFOccamMcp.Core -c Release -- canary vectors --verify tests/OccamMcp.Core.Tests/Canary/canary-vectors.json
 
       - name: Canary HTTP round trip
         run: dotnet run --project src/FFOccamMcp.Core -c Release -- canary smoke

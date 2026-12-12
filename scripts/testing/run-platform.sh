@@ -1,6 +1,6 @@
 #!/bin/sh
 # Cross-platform verification run for the Occam proof-of-read canary.
-# Produces the artefacts referenced by docs/testing/RESULTS.md. Stays inside ~/occam-test.
+# Produces the artefacts for a cross-platform canary run. Stays inside ~/occam-test.
 set -u
 
 PLATFORM="${1:?usage: run-platform.sh <platform-label> <rid>}"
@@ -97,8 +97,8 @@ CORE_DLL="$SRC/src/FFOccamMcp.Core/bin/Release/net10.0/OccamMcp.Core.dll"
   "$DOTNET" "$CORE_DLL" canary selftest
   echo "selftest_exit=$?"
   echo
-  echo "### occam canary vectors --verify docs/testing/canary-vectors.json"
-  "$DOTNET" "$CORE_DLL" canary vectors --verify docs/testing/canary-vectors.json
+  echo "### occam canary vectors --verify tests/OccamMcp.Core.Tests/Canary/canary-vectors.json"
+  "$DOTNET" "$CORE_DLL" canary vectors --verify tests/OccamMcp.Core.Tests/Canary/canary-vectors.json
   echo "vectors_exit=$?"
   echo
   echo "### re-emitted vectors (byte comparison lives in canary-vectors.log, via --out + SHA-256)"
@@ -177,7 +177,7 @@ BIN="$ROOT/publish/$PLATFORM/OccamMcp.Core"
     echo "aot_selftest_exit=$?"
     echo
     echo "### AOT binary: canary vectors --verify"
-    "$BIN" canary vectors --verify "$SRC/docs/testing/canary-vectors.json"
+    "$BIN" canary vectors --verify "$SRC/tests/OccamMcp.Core.Tests/Canary/canary-vectors.json"
     echo "aot_vectors_exit=$?"
     echo
     echo "### AOT binary: canary smoke"

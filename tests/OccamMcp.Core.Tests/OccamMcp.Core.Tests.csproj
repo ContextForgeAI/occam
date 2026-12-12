@@ -40,7 +40,7 @@
 
   <ItemGroup>
     <!-- The committed cross-platform vectors are an input to CanaryVectorTests. -->
-    <None Include="..\..\docs\testing\canary-vectors.json" CopyToOutputDirectory="PreserveNewest" Link="canary-vectors.json" />
+    <None Include="Canary\canary-vectors.json" CopyToOutputDirectory="PreserveNewest" Link="canary-vectors.json" />
   </ItemGroup>
 
 </Project>

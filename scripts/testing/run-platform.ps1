@@ -1,5 +1,5 @@
 # Cross-platform verification run (Windows leg) for the Occam proof-of-read canary.
-# Mirrors artifacts/xplat/run-platform.sh so docs/testing/ artefacts are comparable per platform.
+# Mirrors artifacts/xplat/run-platform.sh. Writes under artifacts/testing/.
 param(
     [string]$PlatformLabel = "windows-x64",
     [string]$Rid = "win-x64"
@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
-$out = Join-Path $repo "docs/testing/$PlatformLabel"
+$out = Join-Path $repo "artifacts/testing/$PlatformLabel"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
 $env:DOTNET_NOLOGO = "1"
@@ -76,8 +76,8 @@ $canaryLog = Join-Path $out "canary-smoke.log"
 dotnet $coreDll canary selftest 2>&1 | Add-Content $canaryLog
 "selftest_exit=$LASTEXITCODE" | Add-Content $canaryLog
 "" | Add-Content $canaryLog
-"### occam canary vectors --verify docs/testing/canary-vectors.json" | Add-Content $canaryLog
-dotnet $coreDll canary vectors --verify docs/testing/canary-vectors.json 2>&1 | Add-Content $canaryLog
+"### occam canary vectors --verify tests/OccamMcp.Core.Tests/Canary/canary-vectors.json" | Add-Content $canaryLog
+dotnet $coreDll canary vectors --verify tests/OccamMcp.Core.Tests/Canary/canary-vectors.json 2>&1 | Add-Content $canaryLog
 "vectors_exit=$LASTEXITCODE" | Add-Content $canaryLog
 "" | Add-Content $canaryLog
 "### occam canary smoke (HTTP issue -> read -> verify -> reject)" | Add-Content $canaryLog
@@ -88,7 +88,7 @@ dotnet $coreDll canary smoke 2>&1 | Add-Content $canaryLog
 # --out, not a shell redirect: PowerShell re-encodes the stream, so `> file` is not byte-faithful.
 $vectorsLog = Join-Path $out "canary-vectors.log"
 $localVectors = Join-Path $out "canary-vectors-local.json"
-$baselineVectors = Join-Path $repo "docs/testing/canary-vectors.json"
+$baselineVectors = Join-Path $repo "tests/OccamMcp.Core.Tests/Canary/canary-vectors.json"
 "### semantic check: re-derive every committed vector" | Set-Content $vectorsLog
 dotnet $coreDll canary vectors --verify $baselineVectors 2>&1 | Add-Content $vectorsLog
 "vectors_exit=$LASTEXITCODE" | Add-Content $vectorsLog
@@ -145,7 +145,7 @@ if (Test-Path $bin) {
     "aot_selftest_exit=$LASTEXITCODE" | Add-Content $aotCanary
     "" | Add-Content $aotCanary
     "### AOT binary: canary vectors --verify" | Add-Content $aotCanary
-    & $bin canary vectors --verify (Join-Path $repo "docs/testing/canary-vectors.json") 2>&1 | Add-Content $aotCanary
+    & $bin canary vectors --verify (Join-Path $repo "tests/OccamMcp.Core.Tests/Canary/canary-vectors.json") 2>&1 | Add-Content $aotCanary
     "aot_vectors_exit=$LASTEXITCODE" | Add-Content $aotCanary
     "" | Add-Content $aotCanary
     "### AOT binary: canary smoke" | Add-Content $aotCanary

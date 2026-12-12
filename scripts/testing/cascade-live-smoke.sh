@@ -13,7 +13,7 @@ if [[ -z "$PLATFORM_LABEL" ]]; then
   esac
 fi
 
-OUT="${ROOT}/docs/testing/${PLATFORM_LABEL}"
+OUT="${ROOT}/artifacts/testing/${PLATFORM_LABEL}"
 mkdir -p "$OUT"
 export OCCAM_HOME="${OCCAM_HOME:-$ROOT}"
 export DOTNET_NOLOGO=1

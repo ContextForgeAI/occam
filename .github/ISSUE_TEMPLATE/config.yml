@@ -10,5 +10,5 @@ contact_links:
     url: https://github.com/ContextForgeAI/occam/blob/main/PROBE_PROTOCOL.md
     about: Threat model, verdict semantics and test vectors for the canary protocol.
   - name: Cross-platform verification evidence
-    url: https://github.com/ContextForgeAI/occam/blob/main/docs/testing/RESULTS.md
-    about: What is actually verified on which platform, with logs — check here before reporting a platform issue.
+    url: https://github.com/ContextForgeAI/occam/blob/main/docs/quality.md
+    about: Dated quality notes. Platform logs are no longer a public docs page.
