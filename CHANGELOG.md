@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ## [Unreleased]
 
+### Fixed
+
+- **Cascade and router escalation:** `occam` and `occam_transcode` share one terminal-failure predicate. `http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, and `response_too_large` no longer start the browser. The facade keeps the HTTP failure code when the browser fails generically.
+
 ### Added
 
 - **Listing records, pagination discovery & self-verification ([ADR-0020](docs/adr/0020-crawl-pagination-records.md)):**

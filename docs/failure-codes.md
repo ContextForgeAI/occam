@@ -59,7 +59,7 @@
 
 HTTP codes may appear as `http_<status>` (e.g. `http_418`).
 
-**Terminal HTTP status short-circuit:** a definitive `http_404` / `http_410` from the HTTP fetch is returned as-is under `backend_policy=http_then_browser` — occam does **not** escalate a "resource gone" status to the browser (a render cannot resurrect a missing page). You get the authoritative status and a `stop` action, not a masked `extraction_failed`.
+**Terminal HTTP short-circuit:** `http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, and `response_too_large` are returned as-is under `backend_policy=http_then_browser` and by the `occam` facade. Neither path escalates these codes to the browser. The facade keeps the HTTP failure code when a later browser attempt fails generically, so `dns_error` is not replaced by `extraction_failed`.
 
 **requires_login:** a hard login verdict requires direct access-control evidence: HTTP 401 or an
 authentication challenge, a redirect from the requested page to a login route, or blocking identity UI

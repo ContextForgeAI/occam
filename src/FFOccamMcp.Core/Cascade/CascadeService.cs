@@ -245,7 +245,18 @@ public sealed class CascadeService(ICascadeExtractBackend backend)
         }
 
         // --- 3. Browser fallback when HTTP did not produce a body ---
-        if (body is null)
+        var httpFailureDetail = steps.LastOrDefault(s => s.Kind == CascadeStepKind.HttpExtract)?.Detail;
+        if (body is null
+            && !string.IsNullOrWhiteSpace(httpFailureDetail)
+            && BrowserEscalationPolicy.IsTerminalHttpFailure(httpFailureDetail))
+        {
+            steps.Add(new CascadeStep(
+                CascadeStepKind.BrowserFallback,
+                CascadeStepStatus.Skipped,
+                0,
+                httpFailureDetail));
+        }
+        else if (body is null)
         {
             if (totalToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
             {
@@ -362,13 +373,16 @@ public sealed class CascadeService(ICascadeExtractBackend backend)
                 Omitted: omitted);
         }
 
-        var lastFail = steps.LastOrDefault(s =>
-            s.Kind is CascadeStepKind.HttpExtract or CascadeStepKind.BrowserFallback
+        var httpFail = steps.LastOrDefault(s =>
+            s.Kind == CascadeStepKind.HttpExtract
+            && s.Status is CascadeStepStatus.Failed or CascadeStepStatus.Omitted);
+        var browserFail = steps.LastOrDefault(s =>
+            s.Kind == CascadeStepKind.BrowserFallback
             && s.Status is CascadeStepStatus.Failed or CascadeStepStatus.Omitted);
 
         return Fail(
             url,
-            lastFail?.Detail ?? "extraction_failed",
+            BrowserEscalationPolicy.ChooseFailureCode(httpFail?.Detail, browserFail?.Detail),
             "cascade produced no usable extract.",
             mode,
             steps,
