@@ -36,7 +36,7 @@ Three policies apply to extract tools (`occam_transcode`, `occam_digest`, `occam
 
 Aliases: `http-then-browser` is accepted.
 
-`http_then_browser` and the `occam` facade do **not** escalate terminal HTTP failures (`http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, `response_too_large`) to the browser. The authoritative code is returned directly.
+`http_then_browser` and the `occam` facade do **not** escalate terminal HTTP failures (`http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, `response_too_large`) to the browser. The authoritative code is returned directly. Public reference pages also keep the HTTP result on both paths.
 
 If Playwright is missing, the host may downgrade browser requests to HTTP and add a warning.
 

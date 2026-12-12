@@ -24,6 +24,18 @@ internal static class CascadeEscalationUnitTests
         assert("escalation thin still escalates", BrowserEscalationPolicy.ShouldEscalateToBrowser("thin_extract"));
         assert("escalation challenge still escalates", BrowserEscalationPolicy.ShouldEscalateToBrowser("captcha_or_challenge"));
         assert(
+            "public reference wikipedia keeps http result",
+            BrowserEscalationPolicy.ShouldKeepHttpResult("https://en.wikipedia.org/wiki/JavaScript", "thin_extract"));
+        assert(
+            "public reference rfc-editor keeps http result",
+            BrowserEscalationPolicy.ShouldKeepHttpResult("https://www.rfc-editor.org/rfc/rfc9110.html", "extraction_failed"));
+        assert(
+            "ordinary host still escalates thin",
+            !BrowserEscalationPolicy.ShouldKeepHttpResult("https://example.com/", "thin_extract"));
+        assert(
+            "ordinary host keeps terminal dns_error",
+            BrowserEscalationPolicy.ShouldKeepHttpResult("https://example.com/", "dns_error"));
+        assert(
             "facade keeps http code when browser fails generically",
             BrowserEscalationPolicy.ChooseFailureCode("dns_error", "extraction_failed") == "dns_error");
         assert(
@@ -126,6 +138,15 @@ internal static class CascadeEscalationUnitTests
                 prefix + "thin",
                 expectBrowser: true,
                 wallBoundMs: 90_000,
+                expectedCode: null);
+
+            await AssertPair(
+                assert,
+                pipeline,
+                cascade,
+                "https://en.wikipedia.org/wiki/JavaScript",
+                expectBrowser: false,
+                wallBoundMs: 60_000,
                 expectedCode: null);
 
             Environment.SetEnvironmentVariable("OCCAM_ALLOW_PRIVATE_URLS", "0");

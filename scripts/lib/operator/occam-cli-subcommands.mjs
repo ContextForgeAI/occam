@@ -83,7 +83,7 @@ export const CLI_SUBCOMMANDS = [
   },
   {
     name: "smoke",
-    summary: "stdio MCP smoke — tools/list + occam_probe",
+    summary: "stdio MCP smoke — default profile tools/list + occam",
     delegate: "node",
     script: "hermes-smoke.mjs",
     registryId: "hermes-smoke",

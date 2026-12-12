@@ -144,8 +144,8 @@ export const COMMAND_REGISTRY = [
   },
   {
     id: "hermes-smoke",
-    summary: "stdio MCP smoke — initialize, tools/list, occam_probe",
-    usage: "node scripts/hermes-smoke.mjs",
+    summary: "stdio MCP smoke — default profile, tools/list, occam",
+    usage: "node scripts/hermes-smoke.mjs [--probe]",
     tier: "operator",
     path: "scripts/hermes-smoke.mjs",
     relatedEnv: ["OCCAM_HOME"],

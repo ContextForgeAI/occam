@@ -135,14 +135,9 @@ public sealed class OccamRouter
             return Finish(http);
         }
 
-        // Terminal HTTP failures cannot be repaired by a browser render (same resolver, same
-        // missing resource, same policy block). Shared with the cascade facade.
-        if (BrowserEscalationPolicy.IsTerminalHttpFailure(ResolveAttemptFailure(http), http.StatusCode))
-        {
-            return Finish(http);
-        }
-
-        if (DomainTierRegistry.IsPublicReferencePage(url))
+        // Terminal HTTP failures and public reference pages keep the HTTP result.
+        // Shared with the cascade facade.
+        if (BrowserEscalationPolicy.ShouldKeepHttpResult(url, ResolveAttemptFailure(http), http.StatusCode))
         {
             return Finish(http);
         }

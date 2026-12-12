@@ -4,8 +4,14 @@
  */
 import { buildMcpSnippet } from "./operator/mcp-snippet.mjs";
 
+if (process.argv.includes("--help") || process.argv.includes("-h")) {
+  console.log("usage: node print-mcp-snippet.mjs <OCCAM_HOME>");
+  console.log("Emit Cursor MCP JSON for a given OCCAM_HOME.");
+  process.exit(0);
+}
+
 const installDir = process.argv[2];
-if (!installDir) {
+if (!installDir || installDir.startsWith("-")) {
   console.error("usage: node print-mcp-snippet.mjs <OCCAM_HOME>");
   process.exit(2);
 }

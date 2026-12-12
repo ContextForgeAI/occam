@@ -55,7 +55,7 @@ Schemas / narratives: [tools-reference.md](tools-reference.md) · [tools/index.m
 
 ## Smoke note
 
-`occam smoke` (`hermes-smoke.mjs`) launches the **published** host with `OCCAM_PROFILE=full` and
-expects **18** core names (`occam` + `occam_*`). An older AOT binary without canary will fail —
-republish (`occam doctor` / refresh) after pulling. Counting only `occam_*` (excluding cascade
-`occam`) is wrong and historically produced a false **15**.
+`occam smoke` (`hermes-smoke.mjs`) launches the **published** host on the default profile, calls
+`occam`, and reports `ok` / `failure.code` plus the tool-list size. Pass `--probe` to keep the
+previous full-profile `occam_probe` check. An older AOT binary will fail — republish
+(`occam doctor` / refresh) after pulling.

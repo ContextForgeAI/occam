@@ -247,14 +247,13 @@ public sealed class CascadeService(ICascadeExtractBackend backend)
         // --- 3. Browser fallback when HTTP did not produce a body ---
         var httpFailureDetail = steps.LastOrDefault(s => s.Kind == CascadeStepKind.HttpExtract)?.Detail;
         if (body is null
-            && !string.IsNullOrWhiteSpace(httpFailureDetail)
-            && BrowserEscalationPolicy.IsTerminalHttpFailure(httpFailureDetail))
+            && BrowserEscalationPolicy.ShouldKeepHttpResult(url, httpFailureDetail))
         {
             steps.Add(new CascadeStep(
                 CascadeStepKind.BrowserFallback,
                 CascadeStepStatus.Skipped,
                 0,
-                httpFailureDetail));
+                string.IsNullOrWhiteSpace(httpFailureDetail) ? "public_reference" : httpFailureDetail));
         }
         else if (body is null)
         {

@@ -33,6 +33,15 @@ public static class BrowserEscalationPolicy
         !IsTerminalHttpFailure(failureCode, statusCode);
 
     /// <summary>
+    /// True when the HTTP result must be returned without starting the browser.
+    /// Terminal codes never escalate. Public reference pages keep the HTTP result because a
+    /// browser render adds seconds and does not improve fidelity.
+    /// </summary>
+    public static bool ShouldKeepHttpResult(string url, string? failureCode, int statusCode = 0) =>
+        IsTerminalHttpFailure(failureCode, statusCode)
+        || DomainTierRegistry.IsPublicReferencePage(url);
+
+    /// <summary>
     /// When the browser fails generically, keep the HTTP failure code so a typed HTTP result
     /// is not replaced by <c>extraction_failed</c>.
     /// </summary>

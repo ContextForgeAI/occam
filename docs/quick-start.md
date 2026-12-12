@@ -327,7 +327,7 @@ These are current public commands:
 ```bash
 occam status   # installed version and setup summary
 occam doctor   # runtime, browser, and web-safety checks
-occam smoke    # local MCP initialize, tools/list, and live probe
+occam smoke    # local MCP initialize, tools/list, and live occam call
 occam connect  # detect and connect supported applications
 occam update   # idempotent: no-op when already current; upgrades otherwise
 occam update --force  # reinstall latest even when versions match
