@@ -39,5 +39,3 @@ curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.3.0/scripts
 | Receipts and experimental tools | [receipts.md](receipts.md) |
 | What Occam will not do | [security.md](security.md) |
 | Dated comparison | [quality.md](quality.md) |
-
-Older chapters remain on disk until the next docs pass. They are not the front door. Per-tool chapters: [tools/index.md](tools/index.md).

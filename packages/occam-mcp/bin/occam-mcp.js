@@ -273,7 +273,7 @@ async function ensureBinary(rid) {
       console.error(
         "[ff-occam/mcp] npx / global install needs release assets for this version.\n" +
           "[ff-occam/mcp] Git clone / tarball: clone, set OCCAM_HOME, run ./scripts/occam-doctor.sh,\n" +
-          "[ff-occam/mcp] then wire MCP to scripts/launch-mcp-host.mjs (see docs/getting-started.md).\n" +
+          "[ff-occam/mcp] then wire MCP to scripts/launch-mcp-host.mjs (see docs/quick-start.md).\n" +
           "[ff-occam/mcp] Override download base with OCCAM_RELEASE_BASE_URL if needed.",
       );
     }

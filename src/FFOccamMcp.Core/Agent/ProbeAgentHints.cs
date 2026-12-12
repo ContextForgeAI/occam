@@ -175,7 +175,7 @@ public static class ProbeAgentHints
                 "configure_session_profile",
                 "If browser still returns captcha_or_challenge: operator exports cookies via "
                 + "`occam-session.mjs export-state`, then retry with session_profile + backend_policy=browser. "
-                + "See docs/guides/sessions.md.",
+                + "See docs/configuration.md#session-profiles.",
                 Parameter: "session_profile"));
         }
         else if (action is "skip_url" or "stop"

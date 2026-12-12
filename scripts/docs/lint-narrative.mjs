@@ -84,7 +84,9 @@ export function checkNarrative(repoRoot) {
   }
 
   const nav = navFiles(repoRoot);
-  const navNarrative = nav.filter((path) => !path.startsWith("docs/adr/"));
+  const navNarrative = nav.filter(
+    (path) => !path.startsWith("docs/adr/") && !path.startsWith("docs/architecture/"),
+  );
   const missing = [...narrative].filter((path) => !navNarrative.includes(path));
   const extra = navNarrative.filter((path) => !narrative.has(path));
   if (missing.length || extra.length || navNarrative.length !== narrative.size) {

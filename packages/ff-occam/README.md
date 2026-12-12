@@ -37,4 +37,4 @@ point at a local checkout and skip release download. Runtime `tools/list` is
 authoritative: the default `reader` profile exposes 11 tools; `full` exposes 18;
 opt-in flags can add more.
 
-See [docs/getting-started.md](../../docs/getting-started.md).
+See [docs/install.md](../../docs/install.md).

@@ -85,4 +85,4 @@ when it fits.
   regression.
 - npm remains an experimental RC channel, not the guarded GA install path;
   canonical installation uses GitHub Release archives plus the bootstrap. See
-  [roadmap.md](../roadmap.md).
+  [install.md](../install.md).

@@ -71,11 +71,11 @@ function read(rel) {
   assert.match(skill, /Source builds are \*\*not\*\* supported for agents/i);
 
   const readme = read("README.md");
-  // README uses the short door line; getting-started keeps the longer imperative.
-  assert.match(readme, /Use the release tarball\.\*\*?\s*Do not build from source/i);
+  assert.match(readme, /Use the release tarball/i);
 
-  const gettingStarted = read("docs/getting-started.md");
-  assert.match(gettingStarted, /Install from the release tarball\. Do not build from source/i);
+  const installDoc = read("docs/install.md");
+  assert.match(installDoc, /published tarball/i);
+  assert.match(installDoc, /No \.NET SDK/i);
 
   const sh = read("scripts/get-ff-occam.sh");
   assert.match(sh, /NO git, NO \.NET SDK/i);

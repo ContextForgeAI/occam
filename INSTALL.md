@@ -84,7 +84,7 @@ After install, `occam connect` / `occam doctor` resolve without a manual PATH ex
 
 **What install mutates:** install tree under `OCCAM_HOME`, `~/.occam/onboard.json`, signing key on first host start (`~/.occam/keys/`), host MCP configs (+ backups), Playwright cache. Removing the install directory alone does **not** remove all `~/.occam/` state or host configs; use the scoped `occam uninstall --dry-run` flow below.
 
-Human walkthrough: [docs/quick-start.md](docs/quick-start.md) · Host tiers: [docs/mcp-hosts.md](docs/mcp-hosts.md) · Safety: [docs/trust/installation-safety.md](docs/trust/installation-safety.md)
+Human walkthrough: [docs/quick-start.md](docs/quick-start.md) · Host tiers: [docs/quick-start.md](docs/quick-start.md) · Safety: [docs/security.md](docs/security.md)
 
 Optional env (compatibility — same on all platforms):
 
@@ -148,7 +148,7 @@ occam connect
 
 Statuses: **Ready**, **Almost ready** (restart the named app), **Action required** (trust/paste — not a broken install), **Not ready** (Occam itself failed to start).
 
-Safety: unmanaged `ff-occam` entries are left alone; configs are backed up; writes are atomic; CI does not mutate desktop configs by default. Details: [docs/mcp-hosts.md](docs/mcp-hosts.md).
+Safety: unmanaged `ff-occam` entries are left alone; configs are backed up; writes are atomic; CI does not mutate desktop configs by default. Details: [docs/quick-start.md](docs/quick-start.md).
 
 ---
 
@@ -202,7 +202,7 @@ occam uninstall --remove-cache --remove-state
 ```
 
 The command fails closed on relative, broad, symlinked, malformed, or ambiguous
-targets. Details: [installation safety](docs/trust/installation-safety.md#disconnect-and-uninstall).
+targets. Details: [security](docs/security.md).
 
 ---
 
@@ -297,8 +297,7 @@ are absent, so Occam does **not** ship a complete air-gap installer.
 ## More
 
 - [Quick Start](docs/quick-start.md)
-- [Getting started](docs/getting-started.md)
-- [MCP hosts / connect](docs/mcp-hosts.md)
+- [Install](docs/install.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [MCP_API_SPEC.md](MCP_API_SPEC.md)
 
