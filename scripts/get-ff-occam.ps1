@@ -9,11 +9,11 @@
   Quiet by default. Set OCCAM_VERBOSE=1 for doctor/smoke internals.
 
 .EXAMPLE
-  irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.3.0/scripts/get-ff-occam.ps1 | iex
+  irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
 
 .EXAMPLE
   $env:OCCAM_SETUP='manual'
-  irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.3.0/scripts/get-ff-occam.ps1 | iex
+  irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
 #>
 $ErrorActionPreference = "Stop"
 
@@ -51,7 +51,7 @@ function Resolve-PublishedRid([string]$Os = "Windows_NT", [string]$Architecture 
   throw "no public Occam release for $Os/$Architecture (published RIDs: win-x64, linux-x64, osx-arm64)"
 }
 
-$Version = if ($env:OCCAM_VERSION) { $env:OCCAM_VERSION } else { "1.3.0" }
+$Version = if ($env:OCCAM_VERSION) { $env:OCCAM_VERSION } else { "1.4.0" }
 $Rid = if ($env:OCCAM_RID) { $env:OCCAM_RID } else { Resolve-PublishedRid }
 Assert-PublishedRid $Rid
 $InstallDir = if ($env:OCCAM_INSTALL_DIR) { $env:OCCAM_INSTALL_DIR } else {
@@ -107,7 +107,7 @@ function Test-NodeVersion {
 Node.js $MinNodeMajor+ is required to install Occam (node not found on PATH).
 
 Install Node 20+ from https://nodejs.org/, then re-run:
-  irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.3.0/scripts/get-ff-occam.ps1 | iex
+  irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
 
 No .NET SDK is required for this release install path.
 "@

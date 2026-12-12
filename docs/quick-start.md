@@ -23,13 +23,13 @@ Use the release tarball. You need Node.js 20 or newer, and you do not need a .NE
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.3.0/scripts/get-ff-occam.ps1 | iex
+irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
 ```
 
 Linux x64 / macOS Apple Silicon:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.3.0/scripts/get-ff-occam.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.sh | bash
 ```
 
 ## Connect

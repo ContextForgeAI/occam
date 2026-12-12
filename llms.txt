@@ -21,7 +21,7 @@ Do not call `occam_transcode` unless the live tool list contains it (`researcher
 - Security: [docs/security.md](docs/security.md)
 - Contract: [MCP_API_SPEC.md](MCP_API_SPEC.md)
 
-`npx ff-occam@1.3.0` is experimental and does not install the `occam` CLI.
+`npx ff-occam@1.4.0` is experimental and does not install the `occam` CLI.
 
 ## Family index
 

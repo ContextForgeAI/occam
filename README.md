@@ -27,16 +27,16 @@ Use the release tarball. You need Node.js 20 or newer, and you do not need a .NE
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.3.0/scripts/get-ff-occam.ps1 | iex
+irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
 ```
 
 Linux x64 / macOS Apple Silicon:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.3.0/scripts/get-ff-occam.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.sh | bash
 ```
 
-`npx ff-occam@1.3.0` is experimental. It starts the MCP host only. It does not install the `occam` command. Full rules: [INSTALL.md](INSTALL.md).
+`npx ff-occam@1.4.0` is experimental. It starts the MCP host only. It does not install the `occam` command. Full rules: [INSTALL.md](INSTALL.md).
 
 ## Connect
 

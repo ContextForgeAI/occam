@@ -5,7 +5,7 @@ description: >-
   On ok:false the page is unknown — never substitute model memory.
 license: AGPL-3.0-or-later
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
   homepage: https://www.npmjs.com/package/ff-occam
   mcp_package: "ff-occam"
 ---
