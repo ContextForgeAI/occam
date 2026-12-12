@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Fixed
 
+- **`occam read`:** calls the `occam` facade on the default profile. `--focus` maps to `task`; `--max-tokens` maps to `budget`. `--backend`, `--fit`, and `--no-fit` print one line that they need `OCCAM_PROFILE=researcher` or `full` and exit 2.
 - **`occam smoke`:** verifies the default profile by calling `occam`, and reports `ok` / `failure.code` plus the tool-list size. The previous `occam_probe` check remains behind `--probe`.
 - **CLI `--help`:** `occam snippet --help` and other subcommands treat `--help` / `-h` as help instead of an `OCCAM_HOME` path.
 - **Public reference escalation:** the do-not-escalate rule lives in `BrowserEscalationPolicy`, so `occam` and `occam_transcode` keep the HTTP result for those pages.

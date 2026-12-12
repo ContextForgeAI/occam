@@ -15,7 +15,7 @@ sample folder would create a second thing to keep in sync:
 
 ```bash
 occam read https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Functions \
-  --focus "function scope closures" --fit --max-tokens 800
+  --focus "function scope closures" --max-tokens 800
 ```
 
 Recorded runs with prompts, settings, hashes and omissions live in

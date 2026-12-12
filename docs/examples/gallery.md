@@ -36,13 +36,16 @@ conditions, and source links. Tell me if relevant content was omitted.
 
 Settings used in the capture: `fit_markdown:true`,
 `focus_query:"function scope closures"`, `max_tokens:800`,
-`backend_policy:http`. Reproduce from
-[settings.json](golden-workflows/understand-instruction/settings.json)
-or:
+`backend_policy:http`. The default-profile command maps `--focus` to `task`
+and `--max-tokens` to `budget`:
 
 ```bash
-occam read https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Functions --focus "function scope closures" --fit --max-tokens 800
+occam read https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Functions --focus "function scope closures" --max-tokens 800
 ```
+
+`--backend` and `--fit` need `OCCAM_PROFILE=researcher` or `full`. The recorded
+settings remain in
+[settings.json](golden-workflows/understand-instruction/settings.json).
 
 If the result is incomplete, raise the budget or follow `suggestedMinTokens`.
 Do not invent omitted steps.

@@ -150,7 +150,7 @@ export const CLI_SUBCOMMANDS = [
   },
   {
     name: "read",
-    summary: "Read one live URL as Markdown (occam_transcode)",
+    summary: "Read one live URL as Markdown (occam facade, default profile)",
     delegate: "node",
     script: "occam-read.mjs",
     registryId: "occam-read",
