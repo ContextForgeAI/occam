@@ -8,6 +8,8 @@
  * @param {string} ipString - IP address string (IPv4 or IPv6)
  * @returns {boolean} true if private, false otherwise
  */
+import { EventEmitter } from "node:events";
+
 export function isPrivateIp(ipString) {
   if (!ipString) return false;
   
@@ -266,11 +268,104 @@ function setCachedPin(bucket, hostLower, records, now, ttlMs) {
   });
 }
 
+/**
+ * Per-origin dispatcher: reuse an idle keep-alive client before opening another,
+ * up to `limit` connections. pipelining is left at the Client default of 1.
+ */
+function createIdleReuseDispatcher(Client, origin, opts, limit) {
+  const clients = [];
+  const inflight = new Map();
+
+  const make = () => {
+    const client = new Client(origin, { ...opts, pipelining: 1 });
+    inflight.set(client, 0);
+    clients.push(client);
+    client.on("drain", (...args) => pool.emit("drain", ...args));
+    client.on("connect", (...args) => pool.emit("connect", ...args));
+    client.on("disconnect", (...args) => pool.emit("disconnect", ...args));
+    client.on("connectionError", (...args) => pool.emit("connectionError", ...args));
+    return client;
+  };
+
+  const pick = () => {
+    for (let i = clients.length - 1; i >= 0; i -= 1) {
+      const client = clients[i];
+      if (client.destroyed || client.closed) {
+        clients.splice(i, 1);
+        inflight.delete(client);
+      }
+    }
+    for (const client of clients) {
+      if ((inflight.get(client) ?? 0) === 0) {
+        return client;
+      }
+    }
+    if (clients.length < limit) {
+      return make();
+    }
+    let best = clients[0];
+    for (const client of clients) {
+      if ((inflight.get(client) ?? 0) < (inflight.get(best) ?? 0)) {
+        best = client;
+      }
+    }
+    return best;
+  };
+
+  const pool = new EventEmitter();
+  Object.assign(pool, {
+    destroyed: false,
+    closed: false,
+    dispatch(options, handler) {
+      const client = pick();
+      inflight.set(client, (inflight.get(client) ?? 0) + 1);
+      let settled = false;
+      const done = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        inflight.set(client, Math.max(0, (inflight.get(client) ?? 1) - 1));
+      };
+      const wrapped = new Proxy(handler, {
+        get(target, prop, receiver) {
+          const value = Reflect.get(target, prop, receiver);
+          if (typeof value !== "function") {
+            return value;
+          }
+          if (prop === "onComplete" || prop === "onError" || prop === "onUpgrade") {
+            return (...args) => {
+              done();
+              return value.apply(target, args);
+            };
+          }
+          return (...args) => value.apply(target, args);
+        },
+      });
+      try {
+        return client.dispatch(options, wrapped);
+      } catch (err) {
+        done();
+        throw err;
+      }
+    },
+    close() {
+      pool.closed = true;
+      return Promise.all(clients.map((client) => client.close()));
+    },
+    destroy(err) {
+      pool.destroyed = true;
+      return Promise.all(clients.map((client) => client.destroy(err)));
+    },
+  });
+  return pool;
+}
+
 async function ensurePoolAgent(bucket, allowPrivate, ttlMs) {
   if (bucket.agent) {
     return bucket.agent;
   }
-  const { Agent } = await import("undici");
+  const { Agent, Client } = await import("undici");
   const respond = (set, options, callback) =>
     options && options.all
       ? callback(null, set)
@@ -298,10 +393,13 @@ async function ensurePoolAgent(bucket, allowPrivate, ttlMs) {
   bucket.agent = new Agent({
     keepAliveTimeout: 30_000,
     keepAliveMaxTimeout: 60_000,
-    // Single keep-alive connection per origin: http-daemon serializes /extract, and connections=1
-    // ensures same-host 3xx redirects reuse the existing TCP+TLS socket instead of opening a second one.
-    connections: 1,
+    // Up to 4 keep-alive connections per origin so concurrent daemon fetches can proceed.
+    // pipelining stays 1. The factory reuses an idle socket, including same-host redirects
+    // after the previous response releases the socket, instead of opening another while one is idle.
+    connections: 4,
+    pipelining: 1,
     connect: { lookup: pooledLookup },
+    factory: (origin, opts) => createIdleReuseDispatcher(Client, origin, opts, 4),
   });
   return bucket.agent;
 }

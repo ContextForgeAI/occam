@@ -460,7 +460,11 @@ internal static class HttpDaemonClient
             }
 
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(timeoutMs);
+            // The 35 s extract budget covers this request's own fetch + CPU. CPU-section queue wait
+            // is reported as timings.cpu_queue and must not consume that budget, so the daemon wait
+            // is the extract timeout plus one extra extract budget for queueing behind other CPU work.
+            // A timeout is returned only when the extended wait expires; queue wait itself is not a timeout.
+            cts.CancelAfter(timeoutMs + timeoutMs);
 
             var request = new HttpDaemonExtractRequest
             {

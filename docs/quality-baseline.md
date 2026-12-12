@@ -55,6 +55,9 @@ Both are intentional; do not merge without updating both consumers.
 
 ## Cross-project benchmark
 
+On the WRB corpus (48 URLs, 3 interleaved reps, Windows, 2026-12-12) Occam's HTTP-path median latency is on par with DonSeTch; p90 is ~1.7× slower.
+
+
 The maintainer harness can run the external Web Research Benchmark (WRB) with
 an Occam adapter at a pinned upstream revision:
 

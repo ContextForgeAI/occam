@@ -37,6 +37,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Changed
 
+- **HTTP daemon concurrency:** network fetch (redirects, body read, caps) runs concurrently with a bound of 8 in-flight fetches; DOM/Readability/Turndown stays serialized. CPU-section wait is reported as `timings.worker.cpu_queue` when `OCCAM_TIMINGS=1`. The daemon wait is the extract timeout plus one extra extract budget so CPU queue wait does not by itself become `timeout`. Per-origin keep-alive connections rise from 1 to 4 with pipelining 1; DNS pin cache, SSRF checks, and `allowPrivate` isolation are unchanged. Parallel `occam_digest` uses the HTTP daemon when it is available and keeps one-shot spawn as the fallback; same-host grouping stays serial.
 - **Power pivot (A→B + evidence-2 + B2):** product north star is local acquisition power, not
   proof-of-read. Slim default **`reader` = 6 tools** (`client_capabilities`, `occam`, `search`,
   `digest`, `map`, `crawl`). `occam_transcode` / `probe` / `extract_knowledge` move to **`researcher`+**.

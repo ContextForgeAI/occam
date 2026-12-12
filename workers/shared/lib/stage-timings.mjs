@@ -102,6 +102,7 @@ const STAGE_KEYS = [
   "readability",
   "turndown",
   "postprocess",
+  "cpu_queue",
 ];
 
 /**

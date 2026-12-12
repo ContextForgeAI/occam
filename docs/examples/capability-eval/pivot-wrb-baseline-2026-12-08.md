@@ -64,6 +64,10 @@ Do not claim Chrome always clears DataDome. WRB fetch without forcing `msedge` m
 
 [ADR-0019](../../adr/0019-crawl-default-promote.md) **Accepted**: `occam_crawl` in core + default `reader` (6 tools). WRB crawl arm maps to real `occam_crawl` (not `occam_map` proxy). Full crawl WRB arm not re-scored in this note.
 
+## HTTP-path latency note (2026-12-12)
+
+On the WRB corpus (48 URLs, 3 interleaved reps, Windows, 2026-12-12) Occam's HTTP-path median latency is on par with DonSeTch; p90 is ~1.7× slower.
+
 ## Notes
 
 - Search/crawl WRB arms not measured in the fetch scorecard above.

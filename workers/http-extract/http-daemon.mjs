@@ -56,14 +56,8 @@ function noteRunResult(result, forceRecycle) {
   }
 }
 
-/** Serializes /extract — JSDOM extract is not safe for concurrent runs in one process. */
-let extractChain = Promise.resolve();
-
-function enqueueExtract(work) {
-  const run = extractChain.then(work, work);
-  extractChain = run.catch(() => {});
-  return run;
-}
+// Network fetch runs concurrently inside runHttpExtract (bounded there).
+// DOM/Readability/Turndown stays serialized inside the worker CPU section.
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -97,21 +91,19 @@ const server = http.createServer(async (req, res) => {
       }
       const overlayStrict = body.playbook_overlay_strict === true;
 
-      const result = await enqueueExtract(async () => {
-        const headersFile =
-          body.headers_file
-          ?? process.env.OCCAM_REQUEST_HEADERS_FILE
-          ?? null;
+      const headersFile =
+        body.headers_file
+        ?? process.env.OCCAM_REQUEST_HEADERS_FILE
+        ?? null;
 
-        return runWithOverlay(overlaySeed, overlayStrict, () =>
-          runHttpExtract({
-            url,
-            headersFile,
-            htmlFile: body.html_file ?? null,
-            finalUrl: body.final_url ?? null,
-            features: body.features ?? null,
-          }));
-      });
+      const result = await runWithOverlay(overlaySeed, overlayStrict, () =>
+        runHttpExtract({
+          url,
+          headersFile,
+          htmlFile: body.html_file ?? null,
+          finalUrl: body.final_url ?? null,
+          features: body.features ?? null,
+        }));
 
       noteRunResult(result, body.force_recycle === true);
       sendJson(res, 200, result);

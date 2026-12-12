@@ -45,6 +45,55 @@ import {
   trySourceAdapter,
 } from "../../shared/lib/source-adapter.mjs";
 
+const HTTP_FETCH_CONCURRENCY = 8;
+let httpFetchActive = 0;
+/** @type {Array<() => void>} */
+const httpFetchWaiters = [];
+
+async function acquireHttpFetchSlot() {
+  if (httpFetchActive >= HTTP_FETCH_CONCURRENCY) {
+    await new Promise((resolve) => httpFetchWaiters.push(resolve));
+    return;
+  }
+  httpFetchActive += 1;
+}
+
+function releaseHttpFetchSlot() {
+  const next = httpFetchWaiters.shift();
+  if (next) {
+    next();
+    return;
+  }
+  httpFetchActive = Math.max(0, httpFetchActive - 1);
+}
+
+let cpuTail = Promise.resolve();
+
+/**
+ * Serialize JSDOM/Readability/Turndown. Wait time is recorded as stage.cpu_queue
+ * and is not treated as a fetch timeout.
+ * @template T
+ * @param {Record<string, number>} stage
+ * @param {() => T | Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+async function withCpuSection(stage, fn) {
+  const queuedAt = performance.now();
+  let release;
+  const done = new Promise((resolve) => {
+    release = resolve;
+  });
+  const prev = cpuTail;
+  cpuTail = prev.then(() => done, () => done);
+  await prev.then(() => {}, () => {});
+  stage.cpu_queue = (stage.cpu_queue ?? 0) + (performance.now() - queuedAt);
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
 /** True when the given OCCAM feature is active for this run. */
 function featureActive(features, name) {
   const raw = features ?? process.env.OCCAM_FEATURES ?? "";
@@ -153,6 +202,14 @@ async function runHttpExtractCore(options) {
   const maxResponseBytes = resolveMaxResponseBytes();
   /** @type {import('undici').Agent | undefined} */
   let pinnedDispatcher;
+  let fetchSlotHeld = false;
+  const releaseFetchIfHeld = () => {
+    if (!fetchSlotHeld) {
+      return;
+    }
+    fetchSlotHeld = false;
+    releaseHttpFetchSlot();
+  };
 
   try {
     let html;
@@ -167,6 +224,8 @@ async function runHttpExtractCore(options) {
       sizeMeta.bytesRead = Buffer.byteLength(html, "utf8");
       fetchDoneAt = performance.now(); // cached HTML: no network leg
     } else {
+      await acquireHttpFetchSlot();
+      fetchSlotHeld = true;
       requestHeaders = await readRequestHeadersFile(options.headersFile ?? undefined);
       if (shouldTrySourceAdapterFirst(url)) {
         sourceAdapterAttempted = true;
@@ -244,7 +303,9 @@ async function runHttpExtractCore(options) {
       // PDF path: read as binary and extract text (Readability cannot parse PDF). One-way (the
       // body stream is consumed), so only commit when confident; always returns a result.
       if (shouldTryPdf(responseContentType, response.url)) {
-        return await extractPdfResponse(response, url, started, responseContentType, options.features);
+        const pdfResult = await extractPdfResponse(response, url, started, responseContentType, options.features);
+        releaseFetchIfHeld();
+        return pdfResult;
       }
 
       const bodyStarted = performance.now();
@@ -358,12 +419,14 @@ async function runHttpExtractCore(options) {
       }
     }
 
+    releaseFetchIfHeld();
+
     // Opt-in feed codec: feeds are XML or JSON Feed, not articles. When json_feed is requested and
     // the body looks like a feed we parse it directly and short-circuit (Readability would fail on
     // XML). Additive: without the flag, or for non-feed bodies, extraction proceeds as before.
     const wantFeed = featureActive(options.features, "json_feed");
     if (wantFeed && looksLikeFeed(responseContentType, html)) {
-      const feed = parseFeedBody(html, finalUrl, responseContentType);
+      const feed = await withCpuSection(stage, () => parseFeedBody(html, finalUrl, responseContentType));
       if (feed) {
         const markdown = renderFeedMarkdown(feed);
         return await runPlugins({
@@ -398,7 +461,7 @@ async function runHttpExtractCore(options) {
 
     const wantBlocks = featureActive(options.features, "json_blocks");
     const wantTables = featureActive(options.features, "json_tables");
-    const extracted = extractHtmlToMarkdown(html, finalUrl, url, wantBlocks, wantTables);
+    const extracted = await withCpuSection(stage, () => extractHtmlToMarkdown(html, finalUrl, url, wantBlocks, wantTables));
     if (extracted.stageTimings) {
       addStage("dom_parse", extracted.stageTimings.dom_parse);
       addStage("readability", extracted.stageTimings.readability);
@@ -481,6 +544,7 @@ async function runHttpExtractCore(options) {
       latency_ms: Math.round(performance.now() - started),
     };
   } finally {
+    releaseFetchIfHeld();
     // Shared pooled pinned dispatcher stays alive across requests in http-daemon.mjs;
     // one-shot extract.mjs tears it down on process exit via closeSharedPinnedDispatchers().
   }
