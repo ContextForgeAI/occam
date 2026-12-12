@@ -62,6 +62,7 @@ export function rejectIfContentLengthExceeds(response, maxBytes) {
   }
 
   if (contentLength > maxBytes) {
+    response.body?.cancel?.().catch(() => {});
     throw new ResponseTooLargeError(contentLength, maxBytes);
   }
 }

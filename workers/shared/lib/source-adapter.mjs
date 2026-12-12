@@ -4,7 +4,7 @@ import { addTableRule } from "./turndown-table-rule.mjs";
 import { getDefaultFetchHeaders } from "./default-fetch-headers.mjs";
 import { EgressProxyError, egressFetch } from "./egress-proxy.mjs";
 import { loadSeedForUrl } from "./playbook-seed.mjs";
-import { pinnedDispatcherForUrl, SsrfBlockedError } from "./private-ip.mjs";
+import { getPooledPinnedDispatcher, SsrfBlockedError } from "./private-ip.mjs";
 import { readResponseBodyForExtract } from "./response-body-cap.mjs";
 import { buildStageTimings, createFetchTimingCollector } from "./stage-timings.mjs";
 
@@ -442,7 +442,7 @@ async function fetchPinned(url, init, consume, stage = null) {
   const collector = stage ? createFetchTimingCollector() : null;
   try {
     const tDns = performance.now();
-    dispatcher = await pinnedDispatcherForUrl(url);
+    dispatcher = await getPooledPinnedDispatcher(url);
     addStageMs(stage, "dns", performance.now() - tDns);
     const tFetch = performance.now();
     const response = await egressFetch(url, {
@@ -458,7 +458,6 @@ async function fetchPinned(url, init, consume, stage = null) {
     return await consume(response);
   } finally {
     collector?.dispose();
-    await dispatcher?.destroy().catch(() => {});
   }
 }
 
@@ -681,7 +680,7 @@ export async function trySourceAdapter({
   const collector = createFetchTimingCollector();
   try {
     const tDns = performance.now();
-    dispatcher = await pinnedDispatcherForUrl(resolved.sourceUrl);
+    dispatcher = await getPooledPinnedDispatcher(resolved.sourceUrl);
     addStageMs(stage, "dns", performance.now() - tDns);
     const tFetch = performance.now();
     const response = await egressFetch(resolved.sourceUrl, {
@@ -735,6 +734,5 @@ export async function trySourceAdapter({
     return null;
   } finally {
     collector.dispose();
-    await dispatcher?.destroy().catch(() => {});
   }
 }

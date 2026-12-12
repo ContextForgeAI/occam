@@ -63,6 +63,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 - **Focus/digest honesty (Wave 4):** `focus.nextStep` / `completeness.nextStep` on weak/miss/
   incomplete/partial; `agentHints.suggestedNext` + decisions (`raise_max_tokens`, `refine_focus`,
   `disable_fit_markdown`); digest always warns that `combined` is a per-URL merge, not LLM synthesis.
+- **HTTP worker connection pooling with DNS pinning preserved (E1):** `http-extract` and
+  `source-adapter` now share a long-lived `undici.Agent` keep-alive pool (`keepAliveTimeout` 30 s,
+  `connections` 1 per origin so same-host 3xx redirects also reuse the TCP+TLS socket) backed by a
+  host-aware, TTL-bounded (30 s) DNS pin cache isolated between default (SSRF-enforced) and
+  `OCCAM_ALLOW_PRIVATE_URLS=1` modes; one-shot `extract.mjs` tears down the pool on exit.
 
 ### Fixed
 

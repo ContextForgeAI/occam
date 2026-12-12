@@ -25,7 +25,7 @@ import {
   resolveMaxResponseBytes,
   ResponseTooLargeError,
 } from "../../shared/lib/response-body-cap.mjs";
-import { isPrivateIp, isPrivateUrlBlocked, shouldSkipPrivateIpCheck, resolveAndValidateHost, createPinnedDispatcher, pinnedDispatcherForUrl } from "../../shared/lib/private-ip.mjs";
+import { isPrivateIp, isPrivateUrlBlocked, getPooledPinnedDispatcher } from "../../shared/lib/private-ip.mjs";
 import { classifyPinSetupError } from "./pin-error-classifier.mjs";
 import { buildStageTimings, createFetchTimingCollector } from "./stage-timings.mjs";
 import { runPlugins } from "../../shared/lib/plugins-runner.mjs";
@@ -181,15 +181,11 @@ async function runHttpExtractCore(options) {
         }
       }
 
-      // SSRF / DNS-rebinding protection: resolve the host across BOTH families and pin the connection to the
-      // resolved IPs so a re-resolve can't rebind to an internal target. Pinning ALWAYS happens;
-      // OCCAM_ALLOW_PRIVATE_URLS=1 only relaxes the private-IP rejection (local testing) — it does not turn
-      // pinning off, so the pinned path is the same one every default user (and the CI gate) runs.
+      // SSRF / DNS-rebinding protection: resolve the host across BOTH families and pin connections
+      // in a shared keep-alive Agent (isolated by allowPrivate policy) so repeated requests and
+      // same-host redirects reuse TCP+TLS sockets without weakening DNS-rebinding protection.
       try {
-        const allowPrivate = shouldSkipPrivateIpCheck();
-        const pinnedHost = new URL(url).hostname;
-        const records = await resolveAndValidateHost(pinnedHost, { allowPrivate });
-        pinnedDispatcher = await createPinnedDispatcher(pinnedHost, records, { allowPrivate });
+        pinnedDispatcher = await getPooledPinnedDispatcher(url);
         addStage("dns", performance.now() - started);
       } catch (error) {
         const classified = classifyPinSetupError(error);
@@ -305,7 +301,7 @@ async function runHttpExtractCore(options) {
         let refreshDispatcher;
         const refreshDnsStarted = performance.now();
         try {
-          refreshDispatcher = await pinnedDispatcherForUrl(refreshTarget);
+          refreshDispatcher = await getPooledPinnedDispatcher(refreshTarget);
           addStage("dns", performance.now() - refreshDnsStarted);
         } catch (error) {
           const classified = classifyPinSetupError(error);
@@ -337,6 +333,7 @@ async function runHttpExtractCore(options) {
           addStage("ttfb", net.ttfb);
         }
         if (!refreshResponse.ok) {
+          await refreshResponse.body?.cancel().catch(() => {});
           break;
         }
 
@@ -484,19 +481,8 @@ async function runHttpExtractCore(options) {
       latency_ms: Math.round(performance.now() - started),
     };
   } finally {
-    // Release the pinned connection pool (matters in the long-lived http daemon).
-    //
-    // destroy(), NOT close(): undici's close() waits for in-flight requests to COMPLETE, and the early
-    // returns above (notably `!response.ok`) deliberately never read the response body. An unread body
-    // means the request never completes, so close() never resolves — and because the only other thing on
-    // the loop is AbortSignal.timeout's UNREF'd timer, node then exits 13 ("Unfinished Top-Level Await")
-    // having printed no JSON at all: the host saw `workers_unavailable` + "run doctor" for a plain 404.
-    // (Reproduced on Node 20 with MDN's 404: close() hung; body-cancelled or body-read → closed in ms.
-    // A tiny body like nginx's 404 is already fully buffered, so it completed and masked this.)
-    // Everything we return is materialized in memory by now, so aborting the pool is safe.
-    if (pinnedDispatcher) {
-      await pinnedDispatcher.destroy().catch(() => {});
-    }
+    // Shared pooled pinned dispatcher stays alive across requests in http-daemon.mjs;
+    // one-shot extract.mjs tears it down on process exit via closeSharedPinnedDispatchers().
   }
 }
 
@@ -579,6 +565,7 @@ async function extractPdfResponse(response, requestedUrl, started, contentType, 
 
   const lenHeader = Number(response.headers.get("content-length") ?? "0");
   if (Number.isFinite(lenHeader) && lenHeader > maxPdfBytes) {
+    await response.body?.cancel().catch(() => {});
     return {
       ok: false,
       backend: "pdf",

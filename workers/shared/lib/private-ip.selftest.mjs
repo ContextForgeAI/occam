@@ -1,6 +1,16 @@
 // Self-test for the SSRF / private-IP guard. Run: node workers/shared/lib/private-ip.selftest.mjs
 // Wired (non-fatal) into occam-doctor. Focus: the both-families + pinning hardening.
-import { isPrivateIp, resolveAndValidateHost, createPinnedDispatcher, createPinnedLookup, pinnedDispatcherForUrl, SsrfBlockedError } from "./private-ip.mjs";
+import http from "node:http";
+import {
+  isPrivateIp,
+  resolveAndValidateHost,
+  createPinnedDispatcher,
+  createPinnedLookup,
+  pinnedDispatcherForUrl,
+  getPooledPinnedDispatcher,
+  closeSharedPinnedDispatchers,
+  SsrfBlockedError,
+} from "./private-ip.mjs";
 
 let failures = 0;
 function check(name, cond) {
@@ -92,8 +102,77 @@ await allowedDispatcher?.close?.().catch(() => {});
 if (priorAllow === undefined) delete process.env.OCCAM_ALLOW_PRIVATE_URLS;
 else process.env.OCCAM_ALLOW_PRIVATE_URLS = priorAllow;
 
+// E1 pooled pinned dispatcher: SSRF blocks, allowPrivate isolation, and real TCP keep-alive socket reuse.
+{
+  let pooledPrivateBlocked = null;
+  try {
+    await getPooledPinnedDispatcher("http://169.254.169.254/latest/meta-data/", { allowPrivate: false });
+  } catch (e) {
+    pooledPrivateBlocked = e;
+  }
+  check("getPooledPinnedDispatcher blocks private IPv4 (default policy)", pooledPrivateBlocked instanceof SsrfBlockedError && pooledPrivateBlocked.failure === "private_ip_blocked");
+
+  let pooledMappedBlocked = null;
+  try {
+    await getPooledPinnedDispatcher("http://[::ffff:127.0.0.1]/", { allowPrivate: false });
+  } catch (e) {
+    pooledMappedBlocked = e;
+  }
+  check("getPooledPinnedDispatcher blocks IPv4-mapped loopback", pooledMappedBlocked instanceof SsrfBlockedError && pooledMappedBlocked.failure === "private_ip_blocked");
+
+  // Real keep-alive TCP socket reuse over local HTTP server (allowPrivate: true).
+  let tcpConnections = 0;
+  let httpRequests = 0;
+  const server = http.createServer((req, res) => {
+    httpRequests += 1;
+    if (req.url === "/redirect") {
+      res.writeHead(301, { Location: "/target", "Content-Length": "0" });
+      res.end();
+      return;
+    }
+    const body = `ok-${httpRequests}`;
+    res.writeHead(200, { "Content-Type": "text/plain", "Content-Length": Buffer.byteLength(body) });
+    res.end(body);
+  });
+  server.on("connection", () => { tcpConnections += 1; });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    const d1 = await getPooledPinnedDispatcher(baseUrl, { allowPrivate: true });
+    const d2 = await getPooledPinnedDispatcher(baseUrl, { allowPrivate: true });
+    check("getPooledPinnedDispatcher returns the same shared Agent for repeated calls", d1 === d2);
+
+    const r1 = await fetch(`${baseUrl}/a`, { dispatcher: d1 });
+    await r1.text();
+    const r2 = await fetch(`${baseUrl}/b`, { dispatcher: d2 });
+    await r2.text();
+    const r3 = await fetch(`${baseUrl}/redirect`, { dispatcher: d2 });
+    await r3.text();
+    check("pooled pinned dispatcher served 4 HTTP hops across 3 fetches", httpRequests === 4);
+    check("pooled pinned dispatcher reused a single TCP keep-alive socket", tcpConnections === 1);
+
+    // Isolation: after 127.0.0.1 was pinned in allowPrivate=true, default allowPrivate=false MUST still reject it!
+    let leaked = false;
+    try {
+      await getPooledPinnedDispatcher(baseUrl, { allowPrivate: false });
+      leaked = true;
+    } catch (e) {
+      check("allowPrivate=true pin does NOT leak into default public pool", e instanceof SsrfBlockedError && e.failure === "private_ip_blocked");
+    }
+    if (leaked) {
+      check("allowPrivate=true pin does NOT leak into default public pool", false);
+    }
+  } finally {
+    await closeSharedPinnedDispatchers();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
 if (failures > 0) {
   console.error(`private-ip selftest: ${failures} failure(s)`);
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  console.log("private-ip selftest: all checks passed");
 }
-console.log("private-ip selftest: all checks passed");
