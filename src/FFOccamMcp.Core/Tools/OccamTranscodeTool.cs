@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -89,6 +90,8 @@ public sealed class OccamTranscodeTool(
             cancellationToken = deadlineCts.Token;
         }
 
+        var toolStarted = Stopwatch.GetTimestamp();
+        HttpDaemonHost.LogTiming("transcode_tool_enter", $"url={url}");
         if (!sourceHandles.TryBind(url, out var boundUrl, out var bindCode, out var bindMessage))
         {
             return SerializeFailure(url, bindCode!, bindMessage!);
@@ -217,6 +220,7 @@ public sealed class OccamTranscodeTool(
         // exists and is non-trivial, otherwise fall back to normal extraction of the requested URL.
         // The http→browser cascade (thin/challenge escalation, terminal-http shortcut, recovery log,
         // browserProvisioned carry) lives entirely in the router now (B1) — the tool just dispatches.
+        var toolPrePipelineMs = ElapsedMs(toolStarted);
         TranscodeOutcome result;
         var servedLlmsTxt = false;
         if (prefer_llms_txt && TryBuildLlmsTxtUrl(url, out var llmsTxtUrl))
@@ -248,8 +252,11 @@ public sealed class OccamTranscodeTool(
                 result,
                 options.SessionProfile,
                 ReceiptsPolicy.Enabled() ? receiptSigner : null,
-                recovery);
+                recovery,
+                toolPrePipelineMs);
         }
+
+        var postPipelineStarted = Stopwatch.GetTimestamp();
 
         // AF-6: differential response
         bool? unchanged = null;
@@ -361,6 +368,8 @@ public sealed class OccamTranscodeTool(
         // Whole-response conditional / delta economy: omit large sidecars when the body is intentionally
         // empty. unchanged:true is a minimal envelope; delta_only keeps only diff + verification metadata.
         var omitHeavySidecars = unchanged == true || deltaPrimary;
+        var toolPostCompileMs = ElapsedMs(postPipelineStarted);
+        var receiptStarted = Stopwatch.GetTimestamp();
         OccamTranscodeReceiptInfo? receipt;
         if (unchanged == true)
         {
@@ -393,7 +402,9 @@ public sealed class OccamTranscodeTool(
                 ReceiptsPolicy.Enabled() ? timeAnchorService : null,
                 emitCapsule: emit_capsule);
         }
+        var receiptSignMs = ElapsedMs(receiptStarted);
 
+        var serializeStarted = Stopwatch.GetTimestamp();
         var json = OccamJsonPrintableEscapes.Serialize(
             new OccamTranscodeSuccessResponse(
                 true,
@@ -421,7 +432,8 @@ public sealed class OccamTranscodeTool(
                 Meta: omitHeavySidecars ? null : result.Meta,
                 Diff: diff,
                 LlmsTxt: servedLlmsTxt ? true : null,
-                Timings: OccamTranscodeResponseBuilder.BuildTimings(result),
+                Timings: OccamTranscodeResponseBuilder.BuildTimings(
+                    result, toolPrePipelineMs, toolPostCompileMs, receiptSignMs, serializeMs: 0),
                 BrowserProvisioned: result.BrowserProvisioned is null
                     ? null
                     : new OccamTranscodeBrowserProvisionedInfo(
@@ -446,6 +458,11 @@ public sealed class OccamTranscodeTool(
                 StatusCode: result.StatusCode is >= 400 ? result.StatusCode : null,
                 Pagination: OccamPaginationInfo.From(result.Pagination)),
             OccamTranscodeJsonContext.Default.OccamTranscodeSuccessResponse);
+        var serializeMs = ElapsedMs(serializeStarted);
+        if (serializeMs > 0 && OccamTranscodeResponseBuilder.DetailedTimingsEnabled())
+        {
+            json = PatchLastSerializeMs(json, serializeMs);
+        }
         // Only cache real successes; never an unchanged (AF-6) body — cacheable already
         // excludes if_none_match, so unchanged is null on this path.
         if (cacheable && cacheKey is not null && unchanged != true)
@@ -653,8 +670,9 @@ public sealed class OccamTranscodeTool(
         TranscodeOutcome result,
         string? sessionProfile,
         ReceiptSigner? signer = null,
-        OccamTranscodeRecoveryInfo[]? recovery = null) =>
-        SerializePipelineFailure(url, result, sessionProfile, sessionToolSurface, signer, recovery);
+        OccamTranscodeRecoveryInfo[]? recovery = null,
+        int extraQueueMs = 0) =>
+        SerializePipelineFailure(url, result, sessionProfile, sessionToolSurface, signer, recovery, extraQueueMs);
 
     private static string SerializePipelineFailure(
         string url,
@@ -662,7 +680,8 @@ public sealed class OccamTranscodeTool(
         string? sessionProfile,
         SessionToolSurface surface,
         ReceiptSigner? signer = null,
-        OccamTranscodeRecoveryInfo[]? recovery = null)
+        OccamTranscodeRecoveryInfo[]? recovery = null,
+        int extraQueueMs = 0)
     {
         var code = FailureCodeStrings.Normalize(result.FailureCode ?? "transcode_failed");
         if (code == "content_extraction_failed")
@@ -706,16 +725,21 @@ public sealed class OccamTranscodeTool(
         OccamTranscodeAgentHintsInfo? agentHints = HealSurfaceHints.ForHealOffer(surface, healEligible);
 
         var accessInfo = Semantics.SemanticOutcomeMapper.MapAccess(result.AccessAssessment);
-        return OccamJsonPrintableEscapes.Serialize(
+        var receiptStarted = Stopwatch.GetTimestamp();
+        var negativeReceipt = OccamTranscodeResponseBuilder.BuildNegativeReceipt(
+            url, result.FinalUrl, result.Backend, code, statusCode, signer);
+        var receiptSignMs = ElapsedMs(receiptStarted);
+        var serializeStarted = Stopwatch.GetTimestamp();
+        var json = OccamJsonPrintableEscapes.Serialize(
             new OccamTranscodeFailureResponse(
                 false,
                 new OccamTranscodeUrlInfo(url, result.FinalUrl),
                 new OccamTranscodeFailureInfo(code, message, statusCode, retryable, result.Reason, fix),
                 agentMeta,
                 agentHints,
-                Timings: OccamTranscodeResponseBuilder.BuildTimings(result),
-                Receipt: OccamTranscodeResponseBuilder.BuildNegativeReceipt(
-                    url, result.FinalUrl, result.Backend, code, statusCode, signer),
+                Timings: OccamTranscodeResponseBuilder.BuildTimings(
+                    result, extraQueueMs, extraCompileMs: 0, receiptSignMs, serializeMs: 0),
+                Receipt: negativeReceipt,
                 BrowserProvisioned: result.BrowserProvisioned is null
                     ? null
                     : new OccamTranscodeBrowserProvisionedInfo(
@@ -727,6 +751,28 @@ public sealed class OccamTranscodeTool(
                 Access: accessInfo,
                 NextAction: NextActionFormatter.FromHints(decisions, agentHints?.SuggestedNext)),
             OccamTranscodeJsonContext.Default.OccamTranscodeFailureResponse);
+        var serializeMs = ElapsedMs(serializeStarted);
+        if (serializeMs > 0 && OccamTranscodeResponseBuilder.DetailedTimingsEnabled())
+        {
+            json = PatchLastSerializeMs(json, serializeMs);
+        }
+
+        return json;
+    }
+
+    private static int ElapsedMs(long started) =>
+        (int)Math.Round(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+
+    private static string PatchLastSerializeMs(string json, int serializeMs)
+    {
+        const string needle = "\"serialize\":0";
+        var idx = json.LastIndexOf(needle, StringComparison.Ordinal);
+        if (idx < 0)
+        {
+            return json;
+        }
+
+        return string.Concat(json.AsSpan(0, idx), "\"serialize\":", serializeMs.ToString(System.Globalization.CultureInfo.InvariantCulture), json.AsSpan(idx + needle.Length));
     }
 
     private static string SerializeFailure(string url, string code, string message, string? finalUrl = null)

@@ -223,6 +223,138 @@ export async function pinnedDispatcherForUrl(urlOrHostname) {
   return createPinnedDispatcher(hostname, records, { allowPrivate });
 }
 
+const PIN_CACHE_TTL_MS = 30_000;
+const PIN_CACHE_MAX_ENTRIES = 256;
+
+/**
+ * Separate shared pools for default (public-only) and OCCAM_ALLOW_PRIVATE_URLS=1 so local-testing
+ * pins and keep-alive sockets can NEVER bleed into the default SSRF-enforced pool.
+ * @type {{
+ *   public: { agent: import('undici').Agent | null, pins: Map<string, { records: Array<{ address: string, family: number }>, expiresAt: number }> },
+ *   allowPrivate: { agent: import('undici').Agent | null, pins: Map<string, { records: Array<{ address: string, family: number }>, expiresAt: number }> }
+ * }}
+ */
+const sharedPinnedPools = {
+  public: { agent: null, pins: new Map() },
+  allowPrivate: { agent: null, pins: new Map() },
+};
+
+function getPoolBucket(allowPrivate) {
+  return allowPrivate ? sharedPinnedPools.allowPrivate : sharedPinnedPools.public;
+}
+
+function getCachedPin(bucket, hostLower, now) {
+  const entry = bucket.pins.get(hostLower);
+  if (!entry) return null;
+  if (now >= entry.expiresAt) {
+    bucket.pins.delete(hostLower);
+    return null;
+  }
+  return entry.records;
+}
+
+function setCachedPin(bucket, hostLower, records, now, ttlMs) {
+  if (bucket.pins.size >= PIN_CACHE_MAX_ENTRIES && !bucket.pins.has(hostLower)) {
+    const oldestKey = bucket.pins.keys().next().value;
+    if (oldestKey !== undefined) {
+      bucket.pins.delete(oldestKey);
+    }
+  }
+  bucket.pins.set(hostLower, {
+    records: records.map((r) => ({ address: r.address, family: r.family })),
+    expiresAt: now + ttlMs,
+  });
+}
+
+async function ensurePoolAgent(bucket, allowPrivate, ttlMs) {
+  if (bucket.agent) {
+    return bucket.agent;
+  }
+  const { Agent } = await import("undici");
+  const respond = (set, options, callback) =>
+    options && options.all
+      ? callback(null, set)
+      : callback(null, set[0].address, set[0].family);
+
+  const pooledLookup = (host, options, callback) => {
+    const hostLower = String(host || "").toLowerCase();
+    const now = Date.now();
+    const cached = getCachedPin(bucket, hostLower, now);
+    if (cached && cached.length > 0) {
+      respond(cached, options, callback);
+      return;
+    }
+    // Uncached host (e.g. cross-host 3xx redirect) or expired pin: re-resolve and apply the
+    // exact same private-IP policy before allowing any socket connect.
+    resolveAndValidateHost(hostLower, { allowPrivate })
+      .then((recs) => {
+        const mapped = recs.map((r) => ({ address: r.address, family: r.family }));
+        setCachedPin(bucket, hostLower, mapped, Date.now(), ttlMs);
+        respond(mapped, options, callback);
+      })
+      .catch((err) => callback(err));
+  };
+
+  bucket.agent = new Agent({
+    keepAliveTimeout: 30_000,
+    keepAliveMaxTimeout: 60_000,
+    // Single keep-alive connection per origin: http-daemon serializes /extract, and connections=1
+    // ensures same-host 3xx redirects reuse the existing TCP+TLS socket instead of opening a second one.
+    connections: 1,
+    connect: { lookup: pooledLookup },
+  });
+  return bucket.agent;
+}
+
+/**
+ * Returns a long-lived, keep-alive undici Agent with host-aware DNS pinning + SSRF validation.
+ * Reuses TCP+TLS connections across requests (and across same-host redirects) while preserving
+ * full both-family private-IP enforcement and DNS-rebinding protection:
+ *  - Every target host is resolved & validated before dispatch (cached for PIN_CACHE_TTL_MS).
+ *  - Cross-host 3xx redirects are validated on the fly inside the pinned lookup.
+ *  - `allowPrivate=true` and `allowPrivate=false` use strictly isolated agents and pin caches.
+ *
+ * Callers must NOT destroy the returned dispatcher per request; call `closeSharedPinnedDispatchers()`
+ * on process shutdown (e.g. one-shot CLI exit).
+ *
+ * @param {string} urlOrHostname
+ * @param {{ allowPrivate?: boolean, ttlMs?: number }} [options]
+ * @returns {Promise<import('undici').Agent>}
+ * @throws {SsrfBlockedError}
+ */
+export async function getPooledPinnedDispatcher(urlOrHostname, options = {}) {
+  const allowPrivate = options.allowPrivate ?? shouldSkipPrivateIpCheck();
+  const ttlMs = options.ttlMs ?? PIN_CACHE_TTL_MS;
+  const hostname = /:\/\//.test(urlOrHostname) ? new URL(urlOrHostname).hostname : urlOrHostname;
+  const hostLower = String(hostname || "").toLowerCase();
+  const bucket = getPoolBucket(allowPrivate);
+  const now = Date.now();
+
+  if (!getCachedPin(bucket, hostLower, now)) {
+    try {
+      const records = await resolveAndValidateHost(hostLower, { allowPrivate });
+      setCachedPin(bucket, hostLower, records, now, ttlMs);
+    } catch (error) {
+      bucket.pins.delete(hostLower);
+      throw error;
+    }
+  }
+
+  return ensurePoolAgent(bucket, allowPrivate, ttlMs);
+}
+
+/** Destroys all shared pooled pinned agents and clears pin caches (one-shot CLI exit / teardown). */
+export async function closeSharedPinnedDispatchers() {
+  for (const bucket of [sharedPinnedPools.public, sharedPinnedPools.allowPrivate]) {
+    bucket.pins.clear();
+    const agent = bucket.agent;
+    bucket.agent = null;
+    if (agent) {
+      await agent.destroy().catch(() => {});
+    }
+  }
+}
+
 /**
  * Validates a URL against private IP/host policy
  * @param {string} url - URL to validate

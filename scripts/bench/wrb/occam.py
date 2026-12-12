@@ -28,19 +28,30 @@ def _approx_tokens(text: str) -> int:
     return max(1, len(text) // 4) if text else 0
 
 
-def _fetch_provenance(payload: dict[str, Any]) -> dict[str, Any]:
+def _fetch_provenance(
+    payload: dict[str, Any], profile: str | None = None
+) -> dict[str, Any]:
     url = payload.get("url")
     final_url = url.get("finalUrl") if isinstance(url, dict) else None
     receipt = payload.get("receipt")
     receipt_backend = receipt.get("backend") if isinstance(receipt, dict) else None
     failure = payload.get("failure")
     failure_code = failure.get("code") if isinstance(failure, dict) else failure
-    provenance = {
+    effective_profile = (
+        profile
+        if isinstance(profile, str) and profile.strip()
+        else (os.environ.get("OCCAM_PROFILE", "").strip() or "full")
+    )
+    provenance: dict[str, Any] = {
         "backend": payload.get("backend")
         or (receipt_backend if isinstance(receipt_backend, str) else "unknown"),
         "final_url": final_url if isinstance(final_url, str) else None,
         "failure_code": failure_code if isinstance(failure_code, str) else None,
+        "profile": effective_profile,
     }
+    timings = payload.get("timings")
+    if isinstance(timings, dict):
+        provenance["timings"] = timings
     retain = os.environ.get("OCCAM_WRB_RETAIN_COMPILE", "").strip().lower()
     if retain in {"1", "true", "yes"}:
         compile_info = payload.get("compile")
@@ -81,10 +92,11 @@ class _McpClient:
             ]
             cwd = home
 
+        self.profile = os.environ.get("OCCAM_PROFILE", "").strip() or "full"
         env = {
             **os.environ,
             "OCCAM_BANNER": "0",
-            "OCCAM_PROFILE": os.environ.get("OCCAM_PROFILE", "reader"),
+            "OCCAM_PROFILE": self.profile,
             "Logging__LogLevel__Default": "None",
         }
         self._proc = subprocess.Popen(
@@ -235,6 +247,28 @@ class Runner(BaseRunner):
 
     def __init__(self) -> None:
         self._client = _McpClient()
+        self._timings_log_lock = threading.Lock()
+
+    def _record_timings_row(self, url: str, result: dict[str, Any]) -> None:
+        log_path = os.environ.get("OCCAM_WRB_TIMINGS_LOG", "").strip()
+        if not log_path:
+            return
+        row = {
+            "url": url,
+            "success": result.get("success"),
+            "latency_ms": result.get("latency_ms"),
+            "tokens": result.get("tokens"),
+            "backend": result.get("backend"),
+            "final_url": result.get("final_url"),
+            "failure_code": result.get("failure_code"),
+            "profile": result.get("profile", self._client.profile),
+            "timings": result.get("timings"),
+        }
+        target = Path(log_path)
+        with self._timings_log_lock:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     def close(self) -> None:
         self._client.close()
@@ -252,8 +286,8 @@ class Runner(BaseRunner):
             )
             markdown = payload.get("markdown", "")
             content = markdown[:max_chars] if isinstance(markdown, str) else ""
-            provenance = _fetch_provenance(payload)
-            return {
+            provenance = _fetch_provenance(payload, profile=self._client.profile)
+            result = {
                 "success": payload.get("ok") is True,
                 "content": content,
                 "latency_ms": round((time.monotonic() - started) * 1000),
@@ -261,8 +295,10 @@ class Runner(BaseRunner):
                 "tier": provenance["backend"],
                 **provenance,
             }
+            self._record_timings_row(url, result)
+            return result
         except Exception as exc:
-            return {
+            result = {
                 "success": False,
                 "content": "",
                 "latency_ms": round((time.monotonic() - started) * 1000),
@@ -271,8 +307,11 @@ class Runner(BaseRunner):
                 "backend": "error",
                 "final_url": None,
                 "failure_code": "runner_error",
+                "profile": self._client.profile,
                 "error": str(exc),
             }
+            self._record_timings_row(url, result)
+            return result
 
     def search(self, query: str, max_results: int = 10) -> dict[str, Any]:
         started = time.monotonic()

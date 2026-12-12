@@ -1,4 +1,5 @@
 import { runHttpExtract } from "./lib/http-extract-run.mjs";
+import { closeSharedPinnedDispatchers } from "../shared/lib/private-ip.mjs";
 import { installSilentExitGuard } from "../shared/lib/worker-exit-guard.mjs";
 
 // A stalled extract must still tell the host something typed. Without this, a promise that never
@@ -18,12 +19,18 @@ const htmlFileArg = extraArgs.find((arg) => arg.startsWith("--html-file="));
 const finalUrlArg = extraArgs.find((arg) => arg.startsWith("--final-url="));
 const headersFileArg = extraArgs.find((arg) => arg.startsWith("--headers-file="));
 
-const result = await runHttpExtract({
-  url,
-  htmlFile: htmlFileArg?.slice("--html-file=".length).replace(/^"|"$/g, "") ?? null,
-  finalUrl: finalUrlArg?.slice("--final-url=".length).replace(/^"|"$/g, "") ?? null,
-  headersFile: headersFileArg?.slice("--headers-file=".length) ?? null,
-});
+let result;
+try {
+  result = await runHttpExtract({
+    url,
+    htmlFile: htmlFileArg?.slice("--html-file=".length).replace(/^"|"$/g, "") ?? null,
+    finalUrl: finalUrlArg?.slice("--final-url=".length).replace(/^"|"$/g, "") ?? null,
+    headersFile: headersFileArg?.slice("--headers-file=".length) ?? null,
+  });
+} finally {
+  // Release keep-alive sockets so one-shot CLI exits immediately without waiting for keepAliveTimeout.
+  await closeSharedPinnedDispatchers();
+}
 
 guard.emit(result);
 if (!result.ok) {

@@ -62,6 +62,14 @@ public static class ChallengeKindClassifier
             return Hint("datadome", "stop");
         }
 
+        if (contentIsHtml
+            && lower.Contains("/_fs-ch-", StringComparison.Ordinal)
+            && lower.Contains("<title>client challenge</title>", StringComparison.Ordinal))
+        {
+            // Fastly Client Challenge JS interstitial (raw HTML vendor markers only).
+            return Hint("js_challenge", "try_browser");
+        }
+
         if (Contains(
                 lower,
                 "cf-challenge",

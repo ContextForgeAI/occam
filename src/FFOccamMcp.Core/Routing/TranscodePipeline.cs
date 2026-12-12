@@ -170,6 +170,7 @@ public sealed class TranscodePipeline(
         using (preflight.HeadersScope)
         {
             var ctx = new TranscodeContext(fetchUrl, policy, options, preflight.Session);
+            var queueMs = ElapsedMs(started);
             var routeStarted = Stopwatch.GetTimestamp();
             var outcome = await router.TranscodeAsync(fetchUrl, policy, cancellationToken).ConfigureAwait(false);
             var routeMs = ElapsedMs(routeStarted);
@@ -194,7 +195,10 @@ public sealed class TranscodePipeline(
                 {
                     Timings = new TranscodeTimings(
                         ElapsedMs(started), preflightMs, routeMs,
-                        outcome.WorkerNetworkMs, outcome.WorkerParseMs, postProcessMs, 0),
+                        outcome.WorkerNetworkMs, outcome.WorkerParseMs, postProcessMs, 0,
+                        QueueMs: queueMs,
+                        WorkerStages: outcome.WorkerStageTimings,
+                        WorkerMode: outcome.WorkerMode),
                 };
             }
 
@@ -214,7 +218,10 @@ public sealed class TranscodePipeline(
 
             var timings = new TranscodeTimings(
                 ElapsedMs(started), preflightMs, routeMs,
-                outcome.WorkerNetworkMs, outcome.WorkerParseMs, postProcessMs, compileMs);
+                outcome.WorkerNetworkMs, outcome.WorkerParseMs, postProcessMs, compileMs,
+                QueueMs: queueMs,
+                WorkerStages: outcome.WorkerStageTimings,
+                WorkerMode: outcome.WorkerMode);
 
             if (compiled.Ok)
             {
@@ -236,6 +243,8 @@ public sealed class TranscodePipeline(
                 OverlayApplied = outcome.OverlayApplied,
                 Access = outcome.Access ?? compiled.Access,
                 AccessAssessment = outcome.AccessAssessment ?? compiled.AccessAssessment,
+                WorkerStageTimings = outcome.WorkerStageTimings,
+                WorkerMode = outcome.WorkerMode,
             };
         }
     }

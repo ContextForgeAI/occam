@@ -27,7 +27,7 @@
 | `action_failed` | A step in `occam_browser_interact` failed (selector miss, timeout, invalid step) | No | Read `failedIndex` / redacted `actionTrace`; revise the plan — do not invent page content |
 | `content_selectors_miss` | `content_selectors` matched nothing | No | Widen selectors or drop them |
 | `playbook_assertion_failed` | Extracted records failed a playbook self-verification assertion (`price_out_of_declared_range`, `unit_mismatch`, `records_below_min`) | No | Treat extracted values as **untrusted** — do not use or guess them; check `detail` and fix/update the playbook |
-| `captcha_or_challenge` | Anti-bot / Cloudflare challenge page | No | No CAPTCHA solver — try `session_profile` + local browser; then stop |
+| `captcha_or_challenge` | Anti-bot / Cloudflare or Fastly Client Challenge interstitial | No | No CAPTCHA solver — `http_then_browser` escalates JS challenges (including Fastly Client Challenge) to local browser; under `backend_policy=http` or if browser stays on the challenge, try `session_profile` + local browser, then stop |
 | `requires_login` | Direct access-control evidence, no session | No | Add `session_profile`; optional local browser retry |
 | `session_profile_not_found` | Profile id missing on disk | No | Create profile under `OCCAM_SESSIONS_ROOT` |
 | `invalid_session_profile` | Bad profile id format | No | Fix profile name |

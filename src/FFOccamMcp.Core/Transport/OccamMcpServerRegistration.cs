@@ -54,8 +54,10 @@ public static class OccamMcpServerRegistration
         {
             System.Threading.Tasks.Task.Run(() =>
             {
-                try { HttpDaemonHost.TryEnsureRunning(workerPaths); }
+                HttpDaemonHost.LogTiming("prewarm_task_start");
+                try { HttpDaemonHost.TryEnsureRunning(workerPaths, caller: "prewarm"); }
                 catch { /* pre-warm is best-effort; the first real call spawns it if this failed */ }
+                HttpDaemonHost.LogTiming("prewarm_task_finish");
             });
         }
 

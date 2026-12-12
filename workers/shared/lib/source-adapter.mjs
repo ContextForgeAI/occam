@@ -4,8 +4,9 @@ import { addTableRule } from "./turndown-table-rule.mjs";
 import { getDefaultFetchHeaders } from "./default-fetch-headers.mjs";
 import { EgressProxyError, egressFetch } from "./egress-proxy.mjs";
 import { loadSeedForUrl } from "./playbook-seed.mjs";
-import { pinnedDispatcherForUrl, SsrfBlockedError } from "./private-ip.mjs";
+import { getPooledPinnedDispatcher, SsrfBlockedError } from "./private-ip.mjs";
 import { readResponseBodyForExtract } from "./response-body-cap.mjs";
+import { buildStageTimings, createFetchTimingCollector } from "./stage-timings.mjs";
 
 export const CRATES_README_SELECTOR = "#crate-readme";
 const CRATES_API_USER_AGENT = "FF-Occam/1.0 (+https://github.com/ContextForgeAI/occam)";
@@ -141,7 +142,7 @@ export function resolveStackExchangeQuestionRequest(requestedUrl) {
   return { site, questionId, questionApiUrl, answersApiUrl, indexUrl: questionApiUrl };
 }
 
-async function fetchStackExchangeJson(url, maxResponseBytes) {
+async function fetchStackExchangeJson(url, maxResponseBytes, stage) {
   return fetchPinned(
     url,
     {
@@ -155,6 +156,8 @@ async function fetchStackExchangeJson(url, maxResponseBytes) {
         return null;
       }
       const body = await readResponseBodyForExtract(response, maxResponseBytes);
+      addStageMs(stage, "body", body.bodyMs);
+      addStageMs(stage, "decode", body.decodeMs);
       if (body.truncated) {
         return null;
       }
@@ -169,6 +172,7 @@ async function fetchStackExchangeJson(url, maxResponseBytes) {
         return null;
       }
     },
+    stage,
   );
 }
 
@@ -178,11 +182,13 @@ async function fetchStackExchangeQuestion({
   maxResponseBytes,
   started,
 }) {
-  const question = await fetchStackExchangeJson(resolution.questionApiUrl, maxResponseBytes);
+  const stage = {};
+  const question = await fetchStackExchangeJson(resolution.questionApiUrl, maxResponseBytes, stage);
   if (!question) {
     return null;
   }
-  const answers = await fetchStackExchangeJson(resolution.answersApiUrl, maxResponseBytes);
+  const answers = await fetchStackExchangeJson(resolution.answersApiUrl, maxResponseBytes, stage);
+  const fetchDoneAt = performance.now();
   const markdown = renderStackExchangeQuestion(
     question.payload,
     answers?.payload?.items ?? [],
@@ -191,6 +197,9 @@ async function fetchStackExchangeQuestion({
   if (!markdown) {
     return null;
   }
+  const endAt = performance.now();
+  addStageMs(stage, "postprocess", endAt - fetchDoneAt);
+  const timings = buildStageTimings(stage);
   return {
     ok: true,
     backend: "stackexchange_question",
@@ -200,7 +209,10 @@ async function fetchStackExchangeQuestion({
     text_length: markdown.length,
     html_length: question.htmlLength + (answers?.htmlLength ?? 0),
     content_type: question.contentType,
-    latency_ms: Math.round(performance.now() - started),
+    latency_ms: Math.round(endAt - started),
+    network_ms: Math.round(fetchDoneAt - started),
+    parse_ms: Math.round(endAt - fetchDoneAt),
+    ...(timings ? { timings } : {}),
   };
 }
 
@@ -419,17 +431,33 @@ export function createSerialRateLimiter({
 
 const cratesApiRateLimiter = createSerialRateLimiter({ intervalMs: 1_000 });
 
-async function fetchPinned(url, init, consume) {
+function addStageMs(stage, key, ms) {
+  if (stage && typeof ms === "number" && Number.isFinite(ms)) {
+    stage[key] = (stage[key] ?? 0) + Math.max(0, ms);
+  }
+}
+
+async function fetchPinned(url, init, consume, stage = null) {
   let dispatcher;
+  const collector = stage ? createFetchTimingCollector() : null;
   try {
-    dispatcher = await pinnedDispatcherForUrl(url);
+    const tDns = performance.now();
+    dispatcher = await getPooledPinnedDispatcher(url);
+    addStageMs(stage, "dns", performance.now() - tDns);
+    const tFetch = performance.now();
     const response = await egressFetch(url, {
       ...init,
       ...(dispatcher ? { dispatcher } : {}),
     });
+    if (collector) {
+      const legs = collector.finish(performance.now() - tFetch);
+      addStageMs(stage, "connect", legs.connect);
+      addStageMs(stage, "tls", legs.tls);
+      addStageMs(stage, "ttfb", legs.ttfb);
+    }
     return await consume(response);
   } finally {
-    await dispatcher?.destroy().catch(() => {});
+    collector?.dispose();
   }
 }
 
@@ -439,6 +467,7 @@ async function fetchCratesReadme({
   maxResponseBytes,
   started,
 }) {
+  const stage = {};
   const indexBody = await fetchPinned(
     resolution.indexUrl,
     {
@@ -452,8 +481,11 @@ async function fetchCratesReadme({
         return null;
       }
       const body = await readResponseBodyForExtract(response, maxResponseBytes);
+      addStageMs(stage, "body", body.bodyMs);
+      addStageMs(stage, "decode", body.decodeMs);
       return body.truncated ? null : body.html;
     },
+    stage,
   );
   if (!indexBody) {
     return null;
@@ -477,10 +509,14 @@ async function fetchCratesReadme({
         return null;
       }
       const body = await readResponseBodyForExtract(response, maxResponseBytes);
+      addStageMs(stage, "body", body.bodyMs);
+      addStageMs(stage, "decode", body.decodeMs);
       if (body.truncated) {
         return null;
       }
+      const tRender = performance.now();
       const markdown = renderCratesReadmeHtml(body.html, resolution.crateName, version);
+      addStageMs(stage, "postprocess", performance.now() - tRender);
       return markdown ? {
         markdown,
         finalUrl: response.url,
@@ -488,6 +524,7 @@ async function fetchCratesReadme({
         contentType: response.headers.get("content-type") ?? "text/html",
       } : null;
     },
+    stage,
   );
 
   const expectedStaticUrl = staticCratesReadmeUrl(resolution.crateName, version);
@@ -510,6 +547,7 @@ async function fetchCratesReadme({
         const target = new URL(location, apiUrl);
         return target.href === expectedStaticUrl ? target.href : null;
       },
+      stage,
     ));
     rendered = redirectedStaticUrl ? await fetchRendered(redirectedStaticUrl) : null;
   }
@@ -517,6 +555,10 @@ async function fetchCratesReadme({
     return null;
   }
 
+  const endAt = performance.now();
+  const timings = buildStageTimings(stage);
+  const parseMs = Math.round(stage.postprocess ?? 0);
+  const totalMs = Math.round(endAt - started);
   return {
     ok: true,
     backend: "crates_io_readme",
@@ -526,7 +568,10 @@ async function fetchCratesReadme({
     text_length: rendered.markdown.length,
     html_length: rendered.htmlLength,
     content_type: rendered.contentType,
-    latency_ms: Math.round(performance.now() - started),
+    latency_ms: totalMs,
+    network_ms: Math.max(0, totalMs - parseMs),
+    parse_ms: parseMs,
+    ...(timings ? { timings } : {}),
   };
 }
 
@@ -631,27 +676,42 @@ export async function trySourceAdapter({
   }
 
   let dispatcher;
+  const stage = {};
+  const collector = createFetchTimingCollector();
   try {
-    dispatcher = await pinnedDispatcherForUrl(resolved.sourceUrl);
+    const tDns = performance.now();
+    dispatcher = await getPooledPinnedDispatcher(resolved.sourceUrl);
+    addStageMs(stage, "dns", performance.now() - tDns);
+    const tFetch = performance.now();
     const response = await egressFetch(resolved.sourceUrl, {
       headers: buildSourceAdapterFetchHeaders(requestHeaders),
       signal: AbortSignal.timeout(30_000),
       ...(dispatcher ? { dispatcher } : {}),
     });
+    const legs = collector.finish(performance.now() - tFetch);
+    addStageMs(stage, "connect", legs.connect);
+    addStageMs(stage, "tls", legs.tls);
+    addStageMs(stage, "ttfb", legs.ttfb);
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
       return null;
     }
 
     const body = await readResponseBodyForExtract(response, maxResponseBytes);
+    addStageMs(stage, "body", body.bodyMs);
+    addStageMs(stage, "decode", body.decodeMs);
     if (body.truncated) {
       return null;
     }
+    const fetchDoneAt = performance.now();
     const payload = JSON.parse(body.html);
     const markdown = resolved.render(payload, response.url);
     if (!markdown) {
       return null;
     }
+    const endAt = performance.now();
+    addStageMs(stage, "postprocess", endAt - fetchDoneAt);
+    const timings = buildStageTimings(stage);
 
     return {
       ok: true,
@@ -662,7 +722,10 @@ export async function trySourceAdapter({
       text_length: markdown.length,
       html_length: body.html.length,
       content_type: response.headers.get("content-type") ?? "application/json",
-      latency_ms: Math.round(performance.now() - started),
+      latency_ms: Math.round(endAt - started),
+      network_ms: Math.round(fetchDoneAt - started),
+      parse_ms: Math.round(endAt - fetchDoneAt),
+      ...(timings ? { timings } : {}),
     };
   } catch (error) {
     if (error instanceof SsrfBlockedError || error instanceof EgressProxyError) {
@@ -670,6 +733,6 @@ export async function trySourceAdapter({
     }
     return null;
   } finally {
-    await dispatcher?.destroy().catch(() => {});
+    collector.dispose();
   }
 }

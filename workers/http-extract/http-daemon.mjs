@@ -10,6 +10,7 @@ if (!isNodeVersionSupported(process.versions.node)) {
 }
 
 const { runHttpExtract } = await import("./lib/http-extract-run.mjs");
+const { runWithOverlay } = await import("../shared/lib/playbook-seed.mjs");
 
 const args = process.argv.slice(2);
 const portArg = args.find((a) => a.startsWith("--port="));
@@ -85,19 +86,31 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      let overlaySeed = null;
+      if (typeof body.playbook_overlay_json === "string" && body.playbook_overlay_json.length > 0) {
+        try {
+          overlaySeed = JSON.parse(body.playbook_overlay_json);
+        } catch {
+          process.stderr.write("[occam-http-daemon] playbook_overlay_invalid code=parse_failed\n");
+          overlaySeed = null;
+        }
+      }
+      const overlayStrict = body.playbook_overlay_strict === true;
+
       const result = await enqueueExtract(async () => {
         const headersFile =
           body.headers_file
           ?? process.env.OCCAM_REQUEST_HEADERS_FILE
           ?? null;
 
-        return runHttpExtract({
-          url,
-          headersFile,
-          htmlFile: body.html_file ?? null,
-          finalUrl: body.final_url ?? null,
-          features: body.features ?? null,
-        });
+        return runWithOverlay(overlaySeed, overlayStrict, () =>
+          runHttpExtract({
+            url,
+            headersFile,
+            htmlFile: body.html_file ?? null,
+            finalUrl: body.final_url ?? null,
+            features: body.features ?? null,
+          }));
       });
 
       noteRunResult(result, body.force_recycle === true);
@@ -115,6 +128,16 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.on("error", (err) => {
+  if (err && err.code === "EADDRINUSE") {
+    process.stdout.write(`OCCAM_HTTP_DAEMON_ADDRINUSE ${port}\n`);
+    process.exit(98);
+  }
+  process.stderr.write(`occam-http-daemon server error: ${err?.message ?? err}\n`);
+  process.exit(1);
+});
+
 server.listen(port, "127.0.0.1", () => {
+  process.stdout.write(`OCCAM_HTTP_DAEMON_READY ${port}\n`);
   process.stderr.write(`occam-http-daemon listening on 127.0.0.1:${port}\n`);
 });

@@ -63,9 +63,28 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 - **Focus/digest honesty (Wave 4):** `focus.nextStep` / `completeness.nextStep` on weak/miss/
   incomplete/partial; `agentHints.suggestedNext` + decisions (`raise_max_tokens`, `refine_focus`,
   `disable_fit_markdown`); digest always warns that `combined` is a per-URL merge, not LLM synthesis.
+- **HTTP worker connection pooling with DNS pinning preserved (E1):** `http-extract` and
+  `source-adapter` now share a long-lived `undici.Agent` keep-alive pool (`keepAliveTimeout` 30 s,
+  `connections` 1 per origin so same-host 3xx redirects also reuse the TCP+TLS socket) backed by a
+  host-aware, TTL-bounded (30 s) DNS pin cache isolated between default (SSRF-enforced) and
+  `OCCAM_ALLOW_PRIVATE_URLS=1` modes; one-shot `extract.mjs` tears down the pool on exit.
 
 ### Fixed
 
+- **Fastly Client Challenge false positive (`ok: true` with hidden `#loading-error` text):**
+  detects Fastly Client Challenge on raw HTML vendor markers (`/_fs-ch-` AND
+  `<title>Client Challenge</title>`, case-insensitive) across `http-extract` (fail-fast before
+  JSDOM/Readability → `captcha_or_challenge`, `js_challenge`, `try_browser`), `HtmlProbeClassifier`
+  (`pageClass=challenge` / `js_challenge`), and `browser-extract` (post-wait DOM check only, so the
+  challenge script can execute under `http_then_browser` escalation). Shared scrubbed golden
+  fixture: `benchmarks/l0-gate/fixtures/golden/challenge-fastly.html`.
+- **Windows HTTP daemon 3 s first-call penalty:** the ~3 s cold-start delay on the first transcode
+  was Windows-specific — `HttpDaemonHost.TryEnsureRunning` ran a 2 s `HttpClient` health probe
+  against the closed loopback port (Windows TCP SYN retry does not fail fast with `ECONNREFUSED`)
+  followed by a 1 s SYN retry when polling before Node bound `server.listen`. Replaced with a
+  60 ms disposable-socket port probe, an explicit `OCCAM_HTTP_DAEMON_READY` stdout handshake, and
+  `EADDRINUSE` external-daemon reuse so slow-accepting existing daemons are reused without a spawn
+  loop.
 - **Probe bare `"captcha"` false positive on script config & `low_visible_text` guard:**
   `ChallengeKindClassifier.DetectHint` and `HtmlProbeClassifier` now treat bare `"captcha"` as a
   challenge signal only when it appears in visible text (`<script>`/`<style>` stripped, `<noscript>`

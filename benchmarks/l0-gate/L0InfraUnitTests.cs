@@ -606,6 +606,8 @@ internal static class L0InfraUnitTests
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "json-path.selftest.mjs"), "json path selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "pagination-next.selftest.mjs"), "pagination next selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "pagination-transcode.selftest.mjs"), "transcode pagination selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "stage-timings.selftest.mjs"), "stage timings selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "http-extract", "lib", "http-daemon-overlay.selftest.mjs"), "http daemon overlay isolation selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "field-transforms.selftest.mjs"), "css-extract field transforms selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "css-schema-records.selftest.mjs"), "css-extract records selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "css-extract", "lib", "playbook-assertions.selftest.mjs"), "playbook assertions selftest");
@@ -627,6 +629,157 @@ internal static class L0InfraUnitTests
         RunPlaybookSeedResolver(assert);
         RunPlaybookCommunityHygiene(assert);
         RunPlaybookCommunityManifestIntegrity(assert);
+        RunDetailedTimingsGateTests(assert);
+        RunHttpDaemonExternalReuseTests(assert, occamHome);
+    }
+
+    private static void RunHttpDaemonExternalReuseTests(Action<string, bool> assert, string occamHome)
+    {
+        var prevPort = Environment.GetEnvironmentVariable("OCCAM_HTTP_DAEMON_PORT");
+        var prevEnabled = Environment.GetEnvironmentVariable("OCCAM_HTTP_DAEMON");
+        var prevHome = Environment.GetEnvironmentVariable("OCCAM_HOME");
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var healthRequests = 0;
+
+        var serverTask = Task.Run(async () =>
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                System.Net.Sockets.TcpClient client;
+                try
+                {
+                    client = await listener.AcceptTcpClientAsync(cts.Token).ConfigureAwait(false);
+                }
+                catch
+                {
+                    break;
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    using (client)
+                    {
+                        try
+                        {
+                            var stream = client.GetStream();
+                            var buf = new byte[1024];
+                            // Only wait for HTTP request bytes if client sends them (fast TCP probe closes immediately)
+                            stream.ReadTimeout = 500;
+                            var read = await stream.ReadAsync(buf, cts.Token).ConfigureAwait(false);
+                            if (read <= 0)
+                            {
+                                return;
+                            }
+
+                            var req = Encoding.ASCII.GetString(buf, 0, read);
+                            if (req.StartsWith("GET /health", StringComparison.Ordinal))
+                            {
+                                Interlocked.Increment(ref healthRequests);
+                                // Simulate a slow-responding external daemon (> 60 ms)
+                                await Task.Delay(120, cts.Token).ConfigureAwait(false);
+                                var body = "{\"ok\":true,\"backend\":\"external_slow_daemon\"}";
+                                var resp = $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}";
+                                var respBytes = Encoding.ASCII.GetBytes(resp);
+                                await stream.WriteAsync(respBytes, cts.Token).ConfigureAwait(false);
+                            }
+                        }
+                        catch
+                        {
+                            // ignore probe disconnects
+                        }
+                    }
+                });
+            }
+        });
+
+        try
+        {
+            Environment.SetEnvironmentVariable("OCCAM_HOME", occamHome);
+            Environment.SetEnvironmentVariable("OCCAM_HTTP_DAEMON", "1");
+            Environment.SetEnvironmentVariable("OCCAM_HTTP_DAEMON_PORT", port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var paths = WorkerPaths.Resolve();
+
+            // Case 1: external daemon listening on port, responding slowly (120 ms > 60 ms) -> reused, 0 spawns.
+            HttpDaemonHost.ResetStateForTests();
+            var ok1 = HttpDaemonHost.TryEnsureRunning(paths, caller: "test_slow_external_1");
+            var ok2 = HttpDaemonHost.TryEnsureRunning(paths, caller: "test_slow_external_2");
+            assert("3b slow external daemon: first TryEnsureRunning succeeds", ok1);
+            assert("3b slow external daemon: second TryEnsureRunning succeeds", ok2);
+            assert("3b slow external daemon: zero child spawns", HttpDaemonHost.SpawnCountForTests == 0);
+            assert("3b slow external daemon: no owned process", !HttpDaemonHost.HasOwnedProcessForTests);
+            assert("3b slow external daemon: health endpoint hit", Volatile.Read(ref healthRequests) >= 2);
+
+            // Case 2: initial 60 ms port probe misses (slow TCP accept > 60 ms) -> child hits EADDRINUSE,
+            // recovers by reusing external daemon, and subsequent calls do NOT loop spawning.
+            HttpDaemonHost.ResetStateForTests();
+            HttpDaemonHost.ForceInitialProbeMissForTests = true;
+            var okMiss1 = HttpDaemonHost.TryEnsureRunning(paths, caller: "test_addrinuse_1");
+            var spawnsAfterFirst = HttpDaemonHost.SpawnCountForTests;
+            var okMiss2 = HttpDaemonHost.TryEnsureRunning(paths, caller: "test_addrinuse_2");
+            var okMiss3 = HttpDaemonHost.TryEnsureRunning(paths, caller: "test_addrinuse_3");
+            var spawnsAfterThird = HttpDaemonHost.SpawnCountForTests;
+            assert("3b slow accept EADDRINUSE: first call reuses external daemon", okMiss1);
+            assert("3b slow accept EADDRINUSE: subsequent calls succeed", okMiss2 && okMiss3);
+            assert("3b slow accept EADDRINUSE: no EADDRINUSE spawn loop", spawnsAfterFirst == 1 && spawnsAfterThird == 1);
+            assert("3b slow accept EADDRINUSE: no lingering owned process", !HttpDaemonHost.HasOwnedProcessForTests);
+        }
+        finally
+        {
+            HttpDaemonHost.ResetStateForTests();
+            cts.Cancel();
+            listener.Stop();
+            try { serverTask.Wait(TimeSpan.FromSeconds(2)); } catch { }
+            Environment.SetEnvironmentVariable("OCCAM_HTTP_DAEMON_PORT", prevPort);
+            Environment.SetEnvironmentVariable("OCCAM_HTTP_DAEMON", prevEnabled);
+            Environment.SetEnvironmentVariable("OCCAM_HOME", prevHome);
+        }
+    }
+
+    private static void RunDetailedTimingsGateTests(Action<string, bool> assert)
+    {
+        var prevTimings = Environment.GetEnvironmentVariable("OCCAM_TIMINGS");
+        var prevRetain = Environment.GetEnvironmentVariable("OCCAM_WRB_RETAIN_COMPILE");
+        try
+        {
+            var outcome = new TranscodeOutcome(
+                Ok: true,
+                Markdown: "# Hello",
+                FinalUrl: "https://example.com/",
+                Backend: "node_readability_turndown",
+                FailureCode: null,
+                Message: null,
+                LatencyMs: 50,
+                Timings: new TranscodeTimings(
+                    TotalMs: 60,
+                    PreflightMs: 2,
+                    RouteMs: 50,
+                    NetworkMs: 30,
+                    ParseMs: 18,
+                    PostProcessMs: 3,
+                    CompileMs: 5,
+                    QueueMs: 2,
+                    WorkerStages: new WorkerStageTimingsInfo { Dns = 4, Ttfb = 20, DomParse = 10 },
+                    WorkerMode: "daemon"));
+
+            Environment.SetEnvironmentVariable("OCCAM_TIMINGS", null);
+            Environment.SetEnvironmentVariable("OCCAM_WRB_RETAIN_COMPILE", null);
+            var compact = OccamTranscodeResponseBuilder.BuildTimings(outcome, extraQueueMs: 1, extraCompileMs: 2, receiptSignMs: 3, serializeMs: 4);
+            assert("detailed timings off: worker omitted", compact is not null && compact.Worker is null);
+            assert("detailed timings off: host omitted", compact is not null && compact.Host is null);
+
+            Environment.SetEnvironmentVariable("OCCAM_TIMINGS", "1");
+            var detailed = OccamTranscodeResponseBuilder.BuildTimings(outcome, extraQueueMs: 1, extraCompileMs: 2, receiptSignMs: 3, serializeMs: 4);
+            assert("detailed timings on: worker present", detailed?.Worker?.Dns == 4 && detailed.Worker.DomParse == 10);
+            assert("detailed timings on: host queue+compile+mode", detailed?.Host is { Queue: 3, WorkerCall: 50, WorkerMode: "daemon", Postprocessors: 3, Compile: 7, ReceiptSign: 3, Serialize: 4 });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("OCCAM_TIMINGS", prevTimings);
+            Environment.SetEnvironmentVariable("OCCAM_WRB_RETAIN_COMPILE", prevRetain);
+        }
     }
 
     private static void RunPlaybookSeedResolver(Action<string, bool> assert)
