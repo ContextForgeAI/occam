@@ -84,6 +84,11 @@ async function main() {
   }
 
   const sub = findSubcommand(subName);
+  if (sub && (passthrough.includes("--help") || passthrough.includes("-h") || help)) {
+    console.log(`occam ${sub.name} — ${sub.summary}`);
+    console.log(`Usage: occam ${sub.name} [--help]`);
+    process.exit(0);
+  }
   if (!sub) {
     if (json) {
       console.log(JSON.stringify({ error: `unknown command: ${subName}` }, null, 2));

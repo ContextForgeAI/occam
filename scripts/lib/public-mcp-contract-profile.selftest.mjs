@@ -45,8 +45,18 @@ assert.equal(
 const hermesSrc = readFileSync(hermesSmoke, "utf8");
 assert.match(
   hermesSrc,
-  /OCCAM_PROFILE:\s*process\.env\.OCCAM_PROFILE\?\.trim\(\)\s*\|\|\s*"full"/,
-  "hermes-smoke must keep OCCAM_PROFILE=full default (parity with occam contract)",
+  /delete childEnv\.OCCAM_PROFILE/,
+  "default occam smoke must verify the product default profile",
+);
+assert.match(
+  hermesSrc,
+  /childEnv\.OCCAM_PROFILE\s*=\s*process\.env\.OCCAM_PROFILE\?\.trim\(\)\s*\|\|\s*"full"/,
+  "hermes-smoke --probe must keep OCCAM_PROFILE=full default (parity with occam contract)",
+);
+assert.match(
+  hermesSrc,
+  /name:\s*"occam"/,
+  "default occam smoke must call occam",
 );
 
 console.log("PUBLIC_MCP_CONTRACT_PROFILE_OK");

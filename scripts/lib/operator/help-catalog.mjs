@@ -36,7 +36,7 @@ export const OPERATOR_NEXT_STEPS = [
   },
   {
     id: "hermes-smoke",
-    summary: "stdio smoke — initialize, tools/list, occam_probe",
+    summary: "stdio smoke — default profile, tools/list, occam",
     command: "occam smoke",
     doc: "INSTALL.md#verify",
   },

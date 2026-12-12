@@ -103,7 +103,7 @@ directory to `PATH`.
 | `occam doctor` | Validate workers, browser, and host binary |
 | `occam install-workers` | Repair worker npm deps (`--force`, `--with-browser`) |
 | `occam update` | Idempotent release update (`--force` reinstalls latest) |
-| `occam smoke` | stdio tools/list + probe |
+| `occam smoke` | stdio tools/list + `occam` on the default profile |
 | `occam snippet` | Paste-ready MCP config (advanced) |
 | `occam status` | Install / onboarding state |
 | `occam session` | Session profiles |

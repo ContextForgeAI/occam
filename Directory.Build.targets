@@ -1,0 +1,7 @@
+<Project>
+  <!-- SDK 10.0.301 bundles ILCompiler 10.0.9, which NU1903 flags for GHSA-p3jp-9v83-76w9.
+       10.0.16 is past the patched 10.0.14 release. Explicit PackageReference is rejected by the AOT targets. -->
+  <ItemGroup>
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="10.0.16" />
+  </ItemGroup>
+</Project>

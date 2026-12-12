@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * Hermes / generic MCP host smoke — subprocess stdio MCP.
- * Usage: node scripts/hermes-smoke.mjs
+ * Usage: node scripts/hermes-smoke.mjs [--probe]
+ * Default: product profile (reader), tools/list, call `occam`.
+ * `--probe`: previous full-profile tools/list + `occam_probe` check.
  * Exit 0 on PASS, 1 on FAIL. JSON report on stdout (last line).
  */
 import { spawn } from "node:child_process";
@@ -101,25 +103,33 @@ function parseToolJson(result) {
 }
 
 async function main() {
+  const probeMode = process.argv.includes("--probe");
   const report = {
     ok: false,
     startedAt: new Date().toISOString(),
     occamHome: root,
+    profile: probeMode ? "full" : "reader",
     steps: {},
     errors: [],
   };
 
+  const childEnv = {
+    ...process.env,
+    OCCAM_HOME: root,
+    Logging__LogLevel__Default: "None",
+    WT_OCCAM_BANNER: "0",
+  };
+  if (probeMode) {
+    // Full core catalog under OCCAM_PROFILE=full (product default is reader=6).
+    childEnv.OCCAM_PROFILE = process.env.OCCAM_PROFILE?.trim() || "full";
+  } else {
+    delete childEnv.OCCAM_PROFILE;
+  }
+
   const launcher = join(root, "scripts", "launch-mcp-host.mjs");
   const proc = spawn(process.execPath, [launcher], {
     cwd: root,
-    env: {
-      ...process.env,
-      OCCAM_HOME: root,
-      // Full core catalog under OCCAM_PROFILE=full (product default is reader=6).
-      OCCAM_PROFILE: process.env.OCCAM_PROFILE?.trim() || "full",
-      Logging__LogLevel__Default: "None",
-      WT_OCCAM_BANNER: "0",
-    },
+    env: childEnv,
     stdio: ["pipe", "pipe", "pipe"],
   });
 
@@ -140,33 +150,69 @@ async function main() {
     report.steps.toolsList = {
       total: allTools.length,
       occamCount: occamTools.length,
+      size: allTools.length,
       names: occamTools.map((t) => t.name).sort(),
     };
+    report.toolListSize = allTools.length;
 
-    if (occamTools.length !== EXPECTED_CORE_TOOLS) {
-      report.errors.push(
-        `expected ${EXPECTED_CORE_TOOLS} core Occam tools (occam + occam_*), got ${occamTools.length}`,
+    if (probeMode) {
+      if (occamTools.length !== EXPECTED_CORE_TOOLS) {
+        report.errors.push(
+          `expected ${EXPECTED_CORE_TOOLS} core Occam tools (occam + occam_*), got ${occamTools.length}`,
+        );
+      }
+
+      const probeResult = parseToolJson(
+        await client.request("tools/call", {
+          name: "occam_probe",
+          arguments: { url: PROBE_URL },
+        }),
       );
-    }
+      report.steps.probe = {
+        url: PROBE_URL,
+        ok: probeResult.parsed?.ok === true,
+        failureCode: probeResult.parsed?.failure?.code ?? probeResult.parsed?.failureCode ?? null,
+        suggestedNextTool: probeResult.parsed?.agentHints?.suggestedNextTool ?? null,
+        pageClass: probeResult.parsed?.classification?.pageClass ?? null,
+      };
+      report.okResult = report.steps.probe.ok;
+      report.failureCode = report.steps.probe.failureCode;
 
-    const probeResult = parseToolJson(
-      await client.request("tools/call", {
-        name: "occam_probe",
-        arguments: { url: PROBE_URL },
-      }),
-    );
-    report.steps.probe = {
-      url: PROBE_URL,
-      ok: probeResult.parsed?.ok === true,
-      suggestedNextTool: probeResult.parsed?.agentHints?.suggestedNextTool ?? null,
-      pageClass: probeResult.parsed?.classification?.pageClass ?? null,
-    };
+      if (!probeResult.parsed?.ok) {
+        report.errors.push(`occam_probe failed: ${probeResult.raw}`);
+      }
+      if (!probeResult.parsed?.agentHints?.suggestedNextTool) {
+        report.errors.push("occam_probe missing agentHints.suggestedNextTool");
+      }
+    } else {
+      if (!occamTools.some((t) => t.name === "occam")) {
+        report.errors.push("default profile tools/list is missing occam");
+      }
+      if (occamTools.some((t) => t.name === "occam_probe")) {
+        report.errors.push("default profile unexpectedly exposes occam_probe");
+      }
 
-    if (!probeResult.parsed?.ok) {
-      report.errors.push(`occam_probe failed: ${probeResult.raw}`);
-    }
-    if (!probeResult.parsed?.agentHints?.suggestedNextTool) {
-      report.errors.push("occam_probe missing agentHints.suggestedNextTool");
+      const readResult = parseToolJson(
+        await client.request("tools/call", {
+          name: "occam",
+          arguments: { url: PROBE_URL },
+        }),
+      );
+      const failureCode = readResult.parsed?.failure?.code ?? readResult.parsed?.failureCode ?? null;
+      report.steps.occam = {
+        url: PROBE_URL,
+        ok: readResult.parsed?.ok === true,
+        failureCode,
+        toolListSize: allTools.length,
+      };
+      report.callOk = readResult.parsed?.ok === true;
+      report.failureCode = failureCode;
+
+      if (readResult.parsed == null || typeof readResult.parsed.ok !== "boolean") {
+        report.errors.push(`occam returned no structured result: ${readResult.raw}`);
+      } else if (readResult.parsed.ok !== true) {
+        report.errors.push(`occam failed: ${failureCode ?? "missing failure.code"}`);
+      }
     }
 
     report.ok = report.errors.length === 0;

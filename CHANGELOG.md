@@ -8,6 +8,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: Sem
 
 ### Fixed
 
+- **`occam smoke`:** verifies the default profile by calling `occam`, and reports `ok` / `failure.code` plus the tool-list size. The previous `occam_probe` check remains behind `--probe`.
+- **CLI `--help`:** `occam snippet --help` and other subcommands treat `--help` / `-h` as help instead of an `OCCAM_HOME` path.
+- **Public reference escalation:** the do-not-escalate rule lives in `BrowserEscalationPolicy`, so `occam` and `occam_transcode` keep the HTTP result for those pages.
+- **Native AOT audit:** pin `Microsoft.DotNet.ILCompiler` 10.0.16, past GHSA-p3jp-9v83-76w9.
 - **Cascade and router escalation:** `occam` and `occam_transcode` share one terminal-failure predicate. `http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, and `response_too_large` no longer start the browser. The facade keeps the HTTP failure code when the browser fails generically.
 
 ### Added

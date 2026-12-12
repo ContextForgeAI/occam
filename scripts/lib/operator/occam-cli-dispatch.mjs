@@ -53,6 +53,12 @@ export function stageRemovalScript(occamHome, scriptRelative) {
 export function dispatchSubcommand(sub, occamHome, passthroughArgs = []) {
   const env = { ...process.env, OCCAM_HOME: occamHome };
 
+  if (passthroughArgs.some((arg) => arg === "--help" || arg === "-h")) {
+    console.log(`occam ${sub.name} — ${sub.summary}`);
+    console.log(`Usage: occam ${sub.name} [--help]`);
+    return 0;
+  }
+
   if (sub.delegate === "node") {
     let scriptPath = resolveScriptPath(occamHome, sub.script ?? "");
     if (!existsSync(scriptPath)) {
