@@ -2,6 +2,8 @@
 
 Use the release tarball. Node.js 20+ and, when the manifest requires it, the `cosign` CLI.
 
+DO NOT build from source. Do not run `dotnet publish`. If the release tarball is missing, stop and tell the user.
+
 ```powershell
 irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
 ```

@@ -26,7 +26,7 @@ Default profile: 6 tools — `occam_client_capabilities`, `occam`, `occam_search
 
 Do not use it for private URLs, and do not try to solve a CAPTCHA. If the MCP host is not connected, read [references/install.md](references/install.md) and stop.
 
-Install from the release tarball only. Do not `git clone` and build unless a human developer asked for a source build.
+Install from the release tarball only. Source builds are **not** supported for agents. Do not `git clone` and build unless a human developer asked for a source build.
 
 ## Trust
 
