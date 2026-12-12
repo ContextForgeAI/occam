@@ -52,6 +52,144 @@ theme:
   font: false
 
 plugins:
+  - redirects:
+      redirect_maps:
+        'acquisition.md': 'concepts.md'
+        'ask-ai.md': 'quick-start.md'
+        'CAPABILITIES.md': 'choosing-a-tool.md'
+        'CASCADE.md': 'concepts.md'
+        'connect/after-install.md': 'quick-start.md'
+        'connect/automatic.md': 'quick-start.md'
+        'connect/explicit-only.md': 'quick-start.md'
+        'connect/index.md': 'quick-start.md'
+        'connect/manual.md': 'quick-start.md'
+        'connect/troubleshooting.md': 'quick-start.md'
+        'datasets.md': 'receipts.md'
+        'developers/contributing.md': 'https://github.com/ContextForgeAI/occam/blob/main/AGENTS.md'
+        'developers/vision.md': 'https://github.com/ContextForgeAI/occam/blob/main/VISION.md'
+        'documentation-map.md': 'index.md'
+        'examples/check-a-claim.md': 'playbooks.md'
+        'examples/citation-inspector/fetch-failed/README.md': 'playbooks.md'
+        'examples/citation-inspector/found/README.md': 'playbooks.md'
+        'examples/citation-inspector/not-found/README.md': 'playbooks.md'
+        'examples/citation-inspector/README.md': 'playbooks.md'
+        'examples/context-packs/compare-sources/README.md': 'playbooks.md'
+        'examples/context-packs/inspect-changes/README.md': 'playbooks.md'
+        'examples/context-packs/README.md': 'playbooks.md'
+        'examples/context-packs/understand-instruction/README.md': 'playbooks.md'
+        'examples/crosscheck-experimental.md': 'playbooks.md'
+        'examples/dataset-export.md': 'playbooks.md'
+        'examples/difficult-js-page.md': 'playbooks.md'
+        'examples/discover-then-research.md': 'playbooks.md'
+        'examples/docs-change-brief/mdn-unchanged/brief.md': 'playbooks.md'
+        'examples/docs-change-brief/mdn-unchanged/README.md': 'playbooks.md'
+        'examples/docs-change-brief/nginx-changed/brief.md': 'playbooks.md'
+        'examples/docs-change-brief/nginx-changed/README.md': 'playbooks.md'
+        'examples/docs-change-brief/README.md': 'playbooks.md'
+        'examples/docs-change-brief/typed-failure/brief.md': 'playbooks.md'
+        'examples/docs-change-brief/typed-failure/README.md': 'playbooks.md'
+        'examples/feedback.md': 'playbooks.md'
+        'examples/gallery.md': 'playbooks.md'
+        'examples/golden-workflows/compare-sources/README.md': 'playbooks.md'
+        'examples/golden-workflows/inspect-changes/README.md': 'playbooks.md'
+        'examples/golden-workflows/README.md': 'playbooks.md'
+        'examples/golden-workflows/understand-instruction/README.md': 'playbooks.md'
+        'examples/index.md': 'playbooks.md'
+        'examples/proxy-use.md': 'playbooks.md'
+        'examples/read-one-page.md': 'playbooks.md'
+        'examples/research-several.md': 'playbooks.md'
+        'examples/search-then-research.md': 'playbooks.md'
+        'examples/session-profile.md': 'playbooks.md'
+        'examples/site-research/nginx-proxy/README.md': 'playbooks.md'
+        'examples/site-research/README.md': 'playbooks.md'
+        'examples/structured-extraction.md': 'playbooks.md'
+        'examples/verify-receipt.md': 'playbooks.md'
+        'examples/watch-experimental.md': 'playbooks.md'
+        'experimental.md': 'receipts.md#experimental'
+        'faq.md': 'troubleshooting.md'
+        'getting-started.md': 'quick-start.md'
+        'guides/claims.md': 'playbooks.md'
+        'guides/read-a-page.md': 'quick-start.md'
+        'guides/research-multiple.md': 'playbooks.md'
+        'guides/search-and-discover.md': 'playbooks.md'
+        'guides/sessions.md': 'playbooks.md'
+        'guides/structured-extraction.md': 'playbooks.md'
+        'guides/verify-sources.md': 'playbooks.md'
+        'handbook/01-what-occam-is.md': 'concepts.md'
+        'handbook/02-honesty-contract.md': 'concepts.md'
+        'handbook/03-standing-up-an-install.md': 'concepts.md'
+        'handbook/04-request-path.md': 'concepts.md'
+        'handbook/05-acquisition-ladder.md': 'concepts.md'
+        'handbook/06-when-acquisition-is-hard.md': 'concepts.md'
+        'handbook/07-materialization-token-contract.md': 'concepts.md'
+        'handbook/08-structured-differential-output.md': 'concepts.md'
+        'handbook/09-discovery-before-acquisition.md': 'concepts.md'
+        'handbook/10-many-sources-digest.md': 'concepts.md'
+        'handbook/11-playbooks-resolution.md': 'concepts.md'
+        'handbook/12-authoring-playbook.md': 'concepts.md'
+        'handbook/13-typed-field-extraction.md': 'concepts.md'
+        'handbook/14-what-a-receipt-proves.md': 'concepts.md'
+        'handbook/15-verifying.md': 'concepts.md'
+        'handbook/16-evidence-for-claims.md': 'concepts.md'
+        'handbook/17-opt-in-surfaces.md': 'concepts.md'
+        'handbook/18-exposure.md': 'concepts.md'
+        'handbook/19-operating-an-install.md': 'concepts.md'
+        'handbook/20-automatic-behaviors.md': 'concepts.md'
+        'handbook/21-state-and-footprint.md': 'concepts.md'
+        'handbook/22-configuration.md': 'concepts.md'
+        'handbook/23-security-posture.md': 'concepts.md'
+        'handbook/24-composing-tools.md': 'concepts.md'
+        'handbook/25-diagnosing-bad-results.md': 'concepts.md'
+        'handbook/26-architecture-internals.md': 'concepts.md'
+        'handbook/27-checking-this-book.md': 'concepts.md'
+        'handbook/appendix-status-labels.md': 'concepts.md'
+        'handbook/index.md': 'concepts.md'
+        'how-occam-works.md': 'concepts.md'
+        'materialization.md': 'concepts.md'
+        'mcp-hosts.md': 'quick-start.md'
+        'MCP_MAP.md': 'tools-reference.md'
+        'networking.md': 'security.md'
+        'onboarding/index.md': 'quick-start.md'
+        'operators.md': 'install.md'
+        'quality-baseline.md': 'quality.md'
+        'receipt_verification.md': 'receipts.md'
+        'recipes.md': 'playbooks.md'
+        'reference/mcp-api.md': 'https://github.com/ContextForgeAI/occam/blob/main/MCP_API_SPEC.md'
+        'SEARCH.md': 'choosing-a-tool.md'
+        'sessions.md': 'concepts.md'
+        'tools/index.md': 'tools-reference.md'
+        'tools/occam.md': 'tools-reference.md'
+        'tools/occam_attest.md': 'tools-reference.md'
+        'tools/occam_batch.md': 'tools-reference.md'
+        'tools/occam_browser_interact.md': 'tools-reference.md'
+        'tools/occam_canary_issue.md': 'tools-reference.md'
+        'tools/occam_canary_verify.md': 'tools-reference.md'
+        'tools/occam_claim_check.md': 'tools-reference.md'
+        'tools/occam_client_capabilities.md': 'tools-reference.md'
+        'tools/occam_crawl.md': 'tools-reference.md'
+        'tools/occam_crosscheck.md': 'tools-reference.md'
+        'tools/occam_dataset_export.md': 'tools-reference.md'
+        'tools/occam_digest.md': 'tools-reference.md'
+        'tools/occam_exam_submit.md': 'tools-reference.md'
+        'tools/occam_extract_knowledge.md': 'tools-reference.md'
+        'tools/occam_failure_atlas.md': 'tools-reference.md'
+        'tools/occam_map.md': 'tools-reference.md'
+        'tools/occam_playbook_heal.md': 'tools-reference.md'
+        'tools/occam_playbook_lint.md': 'tools-reference.md'
+        'tools/occam_playbook_resolve.md': 'tools-reference.md'
+        'tools/occam_playbook_save.md': 'tools-reference.md'
+        'tools/occam_probe.md': 'tools-reference.md'
+        'tools/occam_search.md': 'tools-reference.md'
+        'tools/occam_transcode.md': 'tools-reference.md#occam_transcode'
+        'tools/occam_verify.md': 'tools-reference.md'
+        'tools/occam_watch.md': 'tools-reference.md'
+        'trust/honest-failures.md': 'security.md'
+        'trust/installation-safety.md': 'security.md'
+        'trust/local-first.md': 'security.md'
+        'trust/security-policy.md': 'security.md'
+        'trust-and-safety.md': 'security.md'
+        'TRUST.md': 'security.md'
+        'what-is-occam.md': 'index.md'
   - search:
       lang: en
 
@@ -95,10 +233,6 @@ exclude_docs: |
   requirements.txt
   hooks.py
   generated/**
-  rc2/**
-  maintenance/**
-  development/**
-  friend-test.md
 
 validation:
   omitted_files: info
@@ -122,4 +256,17 @@ nav:
   - Security and privacy: security.md
   - Quality and performance: quality.md
   - Why Occam: why-occam.md
-  - Decisions: adr/README.md
+  - Decisions:
+      - Index: adr/README.md
+      - Proof of read: adr/0010-proof-of-read-canary.md
+      - Test stack: adr/0011-test-stack.md
+      - Central package management: adr/0012-central-package-management.md
+      - Warnings as errors: adr/0013-warnings-as-errors-per-project.md
+      - TimeProvider: adr/0014-timeprovider-over-test-clock-package.md
+      - Cross-platform evidence: adr/0015-cross-platform-evidence-policy.md
+      - Capability exam: adr/0016-capability-exam.md
+      - Cascade facade: adr/0017-cascade-facade.md
+      - Crawl MCP: adr/0018-crawl-mcp.md
+      - Crawl on the default profile: adr/0019-crawl-default-promote.md
+      - Crawl pagination: adr/0020-crawl-pagination-records.md
+      - Semantic contract: architecture/semantic-contract.md
