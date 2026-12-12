@@ -1,114 +1,47 @@
-# Playbooks
+# Playbooks and recipes
 
-Site extraction recipes (playbooks / genomes) tune selectors, routing, and structured schemas.
-This page covers resolution, authoring, and what playbook signatures actually prove.
+Recipes you can run on the default profile are below. Saving a site recipe is a later step, on the `full` profile.
 
-## Tools
+## Read one page
 
-| Tool | Role |
-|------|------|
-| [`occam_playbook_resolve`](tools/occam_playbook_resolve.md) | Read-only lookup + signature status |
-| [`occam_playbook_lint`](tools/occam_playbook_lint.md) | Static schema check before save |
-| [`occam_playbook_heal`](tools/occam_playbook_heal.md) | Draft recipe fixes from live extract evidence |
-| [`occam_playbook_save`](tools/occam_playbook_save.md) | Write local playbook + sign |
-| [`occam_transcode`](tools/occam_transcode.md) | `playbook_policy=auto` applies resolved overlay internally |
-
-## Resolution order
-
-When `playbook_policy=auto` (or when you call resolve), Occam searches tiers in order until a host match:
-
-1. **Local** — playbooks you saved on this machine
-2. **`WT_PLAYBOOKS_PATH`** — operator-provided directory (if set)
-3. **Community** — curated seed corpus (integrity-checked by manifest hash; not authenticated publisher identity)
-4. **Seeds** — bundled popular-host seeds
-
-First match wins. [`occam_playbook_resolve`](tools/occam_playbook_resolve.md) exposes `provenance` (which tier) and `sourcePath`.
-
-Community and seeds are **not** a trusted auto-merge registry — treat them as starting points, not certified authors.
-
-## Auto overlay on transcode
-
-With `playbook_policy=auto`, a resolved playbook merges into the extract path (selectors, routing hints,
-genome overlays). With `off`, plain transcode runs without overlay.
-
-[`occam_claim_check`](tools/occam_claim_check.md), [`occam_attest`](tools/occam_attest.md), and
-[`occam_dataset_export`](tools/occam_dataset_export.md) force `playbook_policy=auto` internally.
-
-## Authoring loop
-
-```
-occam_playbook_heal  →  draft JSON  →  occam_playbook_lint  →  occam_playbook_save
+```text
+occam({ "url": "https://example.com" })
 ```
 
-- **Heal** proposes selector / routing changes from skeleton evidence.
-- **Lint** catches schema errors cheaply.
-- **Save** optionally dry-runs transcode (`verify=true`) and rejects recipes that fail the local gate heuristic.
+`task` focuses the extract. `budget` is a token cap (minimum 128). Omit both for a plain read.
 
-Playbook save **always signs** — independent of `OCCAM_RECEIPTS=off`.
+## Find, then read
 
----
+```text
+occam_search({ "query": "occam mcp" })
+occam_digest({ "urls": "[\"https://example.com\"]" })
+```
 
-## Signature semantics (v1 vs v2)
+Search returns handles. On the default profile, pass the result URL into `occam` or `occam_digest`. Digest merges per URL. `combined` is not a cross-page summary written by a model.
 
-Playbooks carry optional `provenance.signature`. Inspect via resolve returns
-`signature.status` and `signature.sigVersion`.
+## Links on a site
 
-### What a playbook signature proves
+```text
+occam_map({ "url": "https://nginx.org", "max_links": 8 })
+```
 
-!!! success "What this proves"
-    - **Recipe body integrity** — the JSON body matches `contentHash` and was signed by the holder of the local private key.
-    - **v2 only:** `keyId`, `signedAt`, and the save-time gate snapshot (`verify.score`, `verify.passesGate`, `verify.noiseLeakage` when present) are **tamper-evident** under the signature.
+`source` defaults to `homepage`. Sitemap is the right source when you know the site publishes one. `https://example.com` is a single page: mapping it returns `thin_extract`, and `source: "sitemap"` returns `sitemap_not_found`.
 
-!!! failure "What this does not prove"
-    - Author identity, origin authenticity, or membership in a trusted registry
-    - That the recipe is safe to run (browser playbooks can drive `page.evaluate` against untrusted pages)
-    - That `verify.score` means high quality — it is a **local heuristic snapshot**, not a guarantee (even when signed in v2)
+## Walk further
 
-### v1 (`playbook-sig-v1` or absent `sigScheme`)
+```text
+occam_crawl({ "url": "https://example.com", "max_pages": 4 })
+```
 
-- Signs only `utf8(contentHash)` where `contentHash` hashes the recipe body with top-level `provenance` **excluded**.
-- Fields inside `provenance` — including `keyId`, `signedAt`, `verify.score`, `verify.passesGate` — are **unsigned** and editable without invalidating the signature.
-- Legacy artifacts remain verifiable under v1 rules.
+Crawl stays on the same site and can resume. It is a reader tool. It is not behind an extra flag.
 
-### v2 (`playbook-sig-v2`)
+## When the extract is wrong
 
-- Signs a versioned assertion object: `v`, `alg`, `keyId`, `contentHash`, `signedAt`, `verify{…}` under domain-separated preimage `occam-playbook-sig-v2\n…`.
-- Mutating any signed field or the recipe body yields `invalid` (same key) or `wrong_key` (foreign key).
-- New saves emit v2. v1 artifacts are never silently reinterpreted as v2.
+Stop if the code is a hard challenge (`stop` or `skip_url`). Do not invent a bypass.
 
-### Inspect verdicts
+<!-- advanced:researcher -->
 
-| `status` | Meaning |
-|----------|---------|
-| `unsigned` | No signature |
-| `verified` | Valid under supplied/local key; body hash matches |
-| `invalid` | Signature fails; same-key tamper suspected |
-| `wrong_key` | Signature fails; claimed `keyId` differs from local |
-| `key_mismatch` | Signature verifies but key id mismatch (defence path) |
-| `unsupported_version` | Unknown `sigScheme` |
+If you will visit the site again and the profile can author recipes, switch to `full`, call `tools/list`, then `occam_playbook_heal`, `occam_playbook_lint`, and `occam_playbook_save`. A saved recipe with `knowledge_schema` is what `occam_extract_knowledge` requires. That tool is on `researcher`, not on `reader`.
 
----
-
-## Quality gate score (`verify.score`)
-
-At save time (when `verify=true`), Occam dry-runs a transcode and records:
-
-- `score` — heuristic quality score
-- `passesGate` — whether the recipe passed the local gate
-- `noiseLeakage` — noise metric when computed
-
-**Meaning:** a recorded snapshot of how the recipe performed on the verify URL at save time.
-
-**Not:** proof the recipe works on all pages, proof of safety, or third-party certification.
-
-Under v1, treat displayed scores as **unsigned claims** unless you independently re-run verify.
-Under v2, scores are **integrity-protected** against edit-after-sign — still heuristic, not proof.
-
----
-
-## Related
-
-- [Trust & Safety](trust-and-safety.md)
-- [Receipts](receipts.md) — Receipt v1 (separate from playbook signatures)
-- [Structured extraction](guides/structured-extraction.md)
-- [Concepts — playbooks](concepts.md)
+`occam` turns playbook resolution off for the rest of the call when the lookup misses. `occam_transcode` keeps `playbook_policy=auto` unless you set `off`.
+<!-- /advanced:researcher -->

@@ -60,13 +60,12 @@ function collectUsedVars(files) {
 
 function collectDocumentedVars(markdown) {
   const vars = new Set();
-  const regex = /`([A-Z][A-Z0-9_]+)`/g;
+  // Bare `OCCAM_FOO` and assignment form `OCCAM_FOO=1` (the old regex required the
+  // whole backtick span to be the name, so `OCCAM_FOO=1` was invisible).
+  const regex = /`((?:OCCAM_|WT_)[A-Z0-9_]+|PLAYWRIGHT_BROWSERS_PATH)(?:=[^`]*)?`/g;
   let match;
   while ((match = regex.exec(markdown)) !== null) {
-    const candidate = match[1];
-    if (candidate.startsWith("OCCAM_") || candidate.startsWith("WT_") || candidate === "PLAYWRIGHT_BROWSERS_PATH") {
-      vars.add(candidate);
-    }
+    vars.add(match[1]);
   }
   return vars;
 }

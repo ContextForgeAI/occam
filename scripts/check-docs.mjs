@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { checkDiscoverability } from "./check-docs-discoverability.mjs";
 import { checkHonesty } from "./check-docs-honesty.mjs";
 import { checkReleaseEvidence } from "./check-docs-release-evidence.mjs";
+import { checkNarrative } from "./docs/lint-narrative.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docsRoot = join(repoRoot, "docs");
@@ -255,11 +256,10 @@ if (!existsSync(llmsPath)) {
     "docs/index.md",
     "docs/quick-start.md",
     "docs/choosing-a-tool.md",
-    "docs/tools/index.md",
+    "docs/tools-reference.md",
     "docs/failure-codes.md",
     "docs/configuration.md",
-    "docs/trust-and-safety.md",
-    "docs/mcp-hosts.md",
+    "docs/security.md",
     "MCP_API_SPEC.md",
   ]) {
     if (!llmsText.includes(`(${required})`)) fail(llmsPath, `missing required route: ${required}`);
@@ -268,13 +268,8 @@ if (!existsSync(llmsPath)) {
 
 const indexPath = join(docsRoot, "index.md");
 const indexText = readFileSync(indexPath, "utf8");
-for (const file of docsMarkdown
-  .filter((path) => dirname(path) === docsRoot && basename(path) !== "index.md")
-  .map((path) => basename(path))) {
-  if (!indexText.includes(`(${file}`) && !indexText.includes(`(${file}#`)) {
-    fail(indexPath, `top-level documentation page is not linked: ${file}`);
-  }
-}
+// Legacy top-level pages stay on disk until phase 3. The home page links the
+// narrative budget (enforced in scripts/docs/lint-narrative.mjs), not every file.
 if (!indexText.includes("(tools/index.md)")) fail(indexPath, "missing route to the per-tool index");
 if (!indexText.includes("get-ff-occam.ps1") || !indexText.includes("get-ff-occam.sh")) {
   fail(indexPath, "docs hero must advertise the guarded bootstrap (get-ff-occam.sh and .ps1)");
@@ -472,6 +467,8 @@ errors.push(...honestyErrors);
 
 const evidenceErrors = checkReleaseEvidence(repoRoot);
 errors.push(...evidenceErrors);
+
+errors.push(...checkNarrative(repoRoot));
 
 if (errors.length > 0) {
   console.error(`docs-check: FAILED (${errors.length} issue${errors.length === 1 ? "" : "s"})`);
