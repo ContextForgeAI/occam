@@ -249,7 +249,7 @@ export const COMMAND_REGISTRY = [
     tier: "maintainer",
     path: "scripts/run-wide-cursor-desk.ps1",
     relatedEnv: ["OCCAM_HOME"],
-    seeAlso: "corpora/quality-sprint-wide-cursor-desk.PROMPT.md",
+    seeAlso: "docs-internal/archive/corpora/quality-sprint-wide-cursor-desk.PROMPT.md",
   },
   {
     id: "build-release",

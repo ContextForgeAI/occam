@@ -380,12 +380,12 @@ dotnet publish src\FFOccamMcp.Core -c Release -r win-x64
 After tier 1 passes, run the **full eight-tool audit** end-to-end. **Do not** substitute gate JSON or desk scripts for MCP fidelity evidence.
 
 ```text
-@corpora/quality-audit-agent.PROMPT.md @corpora/quality-sprint-wide-cursor-desk.PROMPT.md @AGENTS.md @docs/tools-reference.md @corpora/quality-audit-rotation.jsonl @corpora/l3-heal-learn.jsonl @corpora/l4-genome.jsonl
+@docs-internal/archive/corpora/quality-audit-agent.PROMPT.md @docs-internal/archive/corpora/quality-sprint-wide-cursor-desk.PROMPT.md @AGENTS.md @docs/tools-reference.md @corpora/quality-audit-rotation.jsonl @corpora/l3-heal-learn.jsonl @corpora/l4-genome.jsonl
 
 Full audit: Часть 1 FROZEN+ROTATION → Часть 2 eight-tool 8/8 → Часть 3 Recipe R (K9).
 Prerequisites: occam-doctor + Reload MCP · CallMcpTool only · baseline 2026-06-17.
 Report drafts: `artifacts/quality-audit/YYYY-MM-DD-….md` (gitignored). Public baseline:
-`docs/quality-baseline.md`. Do not treat private report collections as required inputs.
+`docs/quality.md`. Do not treat private report collections as required inputs.
 
 **Expected from a re-run after fixes:** gate still green; golden cases (mdn index, 404, partial digest) stay **Agent-ready**; targeted improvements on nginx noise, probe false positives, digest `focusMatched` honesty — see prompt § Expected outcomes.
 
@@ -396,14 +396,14 @@ Report drafts: `artifacts/quality-audit/YYYY-MM-DD-….md` (gitignored). Public 
 | Task | Action |
 |------|--------|
 | Bad extract on URL | workers, post-processors, corpus, visual artifacts; update docs/04, 05, 09, 11 |
-| Quality sprint P0–P2 | `corpora/quality-sprint-p0-p2.PROMPT.md` → implement → `corpora/quality-audit-agent.PROMPT.md` re-audit |
-| Post-QA polish | `corpora/quality-sprint-post-qa.PROMPT.md` — verify gates + tier-3 re-audit |
-| PB1 playbooks | ✅ done (`0627d45`) — see `corpora/quality-sprint-audit-followup.PROMPT.md` for F3–F5 verify |
+| Quality sprint P0–P2 | `docs-internal/archive/corpora/quality-sprint-p0-p2.PROMPT.md` → implement → `docs-internal/archive/corpora/quality-audit-agent.PROMPT.md` re-audit |
+| Post-QA polish | `docs-internal/archive/corpora/quality-sprint-post-qa.PROMPT.md` — verify gates + tier-3 re-audit |
+| PB1 playbooks | ✅ done (`0627d45`) — see `docs-internal/archive/corpora/quality-sprint-audit-followup.PROMPT.md` for F3–F5 verify |
 | Post-PB1.1 Path A | ✅ done (`dc8780a`) — openai Struct seed + B2 @512 compile verified |
-| Post-PB1.1 Path B | ✅ done — agent recipe docs: probe → resolve → transcode in `docs/recipes.md` (0c–0e) |
+| Post-PB1.1 Path B | ✅ done — agent recipe docs: probe → resolve → transcode in `docs/playbooks.md` (0c–0e) |
 | Next frozen items only | P3 heal/save — **CUT** (L0 CLOSED); quality micro backlog only |
 | PB4a genome engineering | ✅ shipped — `L4_GENOME_OK`; see `MCP_API_SPEC.md` |
-| PB4b extract engineering | unfreeze ✅ — [`quality-sprint-pb4b-extract-engineering.PROMPT.md`](corpora/quality-sprint-pb4b-extract-engineering.PROMPT.md) PROPOSED |
+| PB4b extract engineering | unfreeze ✅ — [`quality-sprint-pb4b-extract-engineering.PROMPT.md`](docs-internal/archive/corpora/quality-sprint-pb4b-extract-engineering.PROMPT.md) PROPOSED |
 | `workers_unavailable` | doctor, `OCCAM_HOME`; update docs/02, 03, 08, 09 if root cause was doc gap |
 | StackOverflow / Cloudflare `http_403` with cookies | document TLS bind honesty; prefer `occam-session.mjs export-state` + `backend_policy=browser`; keep UA-only HTTP profile as fallback only |
 | SPA blank | Playwright chromium; update docs/02, 05, 09 |
@@ -413,10 +413,10 @@ Report drafts: `artifacts/quality-audit/YYYY-MM-DD-….md` (gitignored). Public 
 | `OccamDigestTool` params/response | `MCP_API_SPEC.md`, `docs/tools-reference.md`, `docs/06`, `docs/07` |
 | `OccamMapTool` params/response | `MCP_API_SPEC.md`, `docs/tools-reference.md`, `docs/06`, `docs/07` |
 | Any MCP tool signature/defaults changed | `docs/tools-reference.md`, `MCP_API_SPEC.md`, tool-specific page(s) |
-| P2-4 MCP transport | `docs/transports.md`, `docs/getting-started.md`, `docs/getting-started.md`, `MCP_API_SPEC.md` (if contract changes), `CHANGELOG.md` |
-| P2-5a install + system browser | `scripts/install.sh`, `scripts/install.ps1`, `scripts/lib/install-preflight.mjs`, `scripts/lib/verify-install.mjs`, `scripts/lib/print-mcp-snippet.mjs`, `workers/browser-extract/lib/verify-browser-launch.mjs`, `docs/getting-started.md`, `docs/configuration.md`, `CHANGELOG.md` |
+| P2-4 MCP transport | `docs/transports.md`, `docs/quick-start.md`, `docs/install.md`, `MCP_API_SPEC.md` (if contract changes), `CHANGELOG.md` |
+| P2-5a install + system browser | `scripts/install.sh`, `scripts/install.ps1`, `scripts/lib/install-preflight.mjs`, `scripts/lib/verify-install.mjs`, `scripts/lib/print-mcp-snippet.mjs`, `workers/browser-extract/lib/verify-browser-launch.mjs`, `docs/install.md`, `docs/configuration.md`, `CHANGELOG.md` |
 | `docs/roadmap.md` → `CHANGELOG.md`
-| Hermes CI / MVP gate | `scripts/ci-agent-mvp-gate.*`, `.github/workflows/agent-mvp-gate.yml`, `docs/getting-started.md`, `docs/troubleshooting.md`, `CHANGELOG.md` |
+| Hermes CI / MVP gate | `scripts/ci-agent-mvp-gate.*`, `.github/workflows/agent-mvp-gate.yml`, `docs/install.md`, `docs/troubleshooting.md`, `CHANGELOG.md` |
 | User asked “docs only” | Still run §3.2 audit across **all** docs, not just one file |
 | Any merged change | `CHANGELOG.md` under `[Unreleased]` when user-visible |
 
