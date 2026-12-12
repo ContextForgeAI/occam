@@ -257,9 +257,13 @@ function decodeHtmlEntities(text) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", () => {});
   const dom = new JSDOM("<!doctype html><textarea id=\"t\"></textarea>", { virtualConsole });
-  const area = dom.window.document.querySelector("#t");
-  area.innerHTML = text;
-  return area.value.trim();
+  try {
+    const area = dom.window.document.querySelector("#t");
+    area.innerHTML = text;
+    return area.value.trim();
+  } finally {
+    dom.window.close();
+  }
 }
 
 function htmlFragmentToMarkdown(html) {
@@ -271,13 +275,17 @@ function htmlFragmentToMarkdown(html) {
   const dom = new JSDOM(`<!doctype html><main id="se-body">${html}</main>`, {
     virtualConsole,
   });
-  const root = dom.window.document.querySelector("#se-body");
-  if (!root) {
-    return "";
+  try {
+    const root = dom.window.document.querySelector("#se-body");
+    if (!root) {
+      return "";
+    }
+    const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
+    addTableRule(turndown);
+    return turndown.turndown(root).trim();
+  } finally {
+    dom.window.close();
   }
-  const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
-  addTableRule(turndown);
-  return turndown.turndown(root).trim();
 }
 
 export function resolveCratesReadmeRequest(requestedUrl) {
@@ -388,15 +396,19 @@ export function renderCratesReadmeHtml(html, crateName, version) {
     `<!doctype html><main id="crate-readme">${html}</main>`,
     { url: `https://crates.io/crates/${encodeURIComponent(crateName)}`, virtualConsole },
   );
-  const root = dom.window.document.querySelector(CRATES_README_SELECTOR);
-  if (!root || !(root.textContent ?? "").trim()) {
-    return null;
-  }
+  try {
+    const root = dom.window.document.querySelector(CRATES_README_SELECTOR);
+    if (!root || !(root.textContent ?? "").trim()) {
+      return null;
+    }
 
-  const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
-  addTableRule(turndown);
-  const readme = turndown.turndown(root).trim();
-  return readme ? `# ${crateName} ${version}\n\n${readme}` : null;
+    const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
+    addTableRule(turndown);
+    const readme = turndown.turndown(root).trim();
+    return readme ? `# ${crateName} ${version}\n\n${readme}` : null;
+  } finally {
+    dom.window.close();
+  }
 }
 
 export function createSerialRateLimiter({

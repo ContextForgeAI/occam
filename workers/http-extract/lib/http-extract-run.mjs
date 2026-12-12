@@ -732,14 +732,25 @@ function parseFeedBody(body, finalUrl, contentType) {
   return parseFeedFromHtml(body, finalUrl);
 }
 
+function closeJsdom(dom) {
+  try {
+    dom?.window?.close();
+  } catch {
+    // Closing a window must not hide the extract result.
+  }
+}
+
 function parseFeedFromHtml(html, finalUrl) {
+  let dom;
   try {
     const virtualConsole = new VirtualConsole();
     virtualConsole.on("jsdomError", () => {});
-    const dom = new JSDOM(html, { url: finalUrl, contentType: "text/xml", virtualConsole });
+    dom = new JSDOM(html, { url: finalUrl, contentType: "text/xml", virtualConsole });
     return collectFeedItems(dom.window.document, { baseUrl: finalUrl });
   } catch {
     return null;
+  } finally {
+    closeJsdom(dom);
   }
 }
 
@@ -771,6 +782,14 @@ function extractHtmlToMarkdown(html, finalUrl, requestedUrl, wantBlocks = false,
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", () => {});
   const dom = new JSDOM(html, { url: finalUrl, virtualConsole });
+  try {
+    return extractHtmlToMarkdownFromDom(dom, html, finalUrl, requestedUrl, wantBlocks, wantTables, tDomStart);
+  } finally {
+    closeJsdom(dom);
+  }
+}
+
+function extractHtmlToMarkdownFromDom(dom, html, finalUrl, requestedUrl, wantBlocks, wantTables, tDomStart) {
   const doc = dom.window.document;
   const access = collectAccessEvidence(doc, { requestedUrl, finalUrl });
   const iframeBlocks = collectIframeMarkdownBlocks(doc, finalUrl);

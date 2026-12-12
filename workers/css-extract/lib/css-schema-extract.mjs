@@ -37,6 +37,18 @@ export function extractStructured(html, finalUrl, spec) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", () => {});
   const dom = new JSDOM(html, { url: finalUrl, virtualConsole });
+  try {
+    return extractStructuredFromDom(dom, html, finalUrl, spec);
+  } finally {
+    try {
+      dom.window.close();
+    } catch {
+      // Closing a window must not hide the extract result.
+    }
+  }
+}
+
+function extractStructuredFromDom(dom, html, finalUrl, spec) {
   const ctx = {
     doc: dom.window.document,
     html,
