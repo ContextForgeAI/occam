@@ -20,6 +20,8 @@ let runsSinceRecycle = 0;
 let inFlight = 0;
 let recyclePending = false;
 let exiting = false;
+let lastActivityMs = Date.now();
+const IDLE_RECYCLE_RSS_BYTES = 256 * 1024 * 1024;
 
 function recycleAfterRuns() {
   const raw = Number(process.env.OCCAM_HTTP_DAEMON_RECYCLE_AFTER_RUNS ?? 50);
@@ -30,6 +32,30 @@ function recycleRssBytes() {
   const raw = Number(process.env.OCCAM_HTTP_DAEMON_RSS_MB ?? 768);
   const mb = Number.isFinite(raw) && raw >= 32 ? raw : 512;
   return mb * 1024 * 1024;
+}
+
+function idleRecycleMs() {
+  const raw = process.env.OCCAM_HTTP_DAEMON_IDLE_TTL_MS;
+  if (raw === undefined || raw === "") {
+    return 120_000;
+  }
+  const ttlMs = Number(raw);
+  return Number.isFinite(ttlMs) && ttlMs >= 0 ? ttlMs : 120_000;
+}
+
+function maybeIdleRecycle() {
+  const idleMs = idleRecycleMs();
+  if (idleMs <= 0 || exiting || recyclePending || inFlight > 0) {
+    return;
+  }
+  if (Date.now() - lastActivityMs < idleMs) {
+    return;
+  }
+  if (process.memoryUsage().rss <= IDLE_RECYCLE_RSS_BYTES) {
+    return;
+  }
+  recyclePending = true;
+  scheduleExitIfIdle();
 }
 
 function scheduleExitIfIdle() {
@@ -137,6 +163,7 @@ const server = http.createServer(async (req, res) => {
         ?? null;
 
       inFlight += 1;
+      lastActivityMs = Date.now();
       try {
         const result = await runWithOverlay(overlaySeed, overlayStrict, () =>
           runHttpExtract({
@@ -151,6 +178,7 @@ const server = http.createServer(async (req, res) => {
         await sendJson(res, 200, result);
       } finally {
         inFlight = Math.max(0, inFlight - 1);
+        lastActivityMs = Date.now();
         scheduleExitIfIdle();
       }
       return;
@@ -178,4 +206,6 @@ server.on("error", (err) => {
 server.listen(port, "127.0.0.1", () => {
   process.stdout.write(`OCCAM_HTTP_DAEMON_READY ${port}\n`);
   process.stderr.write(`occam-http-daemon listening on 127.0.0.1:${port}\n`);
+  const idleTimer = setInterval(maybeIdleRecycle, 250);
+  idleTimer.unref();
 });
