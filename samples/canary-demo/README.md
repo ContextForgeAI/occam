@@ -83,4 +83,4 @@ answers from prior knowledge cannot — the value did not exist when it was trai
 ## What this does not demonstrate
 
 The demo shows the protocol works. It says nothing about whether canaries *reduce* hallucination on
-real pages — that is [H1](../../docs/research/hypothesis.md), and it has not been measured.
+real pages. The tool contract is [`occam_canary_verify`](../../docs/tools-reference.md#occam_canary_verify).

@@ -322,7 +322,7 @@ unreachable, so the verifier would silently lose a state.
 Vectors are derived with the **public, non-production** root key
 `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f` (byte *i* = *i*).
 
-The canonical file is [`docs/testing/canary-vectors.json`](docs/testing/canary-vectors.json)
+The canonical file is [`tests/OccamMcp.Core.Tests/Canary/canary-vectors.json`](tests/OccamMcp.Core.Tests/Canary/canary-vectors.json)
 (SHA-256 `d0cc1b15096451f9c63d9c53d428f7b3f468800f3ac8e5cddbdbb838da0e50b5`).
 
 | sessionId                      | bucket  | bytes | sentinel                                      |
@@ -338,7 +338,7 @@ The canonical file is [`docs/testing/canary-vectors.json`](docs/testing/canary-v
 Verify an implementation against them with:
 
 ```bash
-occam canary vectors --verify docs/testing/canary-vectors.json   # expects CANARY_VECTORS_OK
+occam canary vectors --verify tests/OccamMcp.Core.Tests/Canary/canary-vectors.json   # expects CANARY_VECTORS_OK
 occam canary vectors --emit --out /tmp/local.json                # must be byte-identical
 ```
 
@@ -364,8 +364,7 @@ occam canary smoke      # HTTP round trip: issue, read, verify, reject
 
 ## 11. Open questions
 
-These are research questions, not implementation gaps. They are tracked in
-[`docs/research/hypothesis.md`](docs/research/hypothesis.md).
+These are research questions, not implementation gaps. The hypothesis note is no longer in the public tree.
 
 1. **Echo fidelity by model size.** How does verbatim reproduction of a 43-character base64url token
    degrade for small models, and does `sentinelBytes = 16` recover it? Unmeasured.

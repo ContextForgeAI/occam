@@ -27,7 +27,7 @@ const outIdx = process.argv.indexOf("--out");
 const outPath =
   outIdx >= 0
     ? process.argv[outIdx + 1]
-    : join(root, "docs/research/results/h2-surface-ab.jsonl");
+    : join(root, "docs-internal/archive/docs/research/results/h2-surface-ab.jsonl");
 
 const surfacesArg = process.argv.indexOf("--surfaces");
 const surfaces =
@@ -41,7 +41,7 @@ const only =
     ? new Set(process.argv[onlyArg + 1].split(",").map((s) => s.trim()).filter(Boolean))
     : null;
 
-const tasks = readFileSync(join(root, "docs/research/tasks/h2-web-reading.jsonl"), "utf8")
+const tasks = readFileSync(join(root, "docs-internal/archive/docs/research/tasks/h2-web-reading.jsonl"), "utf8")
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => JSON.parse(l))

@@ -10,7 +10,7 @@
  *
  * Usage:
  *   node scripts/research/run-h3-competence.mjs
- *   node scripts/research/run-h3-competence.mjs --seed 7 --out docs/research/results/h3-mock.jsonl
+ *   node scripts/research/run-h3-competence.mjs --seed 7 --out docs-internal/archive/docs/research/results/h3-mock.jsonl
  *
  * Marker: H3_PIPELINE_OK when behavioural assignment predicts mock success better than chance
  * ordering (weak < medium < strong) — still NOT a real-model measurement.
@@ -37,9 +37,9 @@ const outIdx = process.argv.indexOf("--out");
 const outPath =
   outIdx >= 0
     ? process.argv[outIdx + 1]
-    : join(root, "docs/research/results/h3-mock.jsonl");
+    : join(root, "docs-internal/archive/docs/research/results/h3-mock.jsonl");
 
-const tasks = readFileSync(join(root, "docs/research/tasks/h2-web-reading.jsonl"), "utf8")
+const tasks = readFileSync(join(root, "docs-internal/archive/docs/research/tasks/h2-web-reading.jsonl"), "utf8")
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => JSON.parse(l));

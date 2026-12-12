@@ -173,7 +173,7 @@ Tier-1 documentation extract. Search and crawl were not measured. On Windows
 the WRB external CLI runner prepends `~/.npm-global/bin` (Unix); set
 `EXTERNAL_SEARCH_PATH` to the npm `external_cli.exe` if `external_cli` is not on `PATH`.
 Do not set `OCCAM_SEARCH_PROVIDER=external_cli`. Decision:
-[docs/examples/capability-eval/q2-wrb/](../../docs/examples/capability-eval/q2-wrb/).
+[docs/quality.md](../../docs/quality.md).
 
 ## Method notes (honesty rules — see HANDOFF §5c)
 

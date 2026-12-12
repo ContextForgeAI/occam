@@ -34,9 +34,9 @@ const outIdx = process.argv.indexOf("--out");
 const outPath =
   outIdx >= 0
     ? process.argv[outIdx + 1]
-    : join(root, "docs/research/results", live ? "h2-live.jsonl" : "h2-mock.jsonl");
+    : join(root, "docs-internal/archive/docs/research/results", live ? "h2-live.jsonl" : "h2-mock.jsonl");
 
-const tasksPath = join(root, "docs/research/tasks/h2-web-reading.jsonl");
+const tasksPath = join(root, "docs-internal/archive/docs/research/tasks/h2-web-reading.jsonl");
 const tasks = readFileSync(tasksPath, "utf8")
   .split(/\r?\n/)
   .filter(Boolean)

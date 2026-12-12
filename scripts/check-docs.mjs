@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { checkDiscoverability } from "./check-docs-discoverability.mjs";
 import { checkHonesty } from "./check-docs-honesty.mjs";
 import { checkReleaseEvidence } from "./check-docs-release-evidence.mjs";
+import { checkNarrative } from "./docs/lint-narrative.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docsRoot = join(repoRoot, "docs");
@@ -255,11 +256,10 @@ if (!existsSync(llmsPath)) {
     "docs/index.md",
     "docs/quick-start.md",
     "docs/choosing-a-tool.md",
-    "docs/tools/index.md",
+    "docs/tools-reference.md",
     "docs/failure-codes.md",
     "docs/configuration.md",
-    "docs/trust-and-safety.md",
-    "docs/mcp-hosts.md",
+    "docs/security.md",
     "MCP_API_SPEC.md",
   ]) {
     if (!llmsText.includes(`(${required})`)) fail(llmsPath, `missing required route: ${required}`);
@@ -268,14 +268,7 @@ if (!existsSync(llmsPath)) {
 
 const indexPath = join(docsRoot, "index.md");
 const indexText = readFileSync(indexPath, "utf8");
-for (const file of docsMarkdown
-  .filter((path) => dirname(path) === docsRoot && basename(path) !== "index.md")
-  .map((path) => basename(path))) {
-  if (!indexText.includes(`(${file}`) && !indexText.includes(`(${file}#`)) {
-    fail(indexPath, `top-level documentation page is not linked: ${file}`);
-  }
-}
-if (!indexText.includes("(tools/index.md)")) fail(indexPath, "missing route to the per-tool index");
+if (!indexText.includes("(tools-reference.md)")) fail(indexPath, "missing route to the tools reference");
 if (!indexText.includes("get-ff-occam.ps1") || !indexText.includes("get-ff-occam.sh")) {
   fail(indexPath, "docs hero must advertise the guarded bootstrap (get-ff-occam.sh and .ps1)");
 }
@@ -360,12 +353,7 @@ if (primaryPackage.dependencies?.["@ff-occam/mcp"] !== version) {
   );
 }
 
-for (const path of [
-  join(repoRoot, "INSTALL.md"),
-  join(docsRoot, "install.md"),
-  join(docsRoot, "connect", "after-install.md"),
-  join(docsRoot, "faq.md"),
-]) {
+for (const path of [join(repoRoot, "INSTALL.md"), join(docsRoot, "install.md")]) {
   const text = readFileSync(path, "utf8");
   const statesReaderCount =
     /\breader\b[^\n]{0,80}\b6\b/i.test(text) || /\b6\b[^\n]{0,80}\breader\b/i.test(text);
@@ -382,7 +370,6 @@ for (const path of [
 for (const path of [
   join(repoRoot, "README.md"),
   join(docsRoot, "index.md"),
-  join(docsRoot, "faq.md"),
   join(repoRoot, "packages", "ff-occam", "README.md"),
 ]) {
   const text = readFileSync(path, "utf8");
@@ -410,22 +397,15 @@ for (const path of publicMarkdown) {
   }
 }
 
-const toolIndexPath = join(docsRoot, "tools", "index.md");
-const toolIndex = readFileSync(toolIndexPath, "utf8");
+const toolReferencePath = join(docsRoot, "tools-reference.md");
 const combinedReference = [
-  toolIndex,
-  readFileSync(join(docsRoot, "tools-reference.md"), "utf8"),
+  readFileSync(toolReferencePath, "utf8"),
   readFileSync(join(repoRoot, "MCP_API_SPEC.md"), "utf8"),
 ].join("\n");
 for (const tool of coreTools) {
-  const page = join(docsRoot, "tools", `${tool}.md`);
-  if (!existsSync(page)) fail(toolIndexPath, `missing per-tool page: docs/tools/${tool}.md`);
-  if (!toolIndex.includes(`(${tool}.md)`)) fail(toolIndexPath, `tool page is not linked: ${tool}.md`);
-  if (!combinedReference.includes(`\`${tool}\``)) fail(toolIndexPath, `tool is absent from reference docs: ${tool}`);
-}
-for (const page of readdirSync(join(docsRoot, "tools"))
-  .filter((name) => name.endsWith(".md") && name !== "index.md")) {
-  if (!toolIndex.includes(`(${page})`)) fail(toolIndexPath, `orphan per-tool page: ${page}`);
+  if (!combinedReference.includes(`\`${tool}\``)) {
+    fail(toolReferencePath, `tool is absent from reference docs: ${tool}`);
+  }
 }
 
 const activeTextFiles = [
@@ -472,6 +452,8 @@ errors.push(...honestyErrors);
 
 const evidenceErrors = checkReleaseEvidence(repoRoot);
 errors.push(...evidenceErrors);
+
+errors.push(...checkNarrative(repoRoot));
 
 if (errors.length > 0) {
   console.error(`docs-check: FAILED (${errors.length} issue${errors.length === 1 ? "" : "s"})`);

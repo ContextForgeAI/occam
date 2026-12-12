@@ -31,23 +31,23 @@ sha256() {
   echo
 
   echo "### semantic check: re-derive every committed vector"
-  "$DOTNET" "$CORE_DLL" canary vectors --verify docs/testing/canary-vectors.json
+  "$DOTNET" "$CORE_DLL" canary vectors --verify tests/OccamMcp.Core.Tests/Canary/canary-vectors.json
   echo "vectors_exit=$?"
   echo
 
   echo "### byte check: emit to a file and compare SHA-256 with the committed baseline"
   "$DOTNET" "$CORE_DLL" canary vectors --emit --out "$OUT/canary-vectors-local.json"
-  BASE_HASH=$(sha256 docs/testing/canary-vectors.json)
+  BASE_HASH=$(sha256 tests/OccamMcp.Core.Tests/Canary/canary-vectors.json)
   LOCAL_HASH=$(sha256 "$OUT/canary-vectors-local.json")
   echo "baseline_sha256=$BASE_HASH"
   echo "local_sha256=$LOCAL_HASH"
-  echo "baseline_bytes=$(wc -c < docs/testing/canary-vectors.json | tr -d ' ')"
+  echo "baseline_bytes=$(wc -c < tests/OccamMcp.Core.Tests/Canary/canary-vectors.json | tr -d ' ')"
   echo "local_bytes=$(wc -c < "$OUT/canary-vectors-local.json" | tr -d ' ')"
   if [ "$BASE_HASH" = "$LOCAL_HASH" ]; then
     echo "vectors_byte_identical=yes"
   else
     echo "vectors_byte_identical=no"
-    diff -u docs/testing/canary-vectors.json "$OUT/canary-vectors-local.json" || true
+    diff -u tests/OccamMcp.Core.Tests/Canary/canary-vectors.json "$OUT/canary-vectors-local.json" || true
   fi
 } > "$OUT/canary-vectors.log" 2>&1
 

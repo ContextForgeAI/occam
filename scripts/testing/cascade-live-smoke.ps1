@@ -1,7 +1,7 @@
 # Live cascade smoke — three public URLs, wall-clock latency, no invented numbers.
 # Usage (from repo root, OCCAM_HOME set):
 #   pwsh scripts/testing/cascade-live-smoke.ps1
-#   pwsh scripts/testing/cascade-live-smoke.ps1 -OutDir docs/testing/windows-x64
+#   pwsh scripts/testing/cascade-live-smoke.ps1 -OutDir artifacts/testing/windows-x64
 param(
     [string]$OutDir = "",
     [string]$PlatformLabel = "windows-x64"
@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
-if (-not $OutDir) { $OutDir = Join-Path $repo "docs/testing/$PlatformLabel" }
+if (-not $OutDir) { $OutDir = Join-Path $repo "artifacts/testing/$PlatformLabel" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $env:OCCAM_HOME = $repo

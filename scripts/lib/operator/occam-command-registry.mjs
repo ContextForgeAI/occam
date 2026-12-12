@@ -22,7 +22,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam.mjs",
     relatedEnv: ["OCCAM_HOME"],
-    seeAlso: "docs/getting-started.md#operator-cli",
+    seeAlso: "docs/quick-start.md",
   },
   {
     id: "install",
@@ -70,7 +70,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-onboard.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_CONFIG", "OCCAM_HOST"],
-    seeAlso: "docs/getting-started.md#operator-cli",
+    seeAlso: "docs/quick-start.md",
     cliAlias: "onboard",
   },
   {
@@ -81,7 +81,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-connect.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_CONNECT", "OCCAM_CONNECT_FORCE", "CI"],
-    seeAlso: "docs/getting-started.md#operator-cli",
+    seeAlso: "docs/quick-start.md",
     cliAlias: "connect",
   },
   {
@@ -91,7 +91,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-disconnect.mjs",
     relatedEnv: ["OCCAM_HOME"],
-    seeAlso: "docs/trust/installation-safety.md",
+    seeAlso: "docs/security.md",
     cliAlias: "disconnect",
   },
   {
@@ -101,7 +101,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-uninstall.mjs",
     relatedEnv: ["OCCAM_HOME"],
-    seeAlso: "docs/trust/installation-safety.md",
+    seeAlso: "docs/security.md",
     cliAlias: "uninstall",
   },
   {
@@ -111,7 +111,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/launch-mcp-host.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_FORCE_DOTNET_RUN"],
-    seeAlso: "docs/getting-started.md",
+    seeAlso: "docs/quick-start.md",
   },
   {
     id: "occam-wrapper",
@@ -139,7 +139,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-session.mjs",
     relatedEnv: ["OCCAM_SESSIONS_ROOT"],
-    seeAlso: "docs/getting-started.md#session-profiles-login-walls",
+    seeAlso: "docs/configuration.md#session-profiles",
     cliAlias: "session",
   },
   {
@@ -168,7 +168,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-playbook-publish.sh",
     relatedEnv: ["OCCAM_HOME", "WT_PLAYBOOKS_PATH"],
-    seeAlso: "docs/roadmap.md#not-shipped-out-of-l0-scope",
+    seeAlso: "docs/concepts.md",
   },
   {
     id: "print-mcp-snippet",
@@ -177,7 +177,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/lib/print-mcp-snippet.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_BROWSER_CHANNEL"],
-    seeAlso: "docs/getting-started.md#wire-into-cursor",
+    seeAlso: "docs/quick-start.md",
     cliAlias: "snippet",
   },
   {
@@ -187,7 +187,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/lib/print-connection-snippet.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_HOST"],
-    seeAlso: "docs/getting-started.md",
+    seeAlso: "docs/quick-start.md",
   },
   {
     id: "get-ff-occam",
@@ -222,7 +222,7 @@ export const COMMAND_REGISTRY = [
     tier: "ci",
     path: "scripts/run-agent-mvp-gate.mjs",
     relatedEnv: ["OCCAM_HOME"],
-    seeAlso: "docs/quality-baseline.md",
+    seeAlso: "docs/quality.md",
   },
   {
     id: "run-agent-popular-hosts",
@@ -249,7 +249,7 @@ export const COMMAND_REGISTRY = [
     tier: "maintainer",
     path: "scripts/run-wide-cursor-desk.ps1",
     relatedEnv: ["OCCAM_HOME"],
-    seeAlso: "corpora/quality-sprint-wide-cursor-desk.PROMPT.md",
+    seeAlso: "docs-internal/archive/corpora/quality-sprint-wide-cursor-desk.PROMPT.md",
   },
   {
     id: "build-release",
@@ -267,7 +267,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-read.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_PROFILE"],
-    seeAlso: "docs/getting-started.md#operator-cli",
+    seeAlso: "docs/quick-start.md",
     cliAlias: "read",
   },
   {
@@ -277,7 +277,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-search.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_SEARCH_PROVIDER"],
-    seeAlso: "docs/tools/occam_search.md",
+    seeAlso: "docs/tools-reference.md#occam_search",
     cliAlias: "search",
   },
   {
@@ -287,7 +287,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-digest.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_PROFILE"],
-    seeAlso: "docs/tools/occam_digest.md",
+    seeAlso: "docs/tools-reference.md#occam_digest",
     cliAlias: "digest",
   },
   {
@@ -297,7 +297,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-pack.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_PROFILE"],
-    seeAlso: "docs/examples/context-packs/README.md",
+    seeAlso: "docs/playbooks.md",
     cliAlias: "pack",
   },
   {
@@ -307,7 +307,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-research.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_PROFILE"],
-    seeAlso: "docs/examples/site-research/README.md",
+    seeAlso: "docs/playbooks.md",
     cliAlias: "research",
   },
   {
@@ -317,7 +317,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-brief.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_PROFILE"],
-    seeAlso: "docs/examples/docs-change-brief/README.md",
+    seeAlso: "docs/playbooks.md",
     cliAlias: "brief",
   },
   {
@@ -327,7 +327,7 @@ export const COMMAND_REGISTRY = [
     tier: "operator",
     path: "scripts/occam-cite.mjs",
     relatedEnv: ["OCCAM_HOME", "OCCAM_PROFILE"],
-    seeAlso: "docs/examples/citation-inspector/README.md",
+    seeAlso: "docs/playbooks.md",
     cliAlias: "cite",
   },
   {
@@ -336,7 +336,7 @@ export const COMMAND_REGISTRY = [
     usage: "node scripts/occam-help.mjs [--json] [command-id]",
     tier: "operator",
     path: "scripts/occam-help.mjs",
-    seeAlso: "docs/getting-started.md#operator-cli",
+    seeAlso: "docs/quick-start.md",
     cliAlias: "help",
   },
   {

@@ -11,7 +11,7 @@
   "skillInstallCommand": "occam skill install --platform all",
   "helpCommand": "occam help --json",
   "connectionSnippetCommand": "node scripts/lib/print-connection-snippet.mjs <OCCAM_HOME> <hostTarget>",
-  "operatorJourneyDoc": "docs/getting-started.md",
+  "operatorJourneyDoc": "docs/quick-start.md",
   "installGuidance": {
     "canonicalLauncher": "node scripts/launch-mcp-host.mjs",
     "canonicalEnv": { "OCCAM_HOME": "<install-root>" },

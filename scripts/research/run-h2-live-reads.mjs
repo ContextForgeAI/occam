@@ -5,7 +5,7 @@
  * Surfaces are recorded for env parity; extract path is the same cascade CLI.
  *
  *   node scripts/research/run-h2-live-reads.mjs
- *   node scripts/research/run-h2-live-reads.mjs --out docs/research/results/h2-live-reads.jsonl
+ *   node scripts/research/run-h2-live-reads.mjs --out docs-internal/archive/docs/research/results/h2-live-reads.jsonl
  *
  * Marker: H2_LIVE_READS_OK when every read task returns ok + must_contain hit.
  */
@@ -20,9 +20,9 @@ const outIdx = process.argv.indexOf("--out");
 const outPath =
   outIdx >= 0
     ? process.argv[outIdx + 1]
-    : join(root, "docs/research/results/h2-live-reads.jsonl");
+    : join(root, "docs-internal/archive/docs/research/results/h2-live-reads.jsonl");
 
-const tasks = readFileSync(join(root, "docs/research/tasks/h2-web-reading.jsonl"), "utf8")
+const tasks = readFileSync(join(root, "docs-internal/archive/docs/research/tasks/h2-web-reading.jsonl"), "utf8")
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => JSON.parse(l))

@@ -173,5 +173,5 @@ jobs:
               issue_number: ${{ github.event.pull_request.number }},
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: '❌ **Playbook validation failed**\n\nThe L4 Genome Gate did not pass for the submitted playbook(s). Please check the workflow logs for details.\n\nCommon issues:\n- Playbook schema validation error\n- Genome fetch failed for referenced domains\n- Extraction quality below K7 threshold (≥70%)\n\nSee [Playbooks concepts](https://github.com/ContextForgeAI/occam/blob/main/docs/concepts.md) and [occam_playbook_resolve](https://github.com/ContextForgeAI/occam/blob/main/docs/tools/occam_playbook_resolve.md) for requirements.'
+              body: '❌ **Playbook validation failed**\n\nThe L4 Genome Gate did not pass for the submitted playbook(s). Please check the workflow logs for details.\n\nCommon issues:\n- Playbook schema validation error\n- Genome fetch failed for referenced domains\n- Extraction quality below K7 threshold (≥70%)\n\nSee [Playbooks concepts](https://github.com/ContextForgeAI/occam/blob/main/docs/concepts.md) and [occam_playbook_resolve](https://github.com/ContextForgeAI/occam/blob/main/docs/tools-reference.md#occam_playbook_resolve) for requirements.'
             })

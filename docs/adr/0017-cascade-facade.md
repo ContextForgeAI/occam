@@ -2,7 +2,7 @@
 
 **Status:** Accepted (engine + MCP + CLI)
 **Date:** 2026-09-16
-**Hypothesis:** [H2](../research/hypothesis.md) (progressive disclosure)
+**Hypothesis:** H2 (progressive disclosure). The research note is no longer in the public tree.
 
 ## Context
 

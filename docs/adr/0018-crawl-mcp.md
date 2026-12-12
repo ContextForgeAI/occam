@@ -22,7 +22,7 @@ Live comparison with scrapers that expose `crawl --mode map|full` (budgets, resu
 ## Consequences
 
 - Agents get a single crawl call under a flag without widening default `tools/list`.
-- Docs mark crawl **experimental** ([experimental.md](../experimental.md)).
+- Docs mark crawl **experimental** ([receipts](../receipts.md#experimental)).
 - Default profiles unchanged; enable with `OCCAM_CRAWL_MCP=1`.
 
 ## Alternatives considered

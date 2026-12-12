@@ -8,14 +8,14 @@ labels: research
 ## Which claim does this address?
 
 <!-- Link the specific hypothesis or specification section. Examples:
-     docs/research/hypothesis.md#h1, PROBE_PROTOCOL.md §7.3, docs/adr/0010 -->
+     PROBE_PROTOCOL.md §7.3, docs/adr/0010. The research notes are not in the public tree. -->
 
 ## Kind of proposal
 
 - [ ] An experiment that would test an existing hypothesis
 - [ ] A reason an existing hypothesis is wrong
-- [ ] Prior art we missed (see `docs/research/related_work.md` §7 for open searches)
-- [ ] A confound or threat to validity in `docs/research/methodology.md`
+- [ ] Prior art we missed
+- [ ] A confound or threat to validity in the method
 - [ ] A new hypothesis
 
 ## The proposal

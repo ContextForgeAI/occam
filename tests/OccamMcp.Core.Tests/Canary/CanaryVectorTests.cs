@@ -5,7 +5,7 @@ using Xunit;
 namespace OccamMcp.Core.Tests.Canary;
 
 /// <summary>
-/// Guards the committed cross-platform vectors in <c>docs/testing/canary-vectors.json</c>.
+/// Guards the committed cross-platform vectors in <c>tests/OccamMcp.Core.Tests/Canary/canary-vectors.json</c>.
 /// </summary>
 /// <remarks>
 /// The vectors are the artefact behind the cross-platform claim: the same file is re-derived on
@@ -28,7 +28,7 @@ public sealed class CanaryVectorTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var candidate = Path.Combine(directory.FullName, "docs", "testing", "canary-vectors.json");
+            var candidate = Path.Combine(directory.FullName, "tests", "OccamMcp.Core.Tests", "Canary", "canary-vectors.json");
             if (File.Exists(candidate))
             {
                 return candidate;

@@ -7,13 +7,13 @@ export const OPERATOR_NEXT_STEPS = [
     id: "path",
     summary: "Add occam to PATH (once per shell profile)",
     command: 'export PATH="$OCCAM_HOME/scripts:$PATH"',
-    doc: "docs/getting-started.md#operator-cli",
+    doc: "docs/quick-start.md",
   },
   {
     id: "control",
     summary: "Open operator menu (settings, doctor, updates, help)",
     command: "occam",
-    doc: "docs/getting-started.md#operator-cli",
+    doc: "docs/quick-start.md",
   },
   {
     id: "verify-install",
@@ -27,12 +27,12 @@ export const OPERATOR_NEXT_STEPS = [
     summary: "Wire MCP host — snippet or onboard wizard",
     command: "occam onboard",
     alt: "occam snippet",
-    doc: "docs/getting-started.md#wire-into-cursor",
+    doc: "docs/quick-start.md",
   },
   {
     id: "reload-mcp",
     summary: "Reload MCP in host (Cursor Settings → MCP, Hermes /reload-mcp, …)",
-    doc: "docs/getting-started.md",
+    doc: "docs/quick-start.md",
   },
   {
     id: "hermes-smoke",

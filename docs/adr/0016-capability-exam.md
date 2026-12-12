@@ -5,7 +5,7 @@
 **Updated:** 2026-09-18 — MCP submit + list_changed path is shipped (`OCCAM_EXAM_MCP=1`).  
 **Updated:** 2026-09-29 — profile tool counts corrected to live registry (reader=11, full=18; exam Strong → full = 18). Historical “8/9/12/15” figures below were accurate at ADR drafting time only.
 
-**Hypothesis:** [H2 and H3](../research/hypothesis.md)
+**Hypothesis:** H2 and H3. The research note is no longer in the public tree.
 
 ## Context
 

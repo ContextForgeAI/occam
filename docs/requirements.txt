@@ -1,3 +1,4 @@
 # Documentation site toolchain only — not used by the Occam runtime.
 mkdocs>=1.6,<2
 mkdocs-material>=9.5,<10
+mkdocs-redirects>=1.2,<2

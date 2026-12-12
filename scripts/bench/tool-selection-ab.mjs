@@ -4,7 +4,7 @@
 // Occam 1.1 R5 decision (do not reverse without a new measured A/B):
 //   - Keep tool name `occam_transcode` — rename to `occam_read` HURT first-tool pick.
 //   - Keep DESC_B ("default page reader") as the live Description on OccamTranscodeTool.
-//   - DX work for R5 is instructions/docs/recipes (thin≠short, digest vs N×transcode), not rename.
+//   - DX work for R5 is instructions/docs/playbooks.md (thin≠short, digest vs N×transcode), not rename.
 //
 // The friction (measured on the Hermes battery): the agent calls the built-in `web_extract`
 // first and only sometimes falls through to occam. That is a TOOL-DESCRIPTION / NAMING problem,

@@ -230,7 +230,7 @@ set `OCCAM_HOME` after running `occam doctor` so the RID-specific AOT publish is
 
 - **MCP API Spec**: https://github.com/ContextForgeAI/occam/blob/main/MCP_API_SPEC.md
 - **Choosing a tool**: https://github.com/ContextForgeAI/occam/tree/main/docs/choosing-a-tool.md
-- **Recipes**: https://github.com/ContextForgeAI/occam/tree/main/docs/recipes.md
+- **Recipes**: https://github.com/ContextForgeAI/occam/blob/main/docs/playbooks.md
 - **Failure codes**: https://github.com/ContextForgeAI/occam/blob/main/docs/failure-codes.md
 
 ## License
