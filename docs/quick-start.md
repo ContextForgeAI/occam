@@ -18,18 +18,18 @@ A successful `occam` call looks like this:
 
 ## Install
 
-Use the release tarball. You need Node.js 20 or newer and the `cosign` command. You do not need a .NET SDK. Release `1.4.0` declares `signaturePolicy=required-cosign-v1`: the installer checks the Cosign bundle and stops if `cosign` is missing. The signature checks the archive, not the page text. The longer contract is [install.md](install.md).
+Use the release tarball. You need Node.js 20 or newer and the `cosign` command. You do not need a .NET SDK. Release `1.4.1` declares `signaturePolicy=required-cosign-v1`: the installer checks the Cosign bundle and stops if `cosign` is missing. The signature checks the archive, not the page text. The longer contract is [install.md](install.md).
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
+irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.ps1 | iex
 ```
 
 Linux x64 / macOS Apple Silicon:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.sh | bash
 ```
 
 ## Connect

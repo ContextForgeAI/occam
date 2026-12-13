@@ -23,12 +23,12 @@ Full install (recommended). **Prerequisites:** Node.js 20+ and [Cosign](https://
 
 ```powershell
 # Windows
-irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
+irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.ps1 | iex
 ```
 
 ```bash
 # Linux x64 / macOS Apple Silicon
-curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.sh | bash
 ```
 
 This package is a thin CLI wrapper around

@@ -21,13 +21,13 @@ Published RIDs are `win-x64`, `linux-x64`, and `osx-arm64`. Other architectures 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
+irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.ps1 | iex
 ```
 
 Linux x64 / macOS Apple Silicon:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.sh | bash
 ```
 
 The script downloads `ff-occam-<version>-<rid>.tar.gz`, checks the manifest, extracts to `~/.local/share/ff-occam`, runs doctor, and runs `occam connect`.

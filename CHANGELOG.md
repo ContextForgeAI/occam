@@ -2,19 +2,24 @@
 
 All notable changes to **FFOccamMCP** (L0 core) are documented here.
 
-Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer; `1.0.0-rc.1`…`1.0.0-rc.5` were release candidates; **`1.0.0` was first GA**; current public default is **`1.4.0`**.
+Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer; `1.0.0-rc.1`…`1.0.0-rc.5` were release candidates; **`1.0.0` was first GA**; current public default is **`1.4.1`**.
 
 Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git history keeps both files.
 
 ## [Unreleased]
 
+## [1.4.1] — 2026-12-14
+
 ### Fixed
 
-- **Windows bootstrap:** `irm | iex` of `get-ff-occam.ps1` now reaches `cosign verify-blob` when the release manifest says `signaturePolicy=required-cosign-v1`. An empty `$PSScriptRoot` (normal for `Invoke-Expression`) was passed to `Join-Path` first, so the installer stopped before the signature check.
+- **Windows bootstrap:** `irm | iex` of `get-ff-occam.ps1` reaches `cosign verify-blob` when the release manifest says `signaturePolicy=required-cosign-v1`. An empty `$PSScriptRoot` (normal for `Invoke-Expression`) was passed to `Join-Path` first, so `v1.4.0` stopped before the signature check.
+- **`occam` on a new terminal:** macOS writes a PATH block to `~/.zshrc`. Linux writes the same block to `~/.bashrc` and `~/.profile`. Windows still prepends the User PATH.
+- **macOS doctor:** bash 3.2 with `set -u` no longer aborts runtime setup when the worker-install argument list is empty.
+- **Doctor SSRF check:** an IPv4-mapped loopback literal is rejected as a private address before DNS, so `occam doctor` does not warn that protection is degraded.
 
 ### Changed
 
-- **Front door:** the README and quick start say why a read is bounded (HTTP first, a local browser when that attempt might be fixed, a token budget), state that release `1.4.0` requires `cosign`, point at playbooks, and split the expectation list.
+- **Front door:** the README and quick start say why a read is bounded (HTTP first, a local browser when that attempt might be fixed, a token budget), state that release `1.4.1` requires `cosign`, point at playbooks, and split the expectation list.
 
 ## [1.4.0] — 2026-12-13
 

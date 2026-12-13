@@ -29,6 +29,7 @@ import {
   splitPathEntries,
   writeUserLauncher,
   ensureWindowsUserPath,
+  ensureUnixUserPath,
 } from "./install-user-cli.mjs";
 
 function testPathHelpers() {
@@ -264,6 +265,33 @@ function testEnsurePathDryRunAndMock() {
   assert.doesNotMatch(captured, /\(\$parts \+ \$dir\)/);
 }
 
+function testUnixUserPath() {
+  const home = mkdtempSync(join(tmpdir(), "occam-path-unix-"));
+  const mac = mkdtempSync(join(tmpdir(), "occam-path-mac-"));
+  try {
+    const first = ensureUnixUserPath(home, { platform: "linux", shell: "/bin/bash" });
+    assert.equal(first.changed, true);
+    const bashrc = readFileSync(join(home, ".bashrc"), "utf8");
+    const profile = readFileSync(join(home, ".profile"), "utf8");
+    assert.match(bashrc, /# occam-user-path: begin/);
+    assert.match(bashrc, /\$HOME\/\.local\/bin/);
+    assert.match(profile, /# occam-user-path: begin/);
+    assert.equal(existsSync(join(home, ".zshrc")), false);
+    const second = ensureUnixUserPath(home, { platform: "linux", shell: "/bin/bash" });
+    assert.equal(second.changed, false);
+    assert.equal(readFileSync(join(home, ".bashrc"), "utf8").split("# occam-user-path: begin").length, 2);
+
+    const macFirst = ensureUnixUserPath(mac, { platform: "darwin", shell: "/bin/zsh" });
+    assert.equal(macFirst.changed, true);
+    assert.equal(existsSync(join(mac, ".zshrc")), true);
+    assert.equal(existsSync(join(mac, ".bashrc")), false);
+    assert.match(readFileSync(join(mac, ".zshrc"), "utf8"), /\$HOME\/\.local\/bin/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(mac, { recursive: true, force: true });
+  }
+}
+
 function testBinDir() {
   assert.ok(resolveUserBinDir("/home/me").replace(/\\/g, "/").endsWith("/.local/bin"));
 }
@@ -277,6 +305,7 @@ function main() {
   testWindowsLauncherRollback();
   testNeedsOverlay();
   testEnsurePathDryRunAndMock();
+  testUnixUserPath();
   testBinDir();
   console.log("install-user-cli.selftest: OK");
 }

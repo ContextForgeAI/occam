@@ -9,11 +9,11 @@ Default profile: 6 tools — `occam_client_capabilities`, `occam`, `occam_search
 The first call on a fresh install is `occam` with a URL. `npx ff-occam@1.4.0` is an experimental host-only launcher. The guarded install is the release tarball:
 
 ```powershell
-irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1 | iex
+irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.ps1 | iex
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.sh | bash
 ```
 
 ## Start here

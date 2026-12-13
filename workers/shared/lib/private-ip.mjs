@@ -127,7 +127,23 @@ export class SsrfBlockedError extends Error {
  * @returns {Promise<Array<{ address: string, family: number }>>}
  * @throws {SsrfBlockedError} private_ip_blocked | dns_resolution_failed
  */
+function ipLiteralRecord(hostname) {
+  const host = String(hostname || "").trim().replace(/^\[|\]$/g, "");
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return { address: host, family: 4 };
+  if (host.includes(":")) return { address: host.toLowerCase(), family: 6 };
+  return null;
+}
+
 export async function resolveAndValidateHost(hostname, { allowPrivate = false } = {}) {
+  // IP literals must not go through DNS. getaddrinfo on ::ffff:127.0.0.1 is not
+  // a stable private_ip_blocked, and a mapped loopback must not become a socket.
+  const literal = ipLiteralRecord(hostname);
+  if (literal) {
+    if (!allowPrivate && isPrivateIp(literal.address)) {
+      throw new SsrfBlockedError("private_ip_blocked");
+    }
+    return [literal];
+  }
   const dns = await import("node:dns").then((m) => m.promises);
   let records;
   try {

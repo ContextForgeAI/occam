@@ -7,9 +7,10 @@
  *
  *   node install-user-cli.mjs --home <OCCAM_HOME> [--no-overlay] [--json]
  *
- * PATH persistence on Windows is done via PowerShell User-scope env (no admin).
- * Current-process PATH is printed as `pathForCurrentProcess` / `PATH_PREPEND=<dir>`
- * for the shell wrapper to prepend (Node cannot mutate the parent PowerShell process).
+ * PATH persistence: Windows User PATH via PowerShell (no admin). macOS appends a
+ * marked block to `~/.zshrc`. Linux appends the same block to `~/.bashrc` and
+ * `~/.profile`. Current-process PATH is printed as `pathForCurrentProcess`
+ * (Node cannot mutate the parent shell).
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -672,6 +673,58 @@ if (-not $hit) {
   return { changed, pathValue: abs, dryRun: false };
 }
 
+const UNIX_PATH_BEGIN = "# occam-user-path: begin";
+const UNIX_PATH_END = "# occam-user-path: end";
+
+/** POSIX snippet. The case guard keeps a sourced pair (.profile + .bashrc) from doubling PATH. */
+export function unixUserPathSnippet() {
+  return [
+    UNIX_PATH_BEGIN,
+    "# Added by Occam. Safe to keep; the installer will not duplicate this block.",
+    'case ":$PATH:" in',
+    '  *":$HOME/.local/bin:"*) ;;',
+    '  *) export PATH="$HOME/.local/bin:$PATH" ;;',
+    "esac",
+    UNIX_PATH_END,
+    "",
+  ].join("\n");
+}
+
+/**
+ * Persist ~/.local/bin for new terminals. Does not edit the current process.
+ * @param {string} homeDir
+ * @param {{ platform?: string, shell?: string }} [opts]
+ */
+export function ensureUnixUserPath(homeDir, opts = {}) {
+  const home = resolve(String(homeDir || ""));
+  const plat = opts.platform ?? platform();
+  const shell = String(opts.shell ?? process.env.SHELL ?? "");
+  /** @type {string[]} */
+  const names = [];
+  if (plat === "darwin") {
+    names.push(".zshrc");
+    if (shell.includes("bash")) names.push(".bashrc");
+  } else {
+    names.push(".bashrc");
+    names.push(".profile");
+    if (shell.includes("zsh")) names.push(".zshrc");
+  }
+  const snippet = unixUserPathSnippet();
+  let changed = false;
+  /** @type {string[]} */
+  const files = [];
+  for (const name of names) {
+    const file = join(home, name);
+    const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+    files.push(file);
+    if (text.includes(UNIX_PATH_BEGIN)) continue;
+    const next = text.length === 0 || text.endsWith("\n") ? text + snippet : `${text}\n${snippet}`;
+    writeFileSync(file, next, "utf8");
+    changed = true;
+  }
+  return { changed, files };
+}
+
 /**
  * @param {string} baseUrl explicit HTTPS source or a local root for development/private mirrors
  * @param {string} occamHome
@@ -768,8 +821,9 @@ export async function installUserCli(opts) {
       pathPersisted = r.changed;
       actions.push(r.changed ? "user-path:changed" : "user-path:unchanged");
     } else {
-      // Unix: many profiles already include ~/.local/bin; we still report it for the shell to export.
-      actions.push("user-path:shell-export");
+      const r = ensureUnixUserPath(homeDir, { platform: plat });
+      pathPersisted = r.files.length > 0;
+      actions.push(r.changed ? "user-path:changed" : "user-path:unchanged");
     }
   }
 

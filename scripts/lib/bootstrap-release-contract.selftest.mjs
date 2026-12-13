@@ -17,14 +17,14 @@ import {
 } from "./bootstrap-release-contract.mjs";
 
 function main() {
-  assert.equal(PUBLIC_DEFAULT_RELEASE_VERSION, "1.4.0");
+  assert.equal(PUBLIC_DEFAULT_RELEASE_VERSION, "1.4.1");
   assert.equal(
     publicDefaultBootstrapScriptUrl("sh"),
-    "https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.sh",
+    `https://raw.githubusercontent.com/ContextForgeAI/occam/v${PUBLIC_DEFAULT_RELEASE_VERSION}/scripts/get-ff-occam.sh`,
   );
   assert.equal(
     publicDefaultBootstrapScriptUrl("ps1"),
-    "https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.0/scripts/get-ff-occam.ps1",
+    `https://raw.githubusercontent.com/ContextForgeAI/occam/v${PUBLIC_DEFAULT_RELEASE_VERSION}/scripts/get-ff-occam.ps1`,
   );
 
   // LEGACY MANIFEST: runtimeLayout absent → legacy + sha256-only

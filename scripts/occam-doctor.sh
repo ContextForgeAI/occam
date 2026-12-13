@@ -74,7 +74,13 @@ if [[ -f "$ENSURE_WORKERS" ]]; then
     ensure_args+=(--force)
   fi
   doctor_echo "workers npm deps (ensure/repair) ..."
-  if ! node "$ENSURE_WORKERS" "${ensure_args[@]}"; then
+  # macOS /bin/bash is 3.2: with set -u, "${empty[@]}" is an unbound variable.
+  if [[ ${#ensure_args[@]} -gt 0 ]]; then
+    if ! node "$ENSURE_WORKERS" "${ensure_args[@]}"; then
+      echo "error: workers npm install failed — run: occam install-workers --force" >&2
+      exit 1
+    fi
+  elif ! node "$ENSURE_WORKERS"; then
     echo "error: workers npm install failed — run: occam install-workers --force" >&2
     exit 1
   fi
