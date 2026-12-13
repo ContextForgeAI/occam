@@ -82,15 +82,28 @@ internal sealed class BatchJobService(IBatchJobStore store) : IBatchJobService
         limit = Math.Clamp(limit, 1, 200);
         cursor = Math.Max(0, cursor);
         var rows = store.GetItems(job.Id, cursor, limit + 1);
+        var items = new List<BatchItemResult>(Math.Min(limit, rows.Count));
         int? nextCursor = null;
-        if (rows.Count > limit)
+        foreach (var row in rows)
         {
-            nextCursor = cursor + limit;
-            rows = rows.Take(limit).ToList();
+            if (row.State is BatchItemStates.Pending or BatchItemStates.Running)
+            {
+                // Unfinished work is not a failed extract. Stop so the same
+                // cursor still sees this seq after it completes.
+                nextCursor = row.Seq;
+                break;
+            }
+
+            if (items.Count == limit)
+            {
+                nextCursor = row.Seq;
+                break;
+            }
+
+            items.Add(MapItemResult(row));
         }
 
-        var items = rows.Select(MapItemResult).ToArray();
-        return (new BatchResultsResponse(job.Id, items, nextCursor), null);
+        return (new BatchResultsResponse(job.Id, items.ToArray(), nextCursor), null);
     }
 
     internal static bool TryValidateSubmit(

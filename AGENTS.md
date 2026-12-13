@@ -27,7 +27,7 @@ Contributor build (this file) requires .NET 10 — that path is for developers, 
 | `scripts/occam-doctor.ps1` | 12-tool public wiki |
 | Gate `benchmarks/l0-gate` → `L0_GATE_OK` / `L0_GATE_FAST_OK` / `L1A_TOKEN_OK` / `L1B_PROBE_OK` / `L1_FAILURE_TAXONOMY_OK` / `L2_DIGEST_OK` / `L2_MAP_OK` / **`L2_SESSION_OK`** / **`L2_TRANSPORT_OK`** / **`L2_EGRESS_OK`** / **`L2_MEDIA_REFS_OK`** / **`L3_HEAL_LEARN_OK`** / **`L4_GENOME_OK`** / **`L5_BATCH_OK`** / **`L6_BROWSER_POOL_OK`** / **`L7_RESOURCE_SAFETY_OK`** / **`L8_AGENT_FIRST_OK`** (L9 golden set folds into `L0_GATE_OK`) | Wide Validation, wave2-eval |
 
-**Live by default** — every call fetches the page unless the caller explicitly opts into the local TTL-bound response cache with `cache_ttl_s > 0`; private/session-bound requests are never cached (**v1.4.1** published — **16** core tools + Receipt v1 + opt-in batch/watch/consensus/atlas/exam; Agent-First AF-1..AF-6; PB2–PB4b shipped; L0 core CLOSED).
+**Live by default** — every call fetches the page unless the caller explicitly opts into the local TTL-bound response cache with `cache_ttl_s > 0`; private/session-bound requests are never cached (**v1.4.2** published — **16** core tools + Receipt v1 + opt-in batch/watch/consensus/atlas/exam; Agent-First AF-1..AF-6; PB2–PB4b shipped; L0 core CLOSED).
 
 **Tool surface freeze:** no new MCP tools until install ship is zero-config.
 Any new tool requires an ADR + explicit human approval. Opt-in env-gated tools
@@ -288,7 +288,7 @@ Public operator variables are generated into `docs/configuration.md`. The names 
 | `OCCAM_HOST_RELEASE_VERSION` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `packages/occam-mcp/lib/host-release-version.mjs:12` |
 | `OCCAM_HTTP_DAEMON_SCRIPT` | network | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/HttpDaemonHost.cs:375` |
 | `OCCAM_HTTP_EXTRACT_SCRIPT` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/WorkerPaths.cs:12` |
-| `OCCAM_INSTALL_QUIET` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:880` |
+| `OCCAM_INSTALL_QUIET` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:886` |
 | `OCCAM_LATEST_VERSION` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/update-check.mjs:156` |
 | `OCCAM_MCP_SERVER_NAME` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/connect/orchestrator.mjs:236` |
 | `OCCAM_NPX_ON_CLONE` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `packages/occam-mcp/bin/occam-mcp.js:173` |
@@ -296,7 +296,7 @@ Public operator variables are generated into `docs/configuration.md`. The names 
 | `OCCAM_OWNER_LABEL` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Lifecycle/HostIdentity.cs:296` |
 | `OCCAM_PARENT_LABEL` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Lifecycle/HostIdentity.cs:295` |
 | `OCCAM_PARENT_PID` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Lifecycle/HostIdentity.cs:266` |
-| `OCCAM_PATH_DIR` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/install-user-cli.mjs:605` |
+| `OCCAM_PATH_DIR` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/install-user-cli.mjs:606` |
 | `OCCAM_POWERSHELL` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/post-install-ux.mjs:105` |
 | `OCCAM_QUIET_POSTINSTALL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `packages/ff-occam/scripts/postinstall.js:22` |
 | `OCCAM_RC2_HOST` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/rc2-remote-linux-x64.sh:11` |
@@ -313,7 +313,7 @@ Public operator variables are generated into `docs/configuration.md`. The names 
 | `OCCAM_SESSION_ID` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Lifecycle/HostIdentity.cs:28` |
 | `OCCAM_SETUP` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:15` |
 | `OCCAM_TIER_B` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/browser-session.mjs:420` |
-| `OCCAM_UNINSTALL_REEXEC` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/install-user-cli.mjs:298` |
+| `OCCAM_UNINSTALL_REEXEC` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/install-user-cli.mjs:299` |
 | `OCCAM_VERIFY_RELEASE_SIGNATURE_PATH` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:647` |
 | `OCCAM_VERIFY_RELEASE_SIGNATURE_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:654` |
 | `OCCAM_VISUAL_MATRIX_SKIP` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/run-visual-matrix.ps1:13` |
@@ -424,7 +424,7 @@ Report drafts: `artifacts/quality-audit/YYYY-MM-DD-….md` (gitignored). Public 
 
 ## 10. Session start checklist
 
-**Current product track:** **v1.4.1** GA on GitHub Releases (public install default). Foundation includes MCP 2.2, Streamable HTTP, wire enrichments, `ff-occam`, browser interact, profiles, keyless DuckDuckGo search default. npm remains experimental (not the guarded GA install path). Public release identity: `https://github.com/ContextForgeAI/occam`.
+**Current product track:** **v1.4.2** GA on GitHub Releases (public install default). Foundation includes MCP 2.2, Streamable HTTP, wire enrichments, `ff-occam`, browser interact, profiles, keyless DuckDuckGo search default. npm remains experimental (not the guarded GA install path). Public release identity: `https://github.com/ContextForgeAI/occam`.
 
 1. Read **this file** and [docs/index.md](docs/index.md) for current priorities. For a one-page product flashcard (advantages + knobs), read [docs/why-occam.md](docs/why-occam.md) first — agents often miss it.
 2. Confirm **Cursor rules** active: [.cursor/rules/README.md](.cursor/rules/README.md) (6 `.mdc` files).

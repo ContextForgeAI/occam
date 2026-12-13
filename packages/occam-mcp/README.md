@@ -17,14 +17,14 @@
 
 ```bash
 # Primary npm name — stdio mode for any MCP client
-npx ff-occam@1.4.0
+npx ff-occam@1.4.2
 
 # Low-level scoped package (same host and version)
 npx @ff-occam/mcp@1.0.1
 
 # WebSocket mode (experimental)
-npx ff-occam@1.4.0 --mcp-server
-npx ff-occam@1.4.0 --mcp-server --port 5051
+npx ff-occam@1.4.2 --mcp-server
+npx ff-occam@1.4.2 --mcp-server --port 5051
 ```
 
 Operator CLI verbs (`connect`, `doctor`, …) are **not** provided by this package —
@@ -36,17 +36,17 @@ they refuse with a pointer to the guarded installer. Use `get-ff-occam`, then `o
 
 ```bash
 # One-liner from GitHub Releases (no git, no .NET SDK)
-curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.2/scripts/get-ff-occam.sh | bash
 ```
 
 ```powershell
 # Windows
-irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.ps1 | iex
+irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.2/scripts/get-ff-occam.ps1 | iex
 ```
 
 ```bash
 # Experimental MCP-only (not the guarded GA path; command is ff-occam, not occam)
-npx ff-occam@1.4.0
+npx ff-occam@1.4.2
 ```
 
 ## MCP tool surface
@@ -82,7 +82,7 @@ Add to `.cursor/mcp.json`:
   "mcpServers": {
     "ff-occam": {
       "command": "npx",
-      "args": ["-y", "ff-occam@1.4.0"],
+      "args": ["-y", "ff-occam@1.4.2"],
       "env": {
         "OCCAM_PROFILE": "reader"
       }
@@ -105,7 +105,7 @@ Or use the WebSocket transport:
 
 Then start the server:
 ```bash
-npx ff-occam@1.4.0 --mcp-server
+npx ff-occam@1.4.2 --mcp-server
 ```
 
 ## Environment Variables
@@ -125,7 +125,7 @@ Two install modes — do not mix them:
 | Mode | When | MCP launcher |
 |------|------|----------------|
 | **Local tree** | `git clone`, `install.sh`, Level B tarball | `node scripts/launch-mcp-host.mjs` + `OCCAM_HOME` |
-| **npm / npx RC** | `npx ff-occam@1.4.0` from registry | Primary wrapper delegates to `@ff-occam/mcp` and downloads the matching release binary |
+| **npm / npx RC** | `npx ff-occam@1.4.2` from registry | Primary wrapper delegates to `@ff-occam/mcp` and downloads the matching release binary |
 
 For a **git clone or tarball** (not `npx`):
 

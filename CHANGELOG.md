@@ -2,11 +2,17 @@
 
 All notable changes to **FFOccamMCP** (L0 core) are documented here.
 
-Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer; `1.0.0-rc.1`…`1.0.0-rc.5` were release candidates; **`1.0.0` was first GA**; current public default is **`1.4.1`**.
+Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer; `1.0.0-rc.1`…`1.0.0-rc.5` were release candidates; **`1.0.0` was first GA**; current public default is **`1.4.2`**.
 
 Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git history keeps both files.
 
 ## [Unreleased]
+
+## [1.4.2] — 2026-12-14
+
+### Fixed
+
+- **`occam_batch_results`:** a job that is still queued or running no longer returns those URLs as `extraction_failed`. Unfinished items are omitted. `next_cursor` stays on the first unfinished sequence so a later poll can read it. Poll `occam_batch_status` until the job is done before treating an empty page as the end.
 
 ## [1.4.1] — 2026-12-14
 

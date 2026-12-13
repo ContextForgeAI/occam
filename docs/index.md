@@ -6,14 +6,14 @@ Occam reads a live URL into compact Markdown for an agent, or it refuses with a 
 Default profile: 6 tools — `occam_client_capabilities`, `occam`, `occam_search`, `occam_digest`, `occam_map`, `occam_crawl`. Full catalog: 16. Widen with `occam_client_capabilities(profile=…)` or `OCCAM_PROFILE`.
 <!-- /gen:profile-summary -->
 
-The first call on a fresh install is `occam` with a URL. `npx ff-occam@1.4.0` is an experimental host-only launcher. The guarded install is the release tarball:
+The first call on a fresh install is `occam` with a URL. `npx ff-occam@1.4.2` is an experimental host-only launcher. The guarded install is the release tarball:
 
 ```powershell
-irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.ps1 | iex
+irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.2/scripts/get-ff-occam.ps1 | iex
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.1/scripts/get-ff-occam.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.2/scripts/get-ff-occam.sh | bash
 ```
 
 ## Start here

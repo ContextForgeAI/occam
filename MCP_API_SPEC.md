@@ -233,7 +233,7 @@ Declared in `src/FFOccamMcp.Core/Tools/OccamAttestTool.cs`.
 
 Opt-in `OCCAM_BATCH_MCP`. Not part of a profile.
 
-Page completed results for a batch job. Returns items[] and next_cursor (null when exhausted). Opt-in — host must set OCCAM_BATCH_MCP=1.
+Page completed results for a batch job. Unfinished items are omitted and are not reported as extraction_failed. next_cursor is the first unfinished sequence (retry that cursor) or the next page; null when every remaining item is finished. Poll occam_batch_status until the job is done before treating an empty page as the end. Opt-in — host must set OCCAM_BATCH_MCP=1.
 
 Declared in `src/FFOccamMcp.Core/Tools/OccamBatchTools.cs`.
 

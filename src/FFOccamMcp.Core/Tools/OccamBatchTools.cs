@@ -108,7 +108,7 @@ public sealed class OccamBatchStatusTool(IBatchJobService batch)
 [McpServerToolType]
 public sealed class OccamBatchResultsTool(IBatchJobService batch)
 {
-    [McpServerTool(Name = "occam_batch_results"), Description("Page completed results for a batch job. Returns items[] and next_cursor (null when exhausted). Opt-in — host must set OCCAM_BATCH_MCP=1.")]
+    [McpServerTool(Name = "occam_batch_results"), Description("Page completed results for a batch job. Unfinished items are omitted and are not reported as extraction_failed. next_cursor is the first unfinished sequence (retry that cursor) or the next page; null when every remaining item is finished. Poll occam_batch_status until the job is done before treating an empty page as the end. Opt-in — host must set OCCAM_BATCH_MCP=1.")]
     public string Results(
         [Description("Job id returned by occam_batch_submit.")] string job_id,
         [Description("Pagination cursor (0 to start; pass the prior next_cursor to continue).")] int cursor = 0,

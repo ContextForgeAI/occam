@@ -1558,6 +1558,21 @@ internal static class L0InfraUnitTests
             assert("batch service results count", results?.Items.Length == 2);
             assert("batch service results first ok", results?.Items[0].Ok == true);
             assert("batch service results second failed", results?.Items[1].Ok == false);
+
+            var waitingId = Guid.NewGuid().ToString("N");
+            store.InsertJob(
+                new BatchJobRecord(
+                    waitingId,
+                    BatchJobStates.Queued,
+                    DateTimeOffset.UtcNow,
+                    jobParams,
+                    null,
+                    new BatchProgress(1, 0, 0, 0)),
+                ["https://example.com/waiting"]);
+            var (waiting, waitingErr) = service.GetResults(waitingId, cursor: 0, limit: 10);
+            assert(
+                "batch results omit unfinished items",
+                waitingErr is null && waiting?.Items.Length == 0 && waiting.NextCursor == 0);
         }
         finally
         {
