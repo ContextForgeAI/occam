@@ -7,7 +7,8 @@
  * deadlock the HTTP event loop.
  */
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,10 +72,10 @@ function runServeMode() {
   });
 }
 
-function startRepoServerChild() {
+function startRepoServerChild(root = repoRoot) {
   return new Promise((resolve, reject) => {
     let settled = false;
-    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "--serve", repoRoot], {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "--serve", root], {
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
@@ -153,6 +154,21 @@ function extractBootstrapHead(src) {
   return src.slice(0, m.index);
 }
 
+function assertPsScriptRootJoinPathGuarded(ps1) {
+  const lines = ps1.split(/\r?\n/);
+  const guard = /(?:elseif|if)\s*\(\s*(?:-not\s+\[string\]::IsNullOrWhiteSpace\(\$PSScriptRoot\)|\$PSScriptRoot)\s*\)/;
+  for (let i = 0; i < lines.length; i++) {
+    const code = lines[i].replace(/#.*$/, "");
+    if (!/Join-Path\s+\$PSScriptRoot\b/.test(code)) continue;
+    const prior = lines.slice(Math.max(0, i - 12), i).join("\n");
+    assert.match(
+      prior,
+      guard,
+      `Join-Path $PSScriptRoot at line ${i + 1} runs before $PSScriptRoot is tested`,
+    );
+  }
+}
+
 function testSourceGuards() {
   const ps1 = readFileSync(join(repoRoot, "scripts", "get-ff-occam.ps1"), "utf8");
   assert.doesNotMatch(
@@ -160,6 +176,7 @@ function testSourceGuards() {
     /\$candidates\s*=\s*@\(\s*\r?\n\s*\(Join-Path \$PSScriptRoot/,
   );
   assert.match(ps1, /IsNullOrWhiteSpace\(\$PSScriptRoot\)/);
+  assertPsScriptRootJoinPathGuarded(ps1);
   assert.match(ps1, /Assert-SafeInstallPath/);
   // Dual-contract: overlay is allowed only for legacy Level B (rc.2).
   assert.match(ps1, /InstallContract -eq "legacy"/);
@@ -322,6 +339,99 @@ Write-Output 'UNICODE_PROGRESS_OK'
   }
 }
 
+/**
+ * Product path for signaturePolicy=required-cosign-v1: irm|iex must reach cosign
+ * when $PSScriptRoot is empty. Stops at archive preflight so nothing is installed.
+ */
+async function testCosignBranchUnderIrmIex() {
+  const fixture = mkdtempSync(join(tmpdir(), "occam-cosign-pipe-"));
+  const installDir = join(fixture, "install-target");
+  const marker = join(fixture, "cosign-marker.txt");
+  const bin = join(fixture, "bin");
+  const payload = join(fixture, "payload");
+  mkdirSync(bin, { recursive: true });
+  mkdirSync(payload, { recursive: true });
+  writeFileSync(
+    join(bin, "cosign.ps1"),
+    [
+      "Set-Content -LiteralPath $env:OCCAM_TEST_COSIGN_MARKER -Value 'COSIGN_INVOKED' -Encoding ascii",
+      "$global:LASTEXITCODE = 0",
+      "",
+    ].join("\r\n"),
+    "utf8",
+  );
+  writeFileSync(join(payload, "not-the-release.txt"), "not a release\n");
+  const archive = join(fixture, "release.tar.gz");
+  const tar = spawnSync("tar.exe", ["-czf", archive, "-C", payload, "not-the-release.txt"], {
+    encoding: "utf8",
+  });
+  if (tar.status !== 0) {
+    throw new Error(`tar fixture failed (status=${tar.status}): ${tar.stderr || tar.stdout}`);
+  }
+  const version = "9.9.9-pipe";
+  const rid = "win-x64";
+  const sha256 = createHash("sha256").update(readFileSync(archive)).digest("hex");
+  writeFileSync(
+    join(fixture, "manifest.json"),
+    `${JSON.stringify({
+      version,
+      rid,
+      tarball: `ff-occam-${version}-${rid}.tar.gz`,
+      runtimeLayout: "self-contained-v1",
+      sha256,
+      signaturePolicy: "required-cosign-v1",
+    })}\n`,
+  );
+  writeFileSync(join(fixture, "release.tar.gz.bundle"), "not-a-real-bundle\n");
+  copyFileSync(join(repoRoot, "scripts", "get-ff-occam.ps1"), join(fixture, "get-ff-occam.ps1"));
+
+  let srv;
+  try {
+    srv = await startRepoServerChild(fixture);
+    const probePs1 = join(fixture, "probe.ps1");
+    const preflight = join(repoRoot, "scripts", "lib", "archive-preflight.mjs");
+    const q = (p) => p.replace(/'/g, "''");
+    writeFileSync(
+      probePs1,
+      `
+$ErrorActionPreference = 'Stop'
+$env:OCCAM_VERSION = '${version}'
+$env:OCCAM_RID = '${rid}'
+$env:OCCAM_SETUP = 'manual'
+$env:OCCAM_CONNECT_ALL = '0'
+$env:OCCAM_RELEASE_ALLOW_HTTP = '1'
+$env:OCCAM_INSTALL_DIR = '${q(installDir)}'
+$env:OCCAM_RELEASE_MANIFEST_URL = '${srv.base}/manifest.json'
+$env:OCCAM_RELEASE_URL = '${srv.base}/release.tar.gz'
+$env:OCCAM_RELEASE_BUNDLE_URL = '${srv.base}/release.tar.gz.bundle'
+$env:OCCAM_ARCHIVE_PREFLIGHT_PATH = '${q(preflight)}'
+$env:OCCAM_TEST_COSIGN_MARKER = '${q(marker)}'
+Remove-Item Env:OCCAM_HOME -ErrorAction SilentlyContinue
+$env:PATH = '${q(bin)};' + $env:PATH
+irm '${srv.base}/get-ff-occam.ps1' | iex
+`.trimStart(),
+      "utf8",
+    );
+    const r = powershell([
+      "-Command",
+      `Invoke-Expression (Get-Content -LiteralPath '${q(probePs1)}' -Raw)`,
+    ]);
+    const out = `${r.stdout || ""}\n${r.stderr || ""}`;
+    if (r.error) {
+      throw new Error(`cosign-branch spawn error: ${r.error.message}\n${out}`);
+    }
+    assert.doesNotMatch(out, /Cannot bind argument to parameter 'Path'/);
+    assert.equal(existsSync(marker), true, `fake cosign was not invoked:\n${out}`);
+    assert.match(readFileSync(marker, "utf8"), /COSIGN_INVOKED/);
+    assert.match(out, /archive preflight failed|missing expected archive root directory/);
+    assert.notEqual(r.status, 0);
+    assert.equal(existsSync(installDir), false);
+  } finally {
+    if (srv) srv.close();
+    rmSync(fixture, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   if (process.argv[2] === "--serve") {
     runServeMode();
@@ -339,6 +449,8 @@ async function main() {
   console.log("  irm|iex OK");
   await testUnicodeProgressUnderIrmIex();
   console.log("  unicode progress OK");
+  await testCosignBranchUnderIrmIex();
+  console.log("  irm|iex cosign branch OK");
   console.log("bootstrap-ps1-pipe.selftest: OK");
 }
 

@@ -8,6 +8,10 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ## [Unreleased]
 
+### Fixed
+
+- **Windows bootstrap:** `irm | iex` of `get-ff-occam.ps1` now reaches `cosign verify-blob` when the release manifest says `signaturePolicy=required-cosign-v1`. An empty `$PSScriptRoot` (normal for `Invoke-Expression`) was passed to `Join-Path` first, so the installer stopped before the signature check.
+
 ### Changed
 
 - **Front door:** the README and quick start say why a read is bounded (HTTP first, a local browser when that attempt might be fixed, a token budget), state that release `1.4.0` requires `cosign`, point at playbooks, and split the expectation list.

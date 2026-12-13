@@ -784,8 +784,14 @@ try {
         "$ReleaseUrl.bundle"
       }
       Download-File $bundleUrl $bundlePath
-      $repoPreflight = Join-Path $PSScriptRoot "lib\verify-release-signature.mjs"
-      if ($PSScriptRoot -and (Test-Path -LiteralPath $repoPreflight)) {
+      # irm | iex leaves $PSScriptRoot empty. Join-Path throws on "" before any
+      # later check, so the cosign branch never ran. Test the variable first.
+      $repoPreflight = $null
+      if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+        $candidate = Join-Path $PSScriptRoot "lib\verify-release-signature.mjs"
+        if (Test-Path -LiteralPath $candidate) { $repoPreflight = $candidate }
+      }
+      if ($repoPreflight) {
         & node $repoPreflight --manifest $manifestPath --archive $tarballPath --bundle $bundlePath --version $Version
         if ($LASTEXITCODE -ne 0) { throw "release signature verification failed" }
       } else {
