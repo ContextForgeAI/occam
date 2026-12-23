@@ -213,11 +213,15 @@ async function findScrollableListContainer(page) {
     if (!best) {
       return null;
     }
+    const escape = (value) =>
+      typeof CSS !== "undefined" && typeof CSS.escape === "function"
+        ? CSS.escape(value)
+        : String(value).replace(/[^a-zA-Z0-9_-]/g, "\\$&");
     if (best.id) {
-      return `#${best.id}`;
+      return `#${escape(best.id)}`;
     }
     if (best.classList.length > 0) {
-      return `.${best.classList[0]}`;
+      return `.${escape(best.classList[0])}`;
     }
     return best.tagName.toLowerCase();
   });
@@ -231,7 +235,12 @@ async function findScrollableListContainer(page) {
 async function captureContainerItems(page, containerSelector, itemSelector) {
   return page.evaluate(
     ({ containerSelector, itemSelector }) => {
-      const root = document.querySelector(containerSelector);
+      let root = null;
+      try {
+        root = document.querySelector(containerSelector);
+      } catch {
+        return { items: [], height: 0, childCount: 0 };
+      }
       if (!root) {
         return { items: [], height: 0, childCount: 0 };
       }
@@ -270,7 +279,12 @@ async function captureContainerItems(page, containerSelector, itemSelector) {
 async function scrollContainer(page, containerSelector, stepPx) {
   await page.evaluate(
     ({ containerSelector, stepPx }) => {
-      const el = document.querySelector(containerSelector);
+      let el = null;
+      try {
+        el = document.querySelector(containerSelector);
+      } catch {
+        el = null;
+      }
       if (!el) {
         window.scrollBy(0, stepPx);
         return;

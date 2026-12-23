@@ -520,7 +520,8 @@ public sealed class DigestService(
                 sameDomainOnly: true,
                 timeoutMs: 15_000,
                 robotsOnly: false,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken,
+                focusQuery: focusQuery).ConfigureAwait(false);
             pool.AddRange(
                 discovery.Links.Where(l => !MapLinkFilter.IsNonsense(l.Url, l.Path, l.Title)));
         }

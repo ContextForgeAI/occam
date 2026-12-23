@@ -143,9 +143,23 @@ public sealed class OccamRouter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var browser = Record(
-            await _browser!.ExtractAsync(url, cancellationToken).ConfigureAwait(false),
-            EscalationReasonFor(http));
+        ExtractRunResult browser;
+        var httpFailure = ResolveAttemptFailure(http);
+        if (string.Equals(httpFailure, "http_403", StringComparison.OrdinalIgnoreCase))
+        {
+            using (OccamMcp.Core.Workers.BrowserExtractTimeoutScope.Push(8_000))
+            {
+                browser = Record(
+                    await _browser!.ExtractAsync(url, cancellationToken).ConfigureAwait(false),
+                    EscalationReasonFor(http));
+            }
+        }
+        else
+        {
+            browser = Record(
+                await _browser!.ExtractAsync(url, cancellationToken).ConfigureAwait(false),
+                EscalationReasonFor(http));
+        }
 
         var retry = await TryCookieHttpRetryAsync(url, browser, cancellationToken).ConfigureAwait(false);
         if (retry is not null)

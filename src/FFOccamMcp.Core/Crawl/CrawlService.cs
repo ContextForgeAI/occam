@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using OccamMcp.Core.Compile;
+using OccamMcp.Core.Probe;
 using OccamMcp.Core.Routing;
 using OccamMcp.Core.Services;
 using OccamMcp.Core.Tools;
@@ -586,6 +587,8 @@ public sealed class CrawlService(
             ? new[] { "homepage" }
             : new[] { "sitemap", "homepage" };
 
+        var discovered = new List<MappedLink>();
+        var focused = !string.IsNullOrWhiteSpace(focusQuery);
         foreach (var source in sources)
         {
             var map = await mapService.MapAsync(
@@ -601,27 +604,162 @@ public sealed class CrawlService(
                 continue;
             }
 
-            foreach (var link in map.Links)
-            {
-                if (string.IsNullOrWhiteSpace(link.Url) || !seen.Add(link.Url))
-                {
-                    continue;
-                }
+            discovered.AddRange(map.Links);
 
-                queue.Add(link.Url);
-                if (queue.Count >= maxLinks + 1)
-                {
-                    return queue;
-                }
+            // A focused crawl always merges the seed page with the sitemap. An old sitemap
+            // prefix can look like a strong hit and hide newer homepage links.
+            if (focused && string.Equals(source, "sitemap", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
             }
 
-            if (queue.Count > 1)
+            if (discovered.Count > 0)
             {
                 break;
             }
         }
 
+        IEnumerable<MappedLink> ordered = discovered;
+        var expandedOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var expandedPreferredFromHits = new List<MappedLink>();
+        if (focused && discovered.Count > 0)
+        {
+            var scored = MapLinkRanker.RankScored(discovered, focusQuery!);
+            if (MapLinkRanker.HasStrongHit(scored))
+            {
+                var beforeExpand = new HashSet<string>(
+                    discovered.Select(link => link.Url),
+                    StringComparer.OrdinalIgnoreCase);
+                var strongHits = scored
+                    .Where(entry => entry.Score >= MapLinkRanker.StrongHitThreshold)
+                    .Select(entry => entry.Link)
+                    .ToList();
+                var pathHits = strongHits
+                    .Where(link => PathContainsFocusTerm(link.Url, focusQuery!))
+                    .ToList();
+                var hits = (pathHits.Count > 0 ? pathHits : strongHits)
+                    .Take(MapService.MaxSecondLevelHubs)
+                    .ToList();
+                var extra = await mapService.ExpandStrongHitLinksAsync(
+                    hits,
+                    sameDomainOnly: true,
+                    filterNonsense: true,
+                    sessionProfile: sessionProfile,
+                    cancellationToken: cancellationToken,
+                    focusQuery: focusQuery).ConfigureAwait(false);
+                foreach (var link in extra)
+                {
+                    if (!beforeExpand.Add(link.Url))
+                    {
+                        continue;
+                    }
+
+                    discovered.Add(link);
+                    expandedOnly.Add(link.Url);
+                    // Keep the hit-page rank. Re-ranking the merged pool buries a related
+                    // page whose path does not repeat the focus term.
+                    if (SharesSeedPath(seed, link.Url))
+                    {
+                        expandedPreferredFromHits.Add(link);
+                    }
+                }
+            }
+
+            ordered = MapLinkRanker.Rank(discovered, focusQuery, Math.Max(discovered.Count, 1));
+        }
+
+        var strongPreferred = new List<MappedLink>();
+        var expandedPreferred = expandedPreferredFromHits;
+        var preferred = new List<MappedLink>();
+        var rest = new List<MappedLink>();
+        var scoreByUrl = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (focused && discovered.Count > 0)
+        {
+            foreach (var entry in MapLinkRanker.RankScored(discovered, focusQuery!))
+            {
+                scoreByUrl.TryAdd(entry.Link.Url, entry.Score);
+            }
+        }
+        foreach (var link in ordered)
+        {
+            if (!SharesSeedPath(seed, link.Url))
+            {
+                if (!expandedOnly.Contains(link.Url))
+                {
+                    rest.Add(link);
+                }
+
+                continue;
+            }
+
+            if (expandedOnly.Contains(link.Url))
+            {
+                continue;
+            }
+
+            if (scoreByUrl.TryGetValue(link.Url, out var score)
+                     && score >= MapLinkRanker.StrongHitThreshold
+                     && PathContainsFocusTerm(link.Url, focusQuery!))
+            {
+                strongPreferred.Add(link);
+            }
+            else
+            {
+                preferred.Add(link);
+            }
+        }
+
+        // Strong seed-path hits first, then pages found only by reading those hits.
+        preferred.InsertRange(0, expandedPreferred);
+        preferred.InsertRange(0, strongPreferred);
+
+        foreach (var link in preferred.Count > 0 ? preferred.Concat(rest) : rest)
+        {
+            if (string.IsNullOrWhiteSpace(link.Url) || !seen.Add(link.Url))
+            {
+                continue;
+            }
+
+            queue.Add(link.Url);
+            if (queue.Count >= maxLinks + 1)
+            {
+                return queue;
+            }
+        }
+
         return queue;
+    }
+
+    internal static bool PathContainsFocusTerm(string url, string focusQuery)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(focusQuery))
+        {
+            return false;
+        }
+
+        var path = uri.AbsolutePath;
+        return FocusQueryDecomposition.Decompose(focusQuery).AllTerms
+            .Where(term => term.Length >= 3)
+            .Any(term => path.Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static bool SharesSeedPath(string seed, string candidate)
+    {
+        if (!Uri.TryCreate(seed, UriKind.Absolute, out var seedUri)
+            || !Uri.TryCreate(candidate, UriKind.Absolute, out var candidateUri))
+        {
+            return false;
+        }
+
+        var seedPath = seedUri.AbsolutePath.TrimEnd('/');
+        if (seedPath.Length == 0)
+        {
+            return true;
+        }
+
+        var candidatePath = candidateUri.AbsolutePath.TrimEnd('/');
+        return candidatePath.Equals(seedPath, StringComparison.OrdinalIgnoreCase)
+            || candidatePath.StartsWith(seedPath + "/", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static string EncodeResume(CrawlResumeState state)

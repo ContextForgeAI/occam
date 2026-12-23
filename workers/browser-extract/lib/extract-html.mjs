@@ -7,6 +7,7 @@ import { collectMediaRefs } from "../../shared/lib/media-refs.mjs";
 import { collectBlocks } from "../../shared/lib/dom-blocks.mjs";
 import { collectTables } from "../../shared/lib/dom-tables.mjs";
 import { addTableRule } from "../../shared/lib/turndown-table-rule.mjs";
+import { restoreMissingDataTables, snapshotDataTables } from "../../shared/lib/preserve-data-tables.mjs";
 import { collectPageMetadata } from "../../shared/lib/page-metadata.mjs";
 import { collectAccessEvidence } from "../../shared/lib/access-evidence.mjs";
 import { applyErrorShellAccess } from "../../shared/lib/error-shell.mjs";
@@ -49,6 +50,7 @@ export function extractMarkdownFromHtml(html, url, options = {}) {
     stripChrome(doc);
   }
   preserveCodeWrappers(doc);
+  const dataTables = snapshotDataTables(doc);
   const iframeBlocks = processIframes ? collectIframeMarkdownBlocks(doc, url) : [];
 
   const parseDoc = useClone ? doc.cloneNode(true) : doc;
@@ -122,6 +124,7 @@ export function extractMarkdownFromHtml(html, url, options = {}) {
   const body = turndown.turndown(article.content);
   const title = (article.title ?? "").trim();
   let markdown = title.length > 0 ? `# ${title}\n\n${body}` : body;
+  markdown = restoreMissingDataTables(markdown, dataTables, turndown);
   markdown = appendIframeMarkdownBlocks(markdown, iframeBlocks);
   return {
     title,

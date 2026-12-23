@@ -127,6 +127,10 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
                 finalUrl,
                 extractCap,
                 sameDomainOnly));
+            links.AddRange(HtmlLinkExtractor.ExtractFrameSources(
+                fetch.HtmlSample ?? string.Empty,
+                finalUrl,
+                sameDomainOnly));
             links.AddRange(ExtractPrimaryEnrichment(
                 fetch.HtmlSample ?? string.Empty,
                 finalUrl,
@@ -150,7 +154,8 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
                 timeoutMs,
                 robotsOnly: normalizedSource == "robots",
                 requestHeaders: requestHeaders,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken,
+                focusQuery: focusQuery).ConfigureAwait(false);
             latencyMs += discovery.LatencyMs;
             links.AddRange(discovery.Links);
             if (links.Count == 0)
@@ -268,52 +273,107 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
         var extra = new List<MappedLink>();
         var latency = 0;
 
+        var fetchedHubs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var hub in hubs)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var fetch = await fetcher.FetchAsync(
+            latency += await AppendHubLinksAsync(
                 hub.Url,
                 perHubTimeout,
-                maxBytes: 512 * 1024,
-                requestHeaders: requestHeaders,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            latency += fetch.LatencyMs;
-            if (string.IsNullOrWhiteSpace(fetch.HtmlSample))
+                focusQuery,
+                sameDomainOnly,
+                filterNonsense,
+                requestHeaders,
+                fetchedHubs,
+                extra,
+                cancellationToken).ConfigureAwait(false);
+
+            // mdBook print pages inline the book and do not link chapter URLs.
+            // The chapter list lives on the sibling toc.html.
+            if (TryPrintTocSibling(hub.Url, out var tocUrl))
             {
-                continue;
-            }
-
-            var extracted = HtmlLinkExtractor.Extract(
-                fetch.HtmlSample,
-                fetch.FinalUrl ?? hub.Url,
-                maxLinks: 500,
-                sameDomainOnly: sameDomainOnly);
-            foreach (var link in extracted)
-            {
-                if (filterNonsense && MapLinkFilter.IsNonsense(link.Url, link.Path, link.Title))
-                {
-                    continue;
-                }
-
-                extra.Add(link);
-            }
-
-            foreach (var link in ExtractPrimaryEnrichment(
-                         fetch.HtmlSample,
-                         fetch.FinalUrl ?? hub.Url,
-                         focusQuery,
-                         sameDomainOnly))
-            {
-                if (filterNonsense && MapLinkFilter.IsNonsense(link.Url, link.Path, link.Title))
-                {
-                    continue;
-                }
-
-                extra.Add(link);
+                latency += await AppendHubLinksAsync(
+                    tocUrl,
+                    perHubTimeout,
+                    focusQuery,
+                    sameDomainOnly,
+                    filterNonsense,
+                    requestHeaders,
+                    fetchedHubs,
+                    extra,
+                    cancellationToken).ConfigureAwait(false);
             }
         }
 
         return (extra, latency);
+    }
+
+    private async Task<int> AppendHubLinksAsync(
+        string hubUrl,
+        int timeoutMs,
+        string focusQuery,
+        bool sameDomainOnly,
+        bool filterNonsense,
+        IReadOnlyDictionary<string, string>? requestHeaders,
+        HashSet<string> fetchedHubs,
+        List<MappedLink> extra,
+        CancellationToken cancellationToken)
+    {
+        if (!fetchedHubs.Add(hubUrl))
+        {
+            return 0;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var fetch = await fetcher.FetchAsync(
+            hubUrl,
+            timeoutMs,
+            maxBytes: 512 * 1024,
+            requestHeaders: requestHeaders,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(fetch.HtmlSample))
+        {
+            return fetch.LatencyMs;
+        }
+
+        var pageUrl = fetch.FinalUrl ?? hubUrl;
+        foreach (var link in HtmlLinkExtractor.Extract(
+                     fetch.HtmlSample,
+                     pageUrl,
+                     maxLinks: 500,
+                     sameDomainOnly: sameDomainOnly)
+                 .Concat(HtmlLinkExtractor.ExtractFrameSources(fetch.HtmlSample, pageUrl, sameDomainOnly))
+                 .Concat(ExtractPrimaryEnrichment(fetch.HtmlSample, pageUrl, focusQuery, sameDomainOnly)))
+        {
+            if (filterNonsense && MapLinkFilter.IsNonsense(link.Url, link.Path, link.Title))
+            {
+                continue;
+            }
+
+            extra.Add(link);
+        }
+
+        return fetch.LatencyMs;
+    }
+
+    internal static bool TryPrintTocSibling(string hubUrl, out string tocUrl)
+    {
+        tocUrl = string.Empty;
+        if (!Uri.TryCreate(hubUrl, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        var path = uri.AbsolutePath;
+        if (!path.EndsWith("/print.html", StringComparison.OrdinalIgnoreCase)
+            && !path.EndsWith("/print.htm", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var slash = path.LastIndexOf('/');
+        var tocPath = path[..(slash + 1)] + "toc.html";
+        tocUrl = uri.GetLeftPart(UriPartial.Authority) + tocPath;
+        return true;
     }
 
     private static IReadOnlyList<MappedLink> ExtractPrimaryEnrichment(
@@ -362,7 +422,8 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
     {
         var path = link.Path.ToLowerInvariant();
         if (path.EndsWith('/') || path.EndsWith("/index.html", StringComparison.Ordinal)
-            || path.EndsWith("/index.htm", StringComparison.Ordinal))
+            || path.EndsWith("/index.htm", StringComparison.Ordinal)
+            || IsContentsHub(path))
         {
             return true;
         }
@@ -413,7 +474,98 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
             score += 2;
         }
 
+        if (IsContentsHub(path))
+        {
+            score += 6;
+        }
+
         return score;
+    }
+
+    private static bool IsContentsHub(string path) =>
+        path.EndsWith("/print.html", StringComparison.Ordinal)
+        || path.EndsWith("/print.htm", StringComparison.Ordinal)
+        || path.EndsWith("/toc.html", StringComparison.Ordinal)
+        || path.EndsWith("/toc.htm", StringComparison.Ordinal)
+        || path.EndsWith("/contents.html", StringComparison.Ordinal)
+        || path.EndsWith("/contents.htm", StringComparison.Ordinal)
+        || path.EndsWith("/print", StringComparison.Ordinal)
+        || path.EndsWith("/toc", StringComparison.Ordinal)
+        || path.EndsWith("/contents", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Read outbound links from strong focus hits so crawl can follow a related page
+    /// that the seed ranking did not keep.
+    /// </summary>
+    public async Task<IReadOnlyList<MappedLink>> ExpandStrongHitLinksAsync(
+        IReadOnlyList<MappedLink> hits,
+        bool sameDomainOnly = true,
+        bool filterNonsense = true,
+        int timeoutMs = DefaultTimeoutMs,
+        string? sessionProfile = null,
+        CancellationToken cancellationToken = default,
+        string? focusQuery = null)
+    {
+        if (hits.Count == 0)
+        {
+            return [];
+        }
+
+        var preflight = FetchPreflight.Prepare(hits[0].Url, sessionProfile);
+        if (!preflight.Ok)
+        {
+            return [];
+        }
+
+        using (preflight.HeadersScope)
+        {
+            var extra = new List<MappedLink>();
+            var budgetMs = Math.Clamp(timeoutMs, MinTimeoutMs, MaxTimeoutMs);
+            var take = Math.Min(MaxSecondLevelHubs, hits.Count);
+            var perHitTimeout = Math.Clamp(budgetMs / take, 1_500, 8_000);
+            foreach (var hit in hits.Take(take))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var fetch = await fetcher.FetchAsync(
+                    hit.Url,
+                    perHitTimeout,
+                    maxBytes: 512 * 1024,
+                    requestHeaders: preflight.MergedHeaders,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (string.IsNullOrWhiteSpace(fetch.HtmlSample))
+                {
+                    continue;
+                }
+
+                var pageLinks = new List<MappedLink>();
+                foreach (var link in HtmlLinkExtractor.Extract(
+                             fetch.HtmlSample,
+                             fetch.FinalUrl ?? hit.Url,
+                             maxLinks: 500,
+                             sameDomainOnly: sameDomainOnly))
+                {
+                    if (filterNonsense && MapLinkFilter.IsNonsense(link.Url, link.Path, link.Title))
+                    {
+                        continue;
+                    }
+
+                    pageLinks.Add(link);
+                }
+
+                // Rank each hit page on its own. A related URL such as urllib.request
+                // can lose a pooled rank against unrelated pages whose titles sort earlier.
+                if (!string.IsNullOrWhiteSpace(focusQuery) && pageLinks.Count > 0)
+                {
+                    extra.AddRange(MapLinkRanker.Rank(pageLinks, focusQuery, pageLinks.Count));
+                }
+                else
+                {
+                    extra.AddRange(pageLinks);
+                }
+            }
+
+            return DeduplicateLinks(extra);
+        }
     }
 
     internal static string NormalizeSource(string source) => source.Trim().ToLowerInvariant() switch

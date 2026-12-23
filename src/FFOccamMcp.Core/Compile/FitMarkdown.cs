@@ -110,6 +110,8 @@ public static partial class FitMarkdown
             }
         }
 
+        kept = RestoreAncestorHeadings(blocks, kept);
+
         if (kept.Count < 2)
         {
             if (focused)
@@ -482,6 +484,115 @@ public static partial class FitMarkdown
     }
 
     private static int ScoringWordCount(Block block) => FocusMatcher.Tokenize(ScoringBlock(block).Text).Count;
+
+    private static List<Block> RestoreAncestorHeadings(IReadOnlyList<Block> blocks, List<Block> kept)
+    {
+        if (kept.Count == 0 || blocks.Count == 0)
+        {
+            return kept;
+        }
+
+        var claimed = new bool[blocks.Count];
+        var positions = new int[kept.Count];
+        for (var k = 0; k < kept.Count; k++)
+        {
+            positions[k] = FindOriginalIndex(blocks, kept[k], claimed);
+        }
+
+        var restored = new List<Block>();
+        var emittedHeadings = new HashSet<int>();
+        for (var k = 0; k < kept.Count; k++)
+        {
+            var index = positions[k];
+            if (index >= 0)
+            {
+                foreach (var ancestor in AncestorHeadingIndexes(blocks, index))
+                {
+                    if (emittedHeadings.Add(ancestor))
+                    {
+                        restored.Add(blocks[ancestor]);
+                    }
+                }
+
+                if (blocks[index].Kind == BlockKind.Heading)
+                {
+                    if (!emittedHeadings.Add(index))
+                    {
+                        continue;
+                    }
+                }
+            }
+
+            restored.Add(kept[k]);
+        }
+
+        return restored;
+    }
+
+    private static int FindOriginalIndex(IReadOnlyList<Block> blocks, Block kept, bool[] claimed)
+    {
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (!claimed[i] && blocks[i] == kept)
+            {
+                claimed[i] = true;
+                return i;
+            }
+        }
+
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (claimed[i] || blocks[i].Kind != kept.Kind)
+            {
+                continue;
+            }
+
+            if (blocks[i].Text.Contains(kept.Text, StringComparison.Ordinal)
+                || kept.Text.Contains(blocks[i].Text, StringComparison.Ordinal))
+            {
+                claimed[i] = true;
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static List<int> AncestorHeadingIndexes(IReadOnlyList<Block> blocks, int index)
+    {
+        var ancestors = new List<int>();
+        var level = blocks[index].Kind == BlockKind.Heading
+            ? blocks[index].HeadingLevel
+            : int.MaxValue;
+        if (blocks[index].Kind != BlockKind.Heading)
+        {
+            for (var j = index - 1; j >= 0; j--)
+            {
+                if (blocks[j].Kind != BlockKind.Heading)
+                {
+                    continue;
+                }
+
+                ancestors.Add(j);
+                level = blocks[j].HeadingLevel;
+                break;
+            }
+        }
+
+        for (var j = index - 1; j >= 0 && level > 1; j--)
+        {
+            if (blocks[j].Kind != BlockKind.Heading || blocks[j].HeadingLevel >= level)
+            {
+                continue;
+            }
+
+            ancestors.Add(j);
+            level = blocks[j].HeadingLevel;
+        }
+
+        ancestors.Reverse();
+        return ancestors;
+    }
 
     private static List<MarkdownSection> BuildSections(IReadOnlyList<Block> blocks)
     {

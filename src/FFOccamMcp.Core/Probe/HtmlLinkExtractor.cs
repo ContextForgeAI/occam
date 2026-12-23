@@ -53,6 +53,58 @@ public static partial class HtmlLinkExtractor
     }
 
     /// <summary>
+    /// Collect same-domain iframe documents such as a noscript table of contents.
+    /// </summary>
+    public static IReadOnlyList<MappedLink> ExtractFrameSources(
+        string html,
+        string baseUrl,
+        bool sameDomainOnly = true,
+        int maxLinks = 8)
+    {
+        if (string.IsNullOrWhiteSpace(html) || !Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri))
+        {
+            return [];
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var links = new List<MappedLink>();
+        foreach (Match match in FrameSrcRegex().Matches(html))
+        {
+            if (links.Count >= maxLinks)
+            {
+                break;
+            }
+
+            var src = match.Groups["src"].Value.Trim();
+            if (!TryNormalizeLink(src, baseUri, out var absolute, out var path))
+            {
+                continue;
+            }
+
+            if (sameDomainOnly && !IsSameHost(baseUri, absolute))
+            {
+                continue;
+            }
+
+            if (!path.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
+                && !path.EndsWith(".htm", StringComparison.OrdinalIgnoreCase)
+                && !path.EndsWith("/toc", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!seen.Add(absolute))
+            {
+                continue;
+            }
+
+            links.Add(new MappedLink(absolute, "toc", path));
+        }
+
+        return links;
+    }
+
+    /// <summary>
     /// Scan the full HTML for anchors whose path or title hits a primary focus anchor.
     /// Unbounded by DOM order (unlike <see cref="Extract"/>) so rare entity pages are not
     /// dropped when they appear after the sequential extract cap.
@@ -222,6 +274,9 @@ public static partial class HtmlLinkExtractor
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex TagRegex();
+
+    [GeneratedRegex("""<iframe\b[^>]*\bsrc\s*=\s*["'](?<src>[^"']+)["']""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FrameSrcRegex();
 }
 
 internal static class MapLinkTitleSanitizer

@@ -42,6 +42,7 @@ public static class TranscodeCompiler
             truncatedText,
             options.MaxTokens,
             options.FocusQuery);
+        text = TokenBudget.RestoreHeadingsForRetainedAnchor(source, text, options.MaxTokens);
         var tokens = TokenEstimator.Estimate(text);
 
         // #7: surface a machine-readable manifest of what budgeting dropped, so the consumer never

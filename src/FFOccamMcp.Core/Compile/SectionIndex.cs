@@ -229,6 +229,15 @@ public static partial class SectionRanker
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         var traces = new List<SectionScoreTrace>(index.Sections.Count);
+        var maxHeadingHits = 0;
+        foreach (var section in index.Sections)
+        {
+            var hits = terms.Count(term => ContainsTerm(section.NormalizedHeading, term));
+            if (hits > maxHeadingHits)
+            {
+                maxHeadingHits = hits;
+            }
+        }
 
         foreach (var section in index.Sections)
         {
@@ -280,8 +289,13 @@ public static partial class SectionRanker
             {
                 // Prefer a specific definitional leaf without allowing repeated-term prose to
                 // overtake a heading that covers the complete query.
-                score += 900 + Math.Min(300, section.Level * 50);
-                reasons.Add("definitional_answer");
+                // A level-1 introduction must not outrank a heading that covers more query terms.
+                // Nested definitional leaves keep the bonus even when a parent heading is broader.
+                if (headingHits >= maxHeadingHits || section.Level > 1)
+                {
+                    score += 900 + Math.Min(300, section.Level * 50);
+                    reasons.Add("definitional_answer");
+                }
             }
             if (score > 0 && section.Body.Length >= 32 && section.LinkDensity < 0.35)
             {

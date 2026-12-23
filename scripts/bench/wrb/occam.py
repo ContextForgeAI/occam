@@ -334,18 +334,24 @@ class Runner(BaseRunner):
                 f"{item['title']} {item['url']} {item['snippet']}"
                 for item in results
             )
+            failure = payload.get("failure")
+            failure_code = failure.get("code") if isinstance(failure, dict) else failure
             return {
                 "success": payload.get("ok") is True,
+                "ok": payload.get("ok") is True,
                 "results": results,
                 "latency_ms": round((time.monotonic() - started) * 1000),
                 "tokens": _approx_tokens(rendered),
+                "failure_code": failure_code if isinstance(failure_code, str) else None,
             }
         except Exception as exc:
             return {
                 "success": False,
+                "ok": False,
                 "results": [],
                 "latency_ms": round((time.monotonic() - started) * 1000),
                 "tokens": 0,
+                "failure_code": "runner_error",
                 "error": str(exc),
             }
 

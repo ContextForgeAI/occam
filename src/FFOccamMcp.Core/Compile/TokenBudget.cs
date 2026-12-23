@@ -49,23 +49,31 @@ public static class TokenBudget
 
         var anchor = TryExtractDefinitionalAnchorParagraph(text, focusQuery);
 
-        var selection = SectionRanker.Select(SectionIndex.Build(text), focusQuery, focusFragment);
+        var index = SectionIndex.Build(text);
+        var selection = SectionRanker.Select(index, focusQuery, focusFragment);
         if (selection.Section is null)
         {
             return anchor is null ? string.Empty : FitWithDefinitionalAnchor(anchor, string.Empty, maxTokens);
         }
 
+        var ancestors = AncestorHeadingPrefix(index, selection.Section);
         var selected = selection.Section.Text;
         anchor = anchor is not null && selected.Contains(anchor, StringComparison.Ordinal)
             ? anchor
             : null;
+        var ancestorTokens = ancestors.Length == 0 ? 0 : TokenEstimator.Estimate(ancestors) + 2;
         var bodyBudget = anchor is null
             ? maxTokens
             : Math.Max(96, maxTokens - TokenEstimator.Estimate(anchor) - 6);
+        bodyBudget = Math.Max(32, bodyBudget - ancestorTokens);
         var body = TokenEstimator.Estimate(selected) <= bodyBudget
             ? selected
             : TruncateSectionFocusAware(selected, bodyBudget, focusQuery);
-        var result = FitWithDefinitionalAnchor(anchor, body, maxTokens);
+        var result = FitWithDefinitionalAnchor(anchor, body, Math.Max(32, maxTokens - ancestorTokens));
+        if (ancestors.Length > 0 && !result.StartsWith(ancestors, StringComparison.Ordinal))
+        {
+            result = ancestors + "\n\n" + result;
+        }
         var unchosenCount = selection.Trace.Count(trace =>
             trace.Score > 0 && trace.Ordinal != selection.Section.Ordinal);
         if (unchosenCount == 0)
@@ -86,6 +94,25 @@ public static class TokenBudget
 
         var contentBudget = Math.Max(1, maxTokens - TokenEstimator.Estimate(marker));
         return TruncateHeadSafe(result, contentBudget) + marker;
+    }
+
+    private static string AncestorHeadingPrefix(SectionIndex index, SectionEntry section)
+    {
+        var lines = new List<string>();
+        var parent = section.ParentOrdinal;
+        while (parent >= 0 && parent < index.Sections.Count)
+        {
+            var entry = index.Sections[parent];
+            if (entry.Level > 0 && !string.IsNullOrWhiteSpace(entry.Heading))
+            {
+                lines.Add($"{new string('#', Math.Clamp(entry.Level, 1, 6))} {entry.Heading}");
+            }
+
+            parent = entry.ParentOrdinal;
+        }
+
+        lines.Reverse();
+        return string.Join("\n\n", lines);
     }
 
     private static int ScoreSection(string section, string focusQuery)
@@ -198,6 +225,102 @@ public static class TokenBudget
             return compiledMarkdown;
         }
         return FitWithDefinitionalAnchor(anchor, compiledMarkdown, maxTokens.Value);
+    }
+
+    /// <summary>
+    /// A budget window can keep a paragraph or code block after its section headings were dropped.
+    /// Put back that block's heading chain when the result still fits the cap.
+    /// </summary>
+    internal static string RestoreHeadingsForRetainedAnchor(
+        string sourceMarkdown,
+        string compiledMarkdown,
+        int? maxTokens)
+    {
+        if (string.IsNullOrWhiteSpace(sourceMarkdown) || string.IsNullOrWhiteSpace(compiledMarkdown))
+        {
+            return compiledMarkdown;
+        }
+
+        var anchor = FirstRetainedBlock(compiledMarkdown);
+        if (anchor is null)
+        {
+            return compiledMarkdown;
+        }
+
+        var index = SectionIndex.Build(sourceMarkdown);
+        SectionEntry? owner = null;
+        foreach (var section in index.Sections)
+        {
+            if (section.Level <= 0 || !section.Text.Contains(anchor, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (owner is null || section.Level >= owner.Level)
+            {
+                owner = section;
+            }
+        }
+
+        if (owner is null)
+        {
+            return compiledMarkdown;
+        }
+
+        var headings = new List<string>();
+        var parent = owner.ParentOrdinal;
+        while (parent >= 0 && parent < index.Sections.Count)
+        {
+            var entry = index.Sections[parent];
+            if (entry.Level > 0 && !string.IsNullOrWhiteSpace(entry.Heading))
+            {
+                headings.Add($"{new string('#', Math.Clamp(entry.Level, 1, 6))} {entry.Heading}");
+            }
+
+            parent = entry.ParentOrdinal;
+        }
+
+        headings.Reverse();
+        headings.Add($"{new string('#', Math.Clamp(owner.Level, 1, 6))} {owner.Heading}");
+
+        var body = compiledMarkdown;
+        foreach (var heading in headings)
+        {
+            body = RemoveHeadingLine(body, heading);
+        }
+
+        var restored = string.Join("\n\n", headings) + "\n\n" + body.Trim();
+        if (maxTokens is int cap && TokenEstimator.Estimate(restored) > cap)
+        {
+            return compiledMarkdown;
+        }
+
+        return restored;
+    }
+
+    private static string? FirstRetainedBlock(string markdown)
+    {
+        foreach (var block in markdown.Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (block.StartsWith('#') || block.StartsWith("<!-- SNIP:", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (block.Length >= 24)
+            {
+                return block;
+            }
+        }
+
+        return null;
+    }
+
+    private static string RemoveHeadingLine(string markdown, string heading)
+    {
+        var lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var kept = lines.Where(line => !string.Equals(line.Trim(), heading, StringComparison.Ordinal));
+        return string.Join('\n', kept).Trim();
     }
 
     private static string? TryExtractDefinitionalAnchorParagraph(string text, string focusQuery)

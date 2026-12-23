@@ -32,6 +32,7 @@ import { runPlugins } from "../../shared/lib/plugins-runner.mjs";
 import { collectBlocks } from "../../shared/lib/dom-blocks.mjs";
 import { collectTables } from "../../shared/lib/dom-tables.mjs";
 import { addTableRule } from "../../shared/lib/turndown-table-rule.mjs";
+import { restoreMissingDataTables, snapshotDataTables } from "../../shared/lib/preserve-data-tables.mjs";
 import { collectFeedItems, collectJsonFeed, looksLikeFeed, looksLikeJsonFeed } from "../../shared/lib/feed-items.mjs";
 import { shouldTryPdf, extractPdfMarkdown } from "../../shared/lib/pdf-extract.mjs";
 import { tryPdfOcr } from "../../shared/lib/pdf-ocr.mjs";
@@ -801,6 +802,7 @@ function extractHtmlToMarkdownFromDom(dom, html, finalUrl, requestedUrl, wantBlo
   stripPromoBanners(doc);
   stripDomSelectors(doc, getDomStripSelectorsForUrl(finalUrl));
   preserveCodeWrappers(doc);
+  const dataTables = snapshotDataTables(doc);
 
   // Collect structured blocks/tables from the pristine (post-strip) DOM BEFORE Readability runs.
   // Readability.parse() mutates the passed document destructively, so running collection after it
@@ -864,6 +866,7 @@ function extractHtmlToMarkdownFromDom(dom, html, finalUrl, requestedUrl, wantBlo
   let markdown = title.length > 0 ? `# ${title}\n\n${body}` : body;
   markdown = appendIframeMarkdownBlocks(markdown, iframeBlocks);
   markdown = genericMarkdownPrune(markdown);
+  markdown = restoreMissingDataTables(markdown, dataTables, turndown);
   markdown = applySeedPostMarkdown(markdown, finalUrl);
   let mediaRoot = article.root ?? null;
   if (!mediaRoot && article.content) {

@@ -153,6 +153,8 @@ def main() -> None:
 
             searched = runner.search("needle", max_results=1)
             assert searched["success"] is True
+            assert searched["ok"] is True
+            assert searched["failure_code"] is None
             assert searched["results"][0]["url"] == "https://example.com"
             assert searched["tokens"] > 0
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Xml;
+using OccamMcp.Core.Compile;
 using OccamMcp.Core.Probe;
 
 namespace OccamMcp.Core.Services;
@@ -15,6 +16,9 @@ public static partial class SitemapDiscovery
 {
     private const int MaxSitemapFetches = 4;
     private const int MaxSitemapBytes = 2 * 1024 * 1024;
+    internal const int FocusScanCap = 4_000;
+    internal const int FocusMatchCap = 512;
+    internal const int FocusPrefixKeep = 32;
 
     public static IReadOnlyList<string> ParseRobotsSitemapUrls(string robotsBody, Uri baseUri)
     {
@@ -116,6 +120,49 @@ public static partial class SitemapDiscovery
         return links;
     }
 
+    /// <summary>
+    /// Focused discovery ranks a scanned pool. Keep path matches for the query, plus a short
+    /// prefix when the sitemap has no path match at all.
+    /// </summary>
+    internal static IReadOnlyList<MappedLink> SelectFocusCandidates(
+        IReadOnlyList<MappedLink> links,
+        string focusQuery,
+        int prefixKeep = FocusPrefixKeep,
+        int matchCap = FocusMatchCap)
+    {
+        if (links.Count == 0 || string.IsNullOrWhiteSpace(focusQuery))
+        {
+            return links;
+        }
+
+        var terms = FocusQueryDecomposition.Decompose(focusQuery).AllTerms
+            .Where(term => term.Length >= 3)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (terms.Length == 0)
+        {
+            return links.Take(Math.Max(1, prefixKeep)).ToList();
+        }
+
+        var matches = new List<MappedLink>();
+        foreach (var link in links)
+        {
+            var path = link.Path ?? string.Empty;
+            if (terms.Any(term => path.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            {
+                matches.Add(link);
+                if (matches.Count >= matchCap)
+                {
+                    break;
+                }
+            }
+        }
+
+        return matches.Count > 0
+            ? matches
+            : links.Take(Math.Max(1, prefixKeep)).ToList();
+    }
+
     public static bool IsSitemapIndex(string xml) =>
         !string.IsNullOrWhiteSpace(xml)
         && xml.Contains("<sitemapindex", StringComparison.OrdinalIgnoreCase);
@@ -128,13 +175,17 @@ public static partial class SitemapDiscovery
         int timeoutMs,
         bool robotsOnly,
         IReadOnlyDictionary<string, string>? requestHeaders = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? focusQuery = null)
     {
         var started = Stopwatch.GetTimestamp();
         if (!Uri.TryCreate(url, UriKind.Absolute, out var seedUri))
         {
             return new SitemapDiscoveryResult([], false, ElapsedMs(started));
         }
+
+        var focused = !string.IsNullOrWhiteSpace(focusQuery);
+        var scanCap = focused ? FocusScanCap : maxLinks;
 
         // Treat timeoutMs as a TOTAL discovery budget, not a per-fetch one. robots + up to
         // MaxSitemapFetches sitemaps ran sequentially at the full timeout each, so a slow host could
@@ -145,12 +196,20 @@ public static partial class SitemapDiscovery
         int RemainingMs() => Math.Max(0, timeoutMs - ElapsedMs(started));
 
         var links = new List<MappedLink>();
+        SitemapDiscoveryResult Finish(bool timedOut)
+        {
+            IReadOnlyList<MappedLink> selected = focused
+                ? SelectFocusCandidates(links, focusQuery!)
+                : links;
+            return new SitemapDiscoveryResult(selected, timedOut, ElapsedMs(started));
+        }
+
         try
         {
             var remaining = RemainingMs();
             if (remaining == 0)
             {
-                return new SitemapDiscoveryResult(links, true, ElapsedMs(started));
+                return Finish(true);
             }
 
             var robotsUrl = new Uri(seedUri, "/robots.txt").ToString();
@@ -162,7 +221,7 @@ public static partial class SitemapDiscovery
                 cancellationToken: deadlineCts.Token).ConfigureAwait(false);
             if (robotsFetch.FailureCode == "timeout")
             {
-                return new SitemapDiscoveryResult(links, true, ElapsedMs(started));
+                return Finish(true);
             }
 
             var sitemapUrls = ParseRobotsSitemapUrls(robotsFetch.HtmlSample ?? string.Empty, seedUri).ToList();
@@ -175,12 +234,12 @@ public static partial class SitemapDiscovery
             var fetched = 0;
             var queue = new Queue<string>(sitemapUrls);
 
-            while (queue.Count > 0 && fetched < MaxSitemapFetches && links.Count < maxLinks)
+            while (queue.Count > 0 && fetched < MaxSitemapFetches && links.Count < scanCap)
             {
                 remaining = RemainingMs();
                 if (remaining == 0)
                 {
-                    return new SitemapDiscoveryResult(links, true, ElapsedMs(started));
+                    return Finish(true);
                 }
 
                 var sitemapUrl = queue.Dequeue();
@@ -193,7 +252,7 @@ public static partial class SitemapDiscovery
                     cancellationToken: deadlineCts.Token).ConfigureAwait(false);
                 if (fetch.FailureCode == "timeout")
                 {
-                    return new SitemapDiscoveryResult(links, true, ElapsedMs(started));
+                    return Finish(true);
                 }
 
                 var body = fetch.HtmlSample ?? string.Empty;
@@ -216,25 +275,25 @@ public static partial class SitemapDiscovery
                     continue;
                 }
 
-                foreach (var link in ParseSitemapXml(body, seedUri, maxLinks - links.Count, sameDomainOnly))
+                foreach (var link in ParseSitemapXml(body, seedUri, scanCap - links.Count, sameDomainOnly))
                 {
                     if (seen.Add(link.Url))
                     {
                         links.Add(link);
                     }
 
-                    if (links.Count >= maxLinks)
+                    if (links.Count >= scanCap)
                     {
                         break;
                     }
                 }
             }
 
-            return new SitemapDiscoveryResult(links, false, ElapsedMs(started));
+            return Finish(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new SitemapDiscoveryResult(links, true, ElapsedMs(started));
+            return Finish(true);
         }
     }
 

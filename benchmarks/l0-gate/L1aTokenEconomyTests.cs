@@ -408,6 +408,28 @@ internal static class L1aTokenEconomyTests
         assert("l1a fit keeps advanced section", advancedFitted.Contains("Advanced topics", StringComparison.OrdinalIgnoreCase));
         assert("l1a fit drops loops section", !advancedFitted.Contains("Loops and iteration", StringComparison.OrdinalIgnoreCase));
 
+        var nestedMd = """
+            # API Guide
+
+            ## Authentication
+
+            ### Bearer tokens
+
+            Send the bearer token on every request.
+
+            ## Rate limits
+
+            Requests are limited per key.
+            """;
+        var nestedFitted = FitMarkdown.Apply(nestedMd, "bearer token");
+        assert("l1a fit keeps nested heading", nestedFitted.Contains("### Bearer tokens", StringComparison.Ordinal));
+        assert("l1a fit restores parent heading", nestedFitted.Contains("## Authentication", StringComparison.Ordinal));
+        assert("l1a fit restores document heading", nestedFitted.Contains("# API Guide", StringComparison.Ordinal));
+        var (nestedBudgeted, _, _) = TokenBudget.Apply(nestedFitted, 48, "bearer token");
+        assert("l1a budget keeps nested heading", nestedBudgeted.Contains("### Bearer tokens", StringComparison.Ordinal));
+        assert("l1a budget restores parent heading", nestedBudgeted.Contains("## Authentication", StringComparison.Ordinal));
+        assert("l1a budget stays within cap", TokenEstimator.Estimate(nestedBudgeted) <= 48);
+
         var noiseMd = """
             # JavaScript Guide
 

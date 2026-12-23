@@ -8,6 +8,17 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ## [Unreleased]
 
+### Fixed
+
+- **Search honesty:** WRB search results now keep `ok` and `failure_code`, so a blocked provider is not scored as an empty web. The default local search cap is 120 calls per provider per minute, so a 55-query pass is not cut off at 30 with a silent empty list.
+- **Crawl focus:** if the sitemap has no strong `focus_query` hit, or none of its URLs stay under the seed path, crawl also reads the seed page and prefers URLs under that path.
+- **Data tables:** default markdown restores a large data table when Readability drops it. Navigation tables stay out.
+- **`fit_markdown`:** a kept section also keeps its parent headings. A focused `max_tokens` window keeps those parents with the selected section.
+- **HTTP 403:** after an HTTP 403, the browser retry is capped at 8 seconds and the refusal stays `http_403`.
+- **Browser extract:** virtual-scroll container selectors escape Tailwind class names, so a class such as `scroll-pt-[6rem]` no longer fails the whole browser extract.
+- **Focus rank:** a heading that covers more focus terms outranks a general definitional introduction.
+- **Focused discovery:** map and crawl scan sitemap path matches before ranking, merge seed-page links, and can follow a contents page or a strong hit's ranked outbound links.
+
 ## [1.4.2] — 2026-12-14
 
 ### Fixed

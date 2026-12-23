@@ -30,6 +30,13 @@ internal static class BrowserExtractTimeouts
     public static int ResolveDaemonWaitTimeoutMs(int? perExtractMs = null)
     {
         var per = perExtractMs ?? ResolvePerExtractTimeoutMs();
+        // An explicit sub-minimum budget is a fail-fast cap, not a queued render.
+        // Multiplying it by parallel slots would stretch an 8 s HTTP-403 retry past the cap.
+        if (perExtractMs is int explicitMs && explicitMs < MinPerExtractMs)
+        {
+            return Math.Clamp(explicitMs, 1_000, MaxDaemonWaitMs);
+        }
+
         var slots = Math.Max(1, BrowserConcurrencyGate.MaxParallel);
         var total = per * slots;
         return Math.Clamp(total, per, MaxDaemonWaitMs);

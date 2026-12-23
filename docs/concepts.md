@@ -33,7 +33,13 @@ HTTP daemon recycle: RSS default 768 MB (non-numeric or below 32 falls back to 5
 
 `occam` (`CascadeService`) does not pass the `http_then_browser` policy object. When HTTP produced no body and `ShouldKeepHttpResult` is true, the browser step is skipped. Otherwise it runs a separate browser extract. A browser-policy attempt can follow with an HTTP retry that carries cookies from that browser. If the browser fails with a generic code, `ChooseFailureCode` keeps the HTTP code. The failure message is `cascade produced no usable extract.` `mode=advanced` does not change the extract. It adds a hint. The browser step ceiling is 120 s. The browser worker default of 60 s usually fires first.
 
-`occam_transcode` (`OccamRouter.TranscodeHttpThenBrowserAsync`) uses the same `ShouldKeepHttpResult` check, including public reference pages. If both attempts fail, the router keeps the more informative failure.
+`occam_transcode` (`OccamRouter.TranscodeHttpThenBrowserAsync`) uses the same `ShouldKeepHttpResult` check, including public reference pages. If both attempts fail, the router keeps the more informative failure. After an HTTP `http_403`, the browser retry is capped at 8 seconds and the refusal stays `http_403` when the browser does not recover the page.
+
+Default markdown keeps a large data table when Readability drops it. A `wikitable`, or a table with at least 8 rows and 3 columns, is restored into the markdown. Navigation tables stay out. `json_tables` remains a separate structured opt-in.
+
+`fit_markdown` keeps the parent headings of a retained section. A later `max_tokens` focus window keeps those parent headings with the selected section. If another heading covers more of the focus terms, a general definitional introduction does not outrank that heading.
+
+Focused map and crawl scan sitemap URLs for path matches before ranking, instead of ranking only the first sitemap prefix. A focused crawl also merges links from the seed page. When the seed page has no strong hit, discovery may open a contents page such as `print.html` or `toc.html`. When a strong hit exists, crawl may add outbound links from that page and keep the hit-page rank.
 
 The ladder stays on this machine: HTTP, then a local browser when the policy escalates, then a typed `ok:false`. There is no third-party scrape rung.
 

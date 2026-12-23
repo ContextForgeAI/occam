@@ -53,4 +53,4 @@
 | `WT_BROWSER_EXTRACT_VARIANT` | browser | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/browser-extract-run.mjs:39` |
 | `WT_COOKIE_INJECT` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/browser-extract.mjs:31` |
 | `WT_TOKEN_USD_PER_M` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Telemetry/OccamStderrAnsiSink.cs:291` |
-| `WT_VIRTUAL_SCROLL` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/virtual-scroll.mjs:314` |
+| `WT_VIRTUAL_SCROLL` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/virtual-scroll.mjs:328` |

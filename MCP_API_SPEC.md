@@ -363,9 +363,9 @@ Declared in `src/FFOccamMcp.Core/Tools/OccamCrawlTool.cs`.
 | `resume_token` | string? | null | Opaque resume token from a prior occam_crawl (caller-held queue). |
 | `max_pages` | int | 8 | Max pages to fetch this call (1–32, default 8). |
 | `max_links` | int | 32 | Max links to discover from seed (1–64, default 32). |
-| `map_source` | string | "sitemap" | Map discovery preference: sitemap (default, falls back to homepage) or homepage. |
+| `map_source` | string | "sitemap" | Map discovery preference: sitemap (default) or homepage. With focus_query, sitemap discovery also reads the seed page and merges those links before ranking. |
 | `backend_policy` | string | "http_then_browser" | Backend policy: http, browser, or http_then_browser. |
-| `focus_query` | string? | null | Optional focus query applied per page (BM25 prune when fit_markdown). |
+| `focus_query` | string? | null | Optional focus query. Scans the sitemap for path matches, merges seed-page links, ranks the pool, and prefers URLs under the seed path. A strong hit may also add ranked outbound links from that page. Prunes each page when fit_markdown is true. |
 | `fit_markdown` | bool | true | BM25-style paragraph prune per page. Default true. |
 | `per_url_max_tokens` | int? | null | Optional per-URL output token budget (minimum 128). |
 | `session_profile` | string? | null | Optional session profile id. |
@@ -479,7 +479,7 @@ Declared in `src/FFOccamMcp.Core/Tools/OccamMapTool.cs`.
 | `max_links` | int | 32 | Maximum links to return (1-64). Default 32. |
 | `same_domain` | bool | true | When true, drop off-origin links. Default true. |
 | `filter_nonsense` | bool | true | Drop asset/webpack/mailto links. Default true. |
-| `focus_query` | string? | null | Focus keywords: entity-first re-rank; homepage may expand one hub level. |
+| `focus_query` | string? | null | Focus keywords: entity-first re-rank. Sitemap discovery scans path matches before ranking. Homepage may expand one hub level, including a contents page such as print.html or toc.html. |
 | `timeout_ms` | int | 15000 | Total map/discovery timeout in milliseconds (3000-30000), including response bodies and sitemap traversal. Default 15000. |
 | `session_profile` | string? | null | Optional session profile id — loads headers from OCCAM_SESSIONS_ROOT/<id>.json. |
 

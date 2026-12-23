@@ -106,7 +106,7 @@ HTTP daemon recycle: RSS default 768 MB (non-numeric or below 32 falls back to 5
 | `OCCAM_JWT_METADATA_URI` | remote | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Transport/OccamMcpCli.cs:200` |
 | `OCCAM_KEYS_ROOT` | runtime | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Receipts/ReceiptSigner.cs:89` |
 | `OCCAM_LOG` | runtime | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Telemetry/OccamLogger.cs:201` |
-| `OCCAM_MAX_PDF_BYTES` | runtime | Operator setting. Unset uses the code default at the reader. | `workers/http-extract/lib/http-extract-run.mjs:591` |
+| `OCCAM_MAX_PDF_BYTES` | runtime | Operator setting. Unset uses the code default at the reader. | `workers/http-extract/lib/http-extract-run.mjs:592` |
 | `OCCAM_MAX_RESPONSE_BYTES` | runtime | HTTP body cap. Default 8 MiB. Above the cap the extract fails as response_too_large. | `workers/shared/lib/response-body-cap.mjs:29` |
 | `OCCAM_MCP_MAX_MESSAGE_BYTES` | runtime | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Transport/WebSocketMcpStreams.cs:122` |
 | `OCCAM_NODE_BIN` | runtime | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Workers/NodeRuntime.cs:25` |

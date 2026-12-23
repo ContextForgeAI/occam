@@ -29,7 +29,8 @@ public sealed class BrowserExtractBackend(
         // A cold branch-2 provision (chromium absent + occam will install it) needs download headroom, or
         // this attempt times out and only the chromium-now-present retry succeeds — dropping browserProvisioned.
         var provisionExpected = !featureDiscovery.IsBrowserAvailable() && featureDiscovery.WillAutoProvisionBrowser();
-        var timeoutMs = BrowserExtractTimeouts.ResolvePerExtractTimeoutMs(provisionExpected);
+        var timeoutMs = BrowserExtractTimeoutScope.ActiveMs
+            ?? BrowserExtractTimeouts.ResolvePerExtractTimeoutMs(provisionExpected);
         return await runner.RunAsync(workerPaths.BrowserExtractScript!, options, timeoutMs, cancellationToken).ConfigureAwait(false);
     }
 }

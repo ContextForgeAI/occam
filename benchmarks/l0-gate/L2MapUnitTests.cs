@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using OccamMcp.Core.Probe;
 using OccamMcp.Core.Services;
 using OccamMcp.Core.Tools;
@@ -123,6 +126,47 @@ internal static class L2MapUnitTests
                 "adaptive crawling",
                 1)[0].Path.Contains("adaptive", StringComparison.OrdinalIgnoreCase));
         assert(
+            "crawl seed path keeps library child",
+            OccamMcp.Core.Crawl.CrawlService.SharesSeedPath(
+                "https://docs.python.org/3/library/",
+                "https://docs.python.org/3/library/http.client.html"));
+        assert(
+            "crawl seed path rejects version root",
+            !OccamMcp.Core.Crawl.CrawlService.SharesSeedPath(
+                "https://docs.python.org/3/library/",
+                "https://docs.python.org/3.12/"));
+        assert(
+            "crawl focus term matches http module path",
+            OccamMcp.Core.Crawl.CrawlService.PathContainsFocusTerm(
+                "https://docs.python.org/3/library/http.client.html",
+                "http"));
+        assert(
+            "crawl focus term misses related urllib path",
+            !OccamMcp.Core.Crawl.CrawlService.PathContainsFocusTerm(
+                "https://docs.python.org/3/library/urllib.request.html",
+                "http"));
+        var hitPageLinks = MapLinkRanker.Rank(
+            [
+                new MappedLink(
+                    "https://docs.python.org/3/library/email.compat32-message.html",
+                    "email.compat32-message",
+                    "/library/email.compat32-message.html"),
+                new MappedLink(
+                    "https://docs.python.org/3/library/urllib.request.html",
+                    "urllib.request",
+                    "/library/urllib.request.html",
+                    Context: "See also the HTTP client in urllib.request."),
+                new MappedLink(
+                    "https://docs.python.org/3/library/io.html",
+                    "io",
+                    "/library/io.html"),
+            ],
+            "http",
+            3);
+        assert(
+            "map hit-page rank keeps related urllib ahead of unrelated pages",
+            hitPageLinks[0].Path.Contains("urllib.request", StringComparison.Ordinal));
+        assert(
             "map link ranker always reorders (count ≤ max)",
             MapLinkRanker.Rank(
                 [
@@ -144,5 +188,87 @@ internal static class L2MapUnitTests
         });
         assert("map partial success is explicit", partialResponse.Partial);
         assert("map partial success warns agent", partialResponse.AgentHints.Warnings.Length == 1);
+
+        var lateMatchPool = Enumerable.Range(1, 40)
+            .Select(i => new MappedLink($"https://docs.example.com/guide/{i}", null, $"/guide/{i}"))
+            .Append(new MappedLink(
+                "https://docs.example.com/library/http.client.html",
+                null,
+                "/library/http.client.html"))
+            .ToList();
+        var focusedPool = SitemapDiscovery.SelectFocusCandidates(lateMatchPool, "http");
+        assert(
+            "map sitemap focus keeps late path match",
+            focusedPool.Any(link => link.Path.Contains("http.client", StringComparison.Ordinal)));
+        assert("map sitemap focus drops unmatched prefix", focusedPool.Count == 1);
+
+        var hubs = MapService.SelectExpansionHubs(
+            [
+                new MappedLink("https://doc.rust-lang.org/book/print.html", "print", "/book/print.html"),
+                new MappedLink("https://doc.rust-lang.org/book/foreword.html", "foreword", "/book/foreword.html"),
+            ],
+            "ownership",
+            1);
+        assert("map print page is a contents hub", hubs.Count == 1 && hubs[0].Path.EndsWith("/print.html", StringComparison.Ordinal));
+        assert(
+            "map print hub resolves sibling toc",
+            MapService.TryPrintTocSibling("https://doc.rust-lang.org/book/print.html", out var tocSibling)
+            && tocSibling == "https://doc.rust-lang.org/book/toc.html");
+        var frameLinks = HtmlLinkExtractor.ExtractFrameSources(
+            """<noscript><iframe class="sidebar-iframe-outer" src="toc.html"></iframe></noscript>""",
+            "https://doc.rust-lang.org/book/",
+            sameDomainOnly: true);
+        assert(
+            "map reads noscript toc iframe",
+            frameLinks.Count == 1 && frameLinks[0].Url == "https://doc.rust-lang.org/book/toc.html");
+
+        var fetcher = new HttpProbeFetcher(new MapTestHttpClientFactory(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? "";
+            return path switch
+            {
+                "/robots.txt" => MapXmlResponse("Sitemap: https://docs.example.com/sitemap.xml", "text/plain"),
+                "/sitemap.xml" => MapXmlResponse(
+                    "<sitemapindex><sitemap><loc>https://docs.example.com/sitemap-1.xml</loc></sitemap><sitemap><loc>https://docs.example.com/sitemap-2.xml</loc></sitemap></sitemapindex>",
+                    "application/xml"),
+                "/sitemap-1.xml" => MapXmlResponse(
+                    "<urlset>" + string.Concat(Enumerable.Range(1, 12).Select(i => $"<url><loc>https://docs.example.com/about/{i}</loc></url>")) + "</urlset>",
+                    "application/xml"),
+                "/sitemap-2.xml" => MapXmlResponse(
+                    "<urlset><url><loc>https://docs.example.com/docs/Web/HTTP/Guides/Caching</loc></url></urlset>",
+                    "application/xml"),
+                _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+            };
+        }));
+        var discovered = SitemapDiscovery.DiscoverAsync(
+            fetcher,
+            "https://docs.example.com/",
+            maxLinks: 8,
+            sameDomainOnly: true,
+            timeoutMs: 5_000,
+            robotsOnly: false,
+            focusQuery: "cache").GetAwaiter().GetResult();
+        assert(
+            "map sitemap index keeps focus hit from later file",
+            discovered.Links.Any(link => link.Path.Contains("Caching", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static HttpResponseMessage MapXmlResponse(string body, string contentType)
+    {
+        var content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+    }
+
+    private sealed class MapTestHttpClientFactory(Func<HttpRequestMessage, HttpResponseMessage> responseFactory) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(new MapTestHandler(responseFactory), disposeHandler: false);
+    }
+
+    private sealed class MapTestHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) => Task.FromResult(responseFactory(request));
     }
 }

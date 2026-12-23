@@ -620,6 +620,7 @@ internal static class L0InfraUnitTests
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "dom-blocks.selftest.mjs"), "dom-blocks heading-level selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "feed-items.selftest.mjs"), "feed-items summary formats selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "dom-tables.selftest.mjs"), "dom-tables semantic rows selftest");
+        RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "preserve-data-tables.selftest.mjs"), "preserve data tables selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "response-body-cap.selftest.mjs"), "response body cap selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "shared", "lib", "request-headers.selftest.mjs"), "request headers cross-origin strip selftest");
         RunNodeSelfTest(assert, occamHome, Path.Combine("workers", "browser-extract", "lib", "browser-challenge-detect.selftest.mjs"), "browser challenge fail-fast selftest");

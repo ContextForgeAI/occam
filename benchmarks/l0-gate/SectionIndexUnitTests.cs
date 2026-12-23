@@ -46,5 +46,42 @@ internal static class SectionIndexUnitTests
         var intent = FocusIntent.FromUrl("https://example.com/rfc#section%2D15.5.2");
         assert("focus intent strips fetch fragment", intent.FetchUrl == "https://example.com/rfc");
         assert("focus intent decodes local fragment", intent.Fragment == "section-15.5.2");
+
+        const string promisesMarkdown = """
+            # Using promises
+
+            A Promise is an object representing the eventual completion or failure of an asynchronous operation.
+
+            ## Error handling
+
+            ### Chaining after a catch
+
+            You can chain after a catch and continue the promise chain.
+            """;
+        var promisesIndex = SectionIndex.Build(promisesMarkdown);
+        var promises = SectionRanker.Select(promisesIndex, "promise chain catch");
+        assert(
+            "section index heading coverage beats definitional intro",
+            promises.Section?.Heading.Contains("Chaining after a catch", StringComparison.Ordinal) == true);
+        assert(
+            "section index definitional intro defers to richer heading",
+            promises.Trace.Any(trace =>
+                trace.Reasons.Contains("definitional_answer")
+                && promisesIndex.Sections.First(section => section.Ordinal == trace.Ordinal).Heading == "Using promises")
+            == false);
+
+        const string closuresMarkdown = """
+            # Functions
+
+            Functions group reusable statements.
+
+            ### Closures
+
+            A closure is any piece of source code that refers to variables outside its own scope.
+            """;
+        var closures = SectionRanker.Select(SectionIndex.Build(closuresMarkdown), "functions closures");
+        assert(
+            "section index closures keeps definitional leaf",
+            closures.Section?.Heading == "Closures");
     }
 }

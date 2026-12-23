@@ -23,7 +23,7 @@ public sealed class SearchProviderHealth
     {
         _time = timeProvider ?? TimeProvider.System;
         _rateMax = Configuration.OccamEnvironment.GetInt(
-            "OCCAM_SEARCH_RATE_MAX", defaultValue: 30, min: 1, max: 10_000);
+            "OCCAM_SEARCH_RATE_MAX", defaultValue: 120, min: 1, max: 10_000);
         var windowS = Configuration.OccamEnvironment.GetInt(
             "OCCAM_SEARCH_RATE_WINDOW_S", defaultValue: 60, min: 1, max: 3600);
         _rateWindow = TimeSpan.FromSeconds(windowS);
