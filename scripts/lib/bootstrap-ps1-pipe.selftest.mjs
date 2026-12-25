@@ -128,10 +128,27 @@ function startRepoServerChild(root = repoRoot) {
   });
 }
 
+function windowsPowerShellModulePath() {
+  const home = process.env.USERPROFILE || "";
+  const windir = process.env.SystemRoot || process.env.windir || "C:\\Windows";
+  const programFiles = process.env.ProgramFiles || "C:\\Program Files";
+  return [
+    home ? join(home, "Documents", "WindowsPowerShell", "Modules") : "",
+    join(programFiles, "WindowsPowerShell", "Modules"),
+    join(windir, "System32", "WindowsPowerShell", "v1.0", "Modules"),
+  ]
+    .filter(Boolean)
+    .join(";");
+}
+
 function powershell(args, envExtra = {}) {
+  const env = { ...process.env, ...envExtra };
+  // GitHub windows-latest runs this job under pwsh. powershell.exe then inherits
+  // a PowerShell 7 PSModulePath and can lose Get-FileHash / Utility cmdlets.
+  env.PSModulePath = windowsPowerShellModulePath();
   return spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", ...args], {
     encoding: "utf8",
-    env: { ...process.env, ...envExtra },
+    env,
     cwd: repoRoot,
     timeout: 90_000,
   });

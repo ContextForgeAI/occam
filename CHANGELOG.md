@@ -13,6 +13,7 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 ### Fixed
 
 - **HTML parse:** worker `parse5` is pinned to 8.1.1, so a page with unpaired low surrogates cannot crash the extractor (`GHSA-wp8c-jm64-5g84`).
+- **Windows bootstrap:** `get-ff-occam.ps1` hashes the tarball with .NET SHA-256, so `irm | iex` still verifies the download when `Get-FileHash` is unavailable.
 - **Install selftest:** the clean-install catalog checks the INSTALL.md curl pin against the current public default tag.
 - **Focused crawl precision:** when `focus_query` already matches a path or title, crawl does not fill the remaining page window with unmatched contents or sitemap pages. Chapter pages beside a hit, and pages reached from that hit, still stay. When the seed is a docs section and that section already has a hit, crawl stays on that path.
 - **Search default:** when `OCCAM_SEARCH_PROVIDER` and `OCCAM_SEARCH_PROVIDERS` are unset, Occam uses a local SearXNG instance on `127.0.0.1:8888` if `/config` or JSON search answers. Otherwise the default stays DuckDuckGo + Mojeek + Bing. `OCCAM_SEARCH_PROVIDER=searxng` can use that local instance without `OCCAM_SEARCH_URL`. An empty successful SERP is `search_error`. An encyclopedia title that contains `Definition` is not treated as a dictionary page.

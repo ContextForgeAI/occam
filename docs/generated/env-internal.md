@@ -20,11 +20,11 @@
 | `OCCAM_HOST_RELEASE_VERSION` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `packages/occam-mcp/lib/host-release-version.mjs:12` |
 | `OCCAM_HTTP_DAEMON_SCRIPT` | network | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/HttpDaemonHost.cs:375` |
 | `OCCAM_HTTP_EXTRACT_SCRIPT` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/WorkerPaths.cs:12` |
-| `OCCAM_INSTALL_QUIET` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:886` |
+| `OCCAM_INSTALL_QUIET` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:896` |
 | `OCCAM_LATEST_VERSION` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/update-check.mjs:156` |
 | `OCCAM_MCP_SERVER_NAME` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/connect/orchestrator.mjs:236` |
 | `OCCAM_NPX_ON_CLONE` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `packages/occam-mcp/bin/occam-mcp.js:173` |
-| `OCCAM_OVERLAY_BASE_URL` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:330` |
+| `OCCAM_OVERLAY_BASE_URL` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:340` |
 | `OCCAM_OWNER_LABEL` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Lifecycle/HostIdentity.cs:296` |
 | `OCCAM_PARENT_LABEL` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Lifecycle/HostIdentity.cs:295` |
 | `OCCAM_PARENT_PID` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Lifecycle/HostIdentity.cs:266` |
@@ -35,7 +35,7 @@
 | `OCCAM_REF` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/install.ps1:22` |
 | `OCCAM_RELEASES_API_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/update-check.mjs:140` |
 | `OCCAM_RELEASE_ALLOW_HTTP` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:64` |
-| `OCCAM_RELEASE_BUNDLE_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:781` |
+| `OCCAM_RELEASE_BUNDLE_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:791` |
 | `OCCAM_RELEASE_MANIFEST_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:79` |
 | `OCCAM_RELEASE_OUTPUT_DIR` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/ci-release-build.ps1:21` |
 | `OCCAM_RELEASE_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:74` |

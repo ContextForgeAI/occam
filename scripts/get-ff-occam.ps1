@@ -296,7 +296,17 @@ function Resolve-SetupMode {
 }
 
 function Get-Sha256Hex([string]$Path) {
-  (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLowerInvariant()
+  # Stream the archive through .NET. Get-FileHash lives in Microsoft.PowerShell.Utility
+  # and is missing when Windows PowerShell 5.1 inherits a PowerShell 7 PSModulePath.
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  $stream = [System.IO.File]::OpenRead($Path)
+  try {
+    $hash = $sha.ComputeHash($stream)
+  } finally {
+    $stream.Dispose()
+    $sha.Dispose()
+  }
+  ([System.BitConverter]::ToString($hash) -replace "-", "").ToLowerInvariant()
 }
 
 function Download-File([string]$Url, [string]$Dest) {
