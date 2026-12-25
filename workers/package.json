@@ -8,11 +8,12 @@
     "css-extract"
   ],
   "comments": {
-    "overrides": "canvas is an optional, unused peer of unpdf (serverless pdfjs) and jsdom. We never render to canvas, but its node-pre-gyp -> tar chain trips npm audit (high). Neutralize it with an empty stub so the vulnerable tar never enters the dependency graph. unpdf/jsdom both guard canvas behind try/catch, so PDF text extraction and DOM extraction are unaffected (verified)."
+    "overrides": "canvas is an optional, unused peer of unpdf (serverless pdfjs) and jsdom. We never render to canvas, but its node-pre-gyp -> tar chain trips npm audit (high). Neutralize it with an empty stub so the vulnerable tar never enters the dependency graph. unpdf/jsdom both guard canvas behind try/catch, so PDF text extraction and DOM extraction are unaffected (verified). parse5 is pinned to 8.1.1 so jsdom cannot keep nested 7.x, which crashes on unpaired low surrogates (GHSA-wp8c-jm64-5g84)."
   },
   "overrides": {
     "canvas": "npm:@favware/skip-dependency@1.2.1",
-    "ws": ">=8.23.1"
+    "ws": ">=8.23.1",
+    "parse5": "8.1.1"
   },
   "dependencies": {
     "jsdom": "26.1.0",

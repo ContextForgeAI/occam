@@ -12,9 +12,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PUBLIC_DEFAULT_RELEASE_VERSION } from "./bootstrap-release-contract.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
+const pinnedTag = `v${PUBLIC_DEFAULT_RELEASE_VERSION}`;
 
 function read(rel) {
   return readFileSync(join(root, rel), "utf8");
@@ -44,7 +46,9 @@ function read(rel) {
   assert.match(install, /get-ff-occam\.ps1/);
   assert.match(
     install,
-    /raw\.githubusercontent\.com\/ContextForgeAI\/occam\/v1\.4\.0\/scripts\/get-ff-occam\.sh/,
+    new RegExp(
+      `raw\\.githubusercontent\\.com/ContextForgeAI/occam/${pinnedTag.replaceAll(".", "\\.")}/scripts/get-ff-occam\\.sh`,
+    ),
     "INSTALL.md canonical curl must be tag-pinned (T4)",
   );
   assert.match(install, /No \.NET SDK on the install machine/i);
