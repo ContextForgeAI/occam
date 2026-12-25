@@ -34,9 +34,14 @@ public sealed class DuckDuckGoSearchProvider : ISearchProvider
             return first;
         }
 
+        if (first.FailureCode is "search_http_403" or "search_http_429" or "search_http_202")
+        {
+            // Same egress is already blocked. A lite retry doubles the hit and does not recover HTML.
+            return first;
+        }
+
         if (first.FailureCode is { } code
-            && code.StartsWith("search_http_", StringComparison.Ordinal)
-            && code is not ("search_http_403" or "search_http_429" or "search_http_202"))
+            && code.StartsWith("search_http_", StringComparison.Ordinal))
         {
             return first;
         }

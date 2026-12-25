@@ -14,7 +14,8 @@ public sealed class OccamCrawlTool(ICrawlService crawl)
 {
     [McpServerTool(Name = "occam_crawl"), Description(
         "Resumable same-domain crawl: discover links from a seed (sitemap→homepage), "
-        + "then transcode up to max_pages (cap 32/call). Pass resume_token from a prior response to continue. "
+        + "then transcode up to max_pages (cap 32/call). Links mode fetches pages in parallel; pagination stays serial. "
+        + "Pass resume_token from a prior response to continue. "
         + "Not a CAPTCHA unlocker; use session_profile for gated sites.")]
     public async Task<string> Crawl(
         [Description("Seed URL to map and crawl. Required unless resume_token is set.")] string? url = null,
@@ -23,7 +24,7 @@ public sealed class OccamCrawlTool(ICrawlService crawl)
         [Description("Max links to discover from seed (1–64, default 32).")] int max_links = 32,
         [Description("Map discovery preference: sitemap (default) or homepage. With focus_query, sitemap discovery also reads the seed page and merges those links before ranking.")] string map_source = "sitemap",
         [Description("Backend policy: http, browser, or http_then_browser.")] string backend_policy = "http_then_browser",
-        [Description("Optional focus query. Scans the sitemap for path matches, merges seed-page links, ranks the pool, and prefers URLs under the seed path. A strong hit may also add ranked outbound links from that page. Prunes each page when fit_markdown is true.")] string? focus_query = null,
+        [Description("Optional focus query. Sitemap path/stem matches merge with seed-page links; a non-empty seed title wins. Path or title matches rank first, then titled seed links, then sitemap backfill. Equal scores keep discovery order. A seed path keeps in-path pages ahead of off-path matches. A seed-path hit may expand outbound links and one further hop. Contents pages are read only when linked. Prunes pages when fit_markdown is true.")] string? focus_query = null,
         [Description("BM25-style paragraph prune per page. Default true.")] bool fit_markdown = true,
         [Description("Optional per-URL output token budget (minimum 128).")] int? per_url_max_tokens = null,
         [Description("Optional session profile id.")] string? session_profile = null,

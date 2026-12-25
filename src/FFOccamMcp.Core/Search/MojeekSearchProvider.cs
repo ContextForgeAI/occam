@@ -51,6 +51,11 @@ public sealed class MojeekSearchProvider : ISearchProvider
             }
 
             var html = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            if (MojeekHtmlParser.LooksLikeChallenge(html))
+            {
+                return SearchOutcome.Failure(Name, "search_http_202", SearchElapsed.Ms(started));
+            }
+
             var hits = MojeekHtmlParser.Parse(html, maxResults);
             if (hits.Count == 0)
             {

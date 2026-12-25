@@ -15,8 +15,8 @@ internal sealed record SitemapDiscoveryResult(
 public static partial class SitemapDiscovery
 {
     private const int MaxSitemapFetches = 4;
-    private const int MaxSitemapBytes = 2 * 1024 * 1024;
-    internal const int FocusScanCap = 4_000;
+    private const int MaxSitemapBytes = 4 * 1024 * 1024;
+    internal const int FocusScanCap = 50_000;
     internal const int FocusMatchCap = 512;
     internal const int FocusPrefixKeep = 32;
 
@@ -121,8 +121,8 @@ public static partial class SitemapDiscovery
     }
 
     /// <summary>
-    /// Focused discovery ranks a scanned pool. Keep path matches for the query, plus a short
-    /// prefix when the sitemap has no path match at all.
+    /// Focused discovery ranks a scanned pool. Path or title matches stay first.
+    /// Unmatched sitemap URLs are a short low-priority backfill, not equal peers.
     /// </summary>
     internal static IReadOnlyList<MappedLink> SelectFocusCandidates(
         IReadOnlyList<MappedLink> links,
@@ -145,22 +145,73 @@ public static partial class SitemapDiscovery
         }
 
         var matches = new List<MappedLink>();
+        var unmatched = new List<MappedLink>();
         foreach (var link in links)
         {
-            var path = link.Path ?? string.Empty;
-            if (terms.Any(term => path.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            if (PathMatchesFocus(link.Path, terms) || TitleMatchesFocus(link.Title, terms))
             {
-                matches.Add(link);
-                if (matches.Count >= matchCap)
+                if (matches.Count < matchCap)
                 {
-                    break;
+                    matches.Add(link);
                 }
+
+                continue;
+            }
+
+            if (unmatched.Count < Math.Max(1, prefixKeep))
+            {
+                unmatched.Add(link);
             }
         }
 
-        return matches.Count > 0
-            ? matches
-            : links.Take(Math.Max(1, prefixKeep)).ToList();
+        if (matches.Count == 0)
+        {
+            return unmatched;
+        }
+
+        matches.AddRange(unmatched);
+        return matches;
+    }
+
+    internal static bool PathMatchesFocus(string? path, IReadOnlyList<string> terms)
+    {
+        if (string.IsNullOrWhiteSpace(path) || terms.Count == 0)
+        {
+            return false;
+        }
+
+        if (terms.Any(term => path.Contains(term, StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        var tokens = PathTokenRegex().Matches(path)
+            .Select(match => match.Value.ToLowerInvariant())
+            .ToArray();
+        return terms.Any(term =>
+        {
+            var needle = term.ToLowerInvariant();
+            return tokens.Any(token => FocusMatcher.PathTermEquals(token, needle));
+        });
+    }
+
+    internal static bool TitleMatchesFocus(string? title, IReadOnlyList<string> terms) =>
+        !string.IsNullOrWhiteSpace(title)
+        && terms.Any(term => title.Contains(term, StringComparison.OrdinalIgnoreCase)
+                             || PathMatchesFocus(title, [term]));
+
+    internal static bool LinkMatchesFocus(MappedLink link, string focusQuery)
+    {
+        if (string.IsNullOrWhiteSpace(focusQuery))
+        {
+            return false;
+        }
+
+        var terms = FocusQueryDecomposition.Decompose(focusQuery).AllTerms
+            .Where(term => term.Length >= 3)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return PathMatchesFocus(link.Path, terms) || TitleMatchesFocus(link.Title, terms);
     }
 
     public static bool IsSitemapIndex(string xml) =>
@@ -263,13 +314,19 @@ public static partial class SitemapDiscovery
 
                 if (IsSitemapIndex(body))
                 {
+                    var nestedMaps = new List<string>();
                     foreach (Match match in SitemapLocRegex().Matches(body))
                     {
                         var nested = match.Groups["url"].Value.Trim();
                         if (TryNormalizeSitemapUrl(nested, seedUri, out var absolute))
                         {
-                            queue.Enqueue(absolute);
+                            nestedMaps.Add(absolute);
                         }
+                    }
+
+                    foreach (var nested in PreferSeedLocale(nestedMaps, seedUri))
+                    {
+                        queue.Enqueue(nested);
                     }
 
                     continue;
@@ -295,6 +352,23 @@ public static partial class SitemapDiscovery
         {
             return Finish(true);
         }
+    }
+
+    internal static IReadOnlyList<string> PreferSeedLocale(IReadOnlyList<string> sitemapUrls, Uri seedUri)
+    {
+        var locale = seedUri.AbsolutePath
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault(segment => segment.Contains('-', StringComparison.Ordinal) || segment.Length is 2);
+        if (string.IsNullOrWhiteSpace(locale) || sitemapUrls.Count <= 1)
+        {
+            return sitemapUrls;
+        }
+
+        return sitemapUrls
+            .OrderByDescending(url => url.Contains("/" + locale + "/", StringComparison.OrdinalIgnoreCase)
+                                      || url.Contains("/" + locale.Replace('-', '_') + "/", StringComparison.OrdinalIgnoreCase)
+                                      || url.Contains("/" + locale.ToLowerInvariant() + "/", StringComparison.OrdinalIgnoreCase))
+            .ToList();
     }
 
     private static int ElapsedMs(long started) =>
@@ -343,4 +417,7 @@ public static partial class SitemapDiscovery
 
     [GeneratedRegex(@"<loc>\s*(?<url>[^<\s]+)\s*</loc>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SitemapLocRegex();
+
+    [GeneratedRegex(@"[A-Za-z0-9]+", RegexOptions.CultureInvariant)]
+    private static partial Regex PathTokenRegex();
 }

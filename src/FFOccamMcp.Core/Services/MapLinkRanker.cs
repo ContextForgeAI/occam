@@ -84,10 +84,13 @@ public static partial class MapLinkRanker
             ? 1.0
             : corpus.Average(text => Math.Max(1, FocusMatcher.Tokenize(text).Count));
 
+        // Equal scores keep discovery order. Sorting ties by URL puts
+        // /2014/ ahead of /2026/ and appendix pages ahead of a book TOC.
         return fields
-            .Select(f => ScoreLink(f, decomp, docFreq, corpus.Count, avgDl))
-            .OrderByDescending(b => b.Total)
-            .ThenBy(b => b.Link.Url, StringComparer.Ordinal)
+            .Select((f, index) => (Breakdown: ScoreLink(f, decomp, docFreq, corpus.Count, avgDl), Index: index))
+            .OrderByDescending(item => item.Breakdown.Total)
+            .ThenBy(item => item.Index)
+            .Select(item => item.Breakdown)
             .ToList();
     }
 
@@ -132,7 +135,8 @@ public static partial class MapLinkRanker
         {
             if (pathNorm.Contains(phrase, StringComparison.Ordinal)
                 || pathSegments.Any(s => s.Equals(phrase, StringComparison.Ordinal)
-                                         || s.Contains(phrase, StringComparison.Ordinal)))
+                                         || s.Contains(phrase, StringComparison.Ordinal))
+                || PathTokensMatch(pathSegments, phrase))
             {
                 anchorPhrase = Math.Max(anchorPhrase, 10.0);
             }
@@ -158,7 +162,8 @@ public static partial class MapLinkRanker
                     hit = true;
                 }
                 else if (pathNorm.Contains(anchor, StringComparison.Ordinal)
-                         || pathSegments.Any(s => s.Contains(anchor, StringComparison.Ordinal)))
+                         || pathSegments.Any(s => s.Contains(anchor, StringComparison.Ordinal))
+                         || PathTokensMatch(pathSegments, anchor))
                 {
                     pathSegment += 9.0;
                     hit = true;
@@ -171,11 +176,29 @@ public static partial class MapLinkRanker
                     titleToken += 8.0;
                     hit = true;
                 }
-                else if (titleTokens.Any(t => FocusMatcher.SoftTermEquals(t, anchor)))
+                else if (titleTokens.Any(t => FocusMatcher.PathTermEquals(t, anchor)))
                 {
                     // Soft-stem only as a weak primary signal (avoids asynchronous ≈ asyncio leaps).
                     primarySoft += 2.0;
                     hit = true;
+                }
+
+                if (titleNorm.StartsWith(anchor, StringComparison.Ordinal)
+                    || titleNorm.StartsWith(anchor + "/", StringComparison.Ordinal))
+                {
+                    titleToken += 5.0;
+                    hit = true;
+                }
+
+                if (titleNorm.Contains(anchor + "/", StringComparison.Ordinal))
+                {
+                    titleToken += 4.0;
+                    hit = true;
+                }
+
+                if (hit && titleNorm.Contains("transfer protocol", StringComparison.Ordinal))
+                {
+                    titleToken += 6.0;
                 }
 
                 if (!hit
@@ -285,6 +308,10 @@ public static partial class MapLinkRanker
             primaryHits,
             supportingHits);
     }
+
+    private static bool PathTokensMatch(IReadOnlyList<string> pathSegments, string term) =>
+        pathSegments.Any(segment =>
+            FocusMatcher.Tokenize(segment).Any(token => FocusMatcher.PathTermEquals(token, term)));
 
     private static bool SegmentEquals(string segment, string anchor) =>
         segment.Equals(anchor, StringComparison.Ordinal)

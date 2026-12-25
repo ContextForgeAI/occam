@@ -16,7 +16,7 @@ public sealed class OccamMapTool(MapService mapService)
         [Description("Maximum links to return (1-64). Default 32.")] int max_links = MapService.DefaultMaxLinks,
         [Description("When true, drop off-origin links. Default true.")] bool same_domain = true,
         [Description("Drop asset/webpack/mailto links. Default true.")] bool filter_nonsense = true,
-        [Description("Focus keywords: entity-first re-rank. Sitemap discovery scans path matches before ranking. Homepage may expand one hub level, including a contents page such as print.html or toc.html.")] string? focus_query = null,
+        [Description("Focus keywords: entity-first re-rank. Sitemap discovery scans the fetched sitemap for path matches, including stem matches such as cache/Caching. Direct path or title matches rank first; equal scores keep discovery order. Unmatched sitemap URLs fill the remaining window only as backfill. Homepage may expand one hub level when the seed links to a contents page.")] string? focus_query = null,
         [Description("Total map/discovery timeout in milliseconds (3000-30000), including response bodies and sitemap traversal. Default 15000.")] int timeout_ms = MapService.DefaultTimeoutMs,
         [Description("Optional session profile id — loads headers from OCCAM_SESSIONS_ROOT/<id>.json.")] string? session_profile = null,
         CancellationToken cancellationToken = default)

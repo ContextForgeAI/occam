@@ -3,8 +3,9 @@ using System.Text.Json;
 namespace OccamMcp.Core.Search;
 
 /// <summary>
-/// SearXNG — self-hosted meta-search. Keyless; requires <c>OCCAM_SEARCH_URL</c> (your instance).
-/// GET {base}/search?q=&lt;query&gt;&amp;format=json. The instance must allow the JSON format.
+/// SearXNG — self-hosted meta-search. Keyless; needs <c>OCCAM_SEARCH_URL</c> or a local
+/// JSON instance on <c>127.0.0.1:8888</c>. GET {base}/search?q=&lt;query&gt;&amp;format=json.
+/// The instance must allow the JSON format.
 /// </summary>
 public sealed class SearxngProvider : ISearchProvider
 {

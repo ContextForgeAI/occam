@@ -158,7 +158,7 @@ export const CLI_SUBCOMMANDS = [
   },
   {
     name: "search",
-    summary: "Search the open web (occam_search; DuckDuckGo default)",
+    summary: "Search the open web (occam_search; local SearXNG if JSON answers, else duckduckgo+mojeek+bing)",
     delegate: "node",
     script: "occam-search.mjs",
     registryId: "occam-search",

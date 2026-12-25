@@ -41,4 +41,13 @@ internal static class BrowserExtractTimeouts
         var total = per * slots;
         return Math.Clamp(total, per, MaxDaemonWaitMs);
     }
+
+    /// <summary>
+    /// A daemon that returned a timeout JSON already recycled Playwright. Restart the slot
+    /// only when the host wait expired with no daemon response.
+    /// </summary>
+    public static bool ShouldRestartSlotAfterDaemonTimeout(ExtractRunResult result, int daemonTimeoutMs) =>
+        !result.Ok
+        && string.Equals(result.Failure, "timeout", StringComparison.OrdinalIgnoreCase)
+        && result.LatencyMs >= daemonTimeoutMs;
 }

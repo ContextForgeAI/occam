@@ -87,6 +87,7 @@ public static class OccamServiceCollectionExtensions
         services.AddSingleton<Search.ISearchProvider, Search.QwantSearchProvider>();
         services.AddSingleton<Search.ISearchProvider, Search.StartpageSearchProvider>();
         services.AddSingleton<Search.ISearchProvider, Search.BingSearchProvider>();
+        services.AddSingleton<Search.ISearchProvider, Search.BraveHtmlSearchProvider>();
         services.AddSingleton<Search.ISearchProvider, Search.SearxngProvider>();
         services.AddSingleton<Search.ISearchProvider, Search.BraveProvider>();
         services.AddSingleton<Search.ISearchProvider, Search.TavilyProvider>();

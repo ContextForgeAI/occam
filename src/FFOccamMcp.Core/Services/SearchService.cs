@@ -6,12 +6,15 @@ namespace OccamMcp.Core.Services;
 /// <summary>
 /// Open-web search adapter (the agent's discovery step: query → result URLs).
 /// Default when both <c>OCCAM_SEARCH_PROVIDER</c> and <c>OCCAM_SEARCH_PROVIDERS</c> are
-/// unset: cautious keyless fan-out <c>duckduckgo</c>+<c>mojeek</c>
+/// unset: a local SearXNG JSON instance on <c>127.0.0.1:8888</c> when it answers,
+/// otherwise cautious keyless fan-out <c>duckduckgo</c>+<c>mojeek</c>+<c>bing</c>
 /// (<c>provider=fanout</c>). Set singular <c>OCCAM_SEARCH_PROVIDER=duckduckgo</c> for
 /// one arm; <c>off</c>/<c>none</c> for air-gap <c>search_unconfigured</c>.
-/// Explicit <c>searxng</c>/<c>brave</c>/<c>tavily</c>/<c>external_cli</c> still need
-/// URL/key/binary. CSV <c>OCCAM_SEARCH_PROVIDERS</c> wins; token <c>keyless</c> expands
-/// to all built-in HTML SERPs without key/URL (DDG+Mojeek+Qwant+Startpage+Bing).
+/// Explicit <c>searxng</c> needs <c>OCCAM_SEARCH_URL</c> or that local instance.
+/// <c>brave</c>/<c>tavily</c>/<c>external_cli</c> still need key/binary.
+/// CSV <c>OCCAM_SEARCH_PROVIDERS</c> wins; token <c>keyless</c> expands
+/// to all built-in HTML SERPs without key/URL (DDG+Mojeek+Qwant+Startpage+Bing+Brave HTML).
+/// An empty successful SERP is <c>search_error</c>.
 /// Core never crawls or indexes — it delegates and normalizes results.
 /// </summary>
 public interface ISearchService
@@ -34,8 +37,8 @@ public sealed class SearchService(
     public const string DefaultProviderName = "duckduckgo";
     public const string FanoutProviderName = "fanout";
 
-    /// <summary>Cautious default fan-out when search env is fully unset (not the full <c>keyless</c> set).</summary>
-    public static readonly string[] DefaultFanoutProviderNames = ["duckduckgo", "mojeek"];
+    /// <summary>Cautious default fan-out when search env is fully unset and local SearXNG is absent (not the full <c>keyless</c> set).</summary>
+    public static readonly string[] DefaultFanoutProviderNames = ["duckduckgo", "mojeek", "bing"];
 
     private readonly IReadOnlyDictionary<string, ISearchProvider> _providers =
         providers.ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
@@ -65,7 +68,7 @@ public sealed class SearchService(
             return SearchOutcome.Failure("none", "search_unconfigured", 0);
         }
 
-        var baseUrl = Environment.GetEnvironmentVariable("OCCAM_SEARCH_URL");
+        var baseUrl = ResolveSearchBaseUrl();
         var apiKey = Environment.GetEnvironmentVariable("OCCAM_SEARCH_API_KEY");
         var client = httpClientFactory.CreateClient(HttpClientName);
 
@@ -94,10 +97,12 @@ public sealed class SearchService(
             return SearchOutcome.Failure(provider.Name, "search_rate_limited", 0);
         }
 
-        var outcome = await provider.SearchAsync(
-            client, query, maxResults, baseUrl, apiKey, cancellationToken).ConfigureAwait(false);
+        await _health.WaitTurnAsync(provider.Name, cancellationToken).ConfigureAwait(false);
+        var outcome = await SearchMaybeRetryAsync(
+            provider, client, query, maxResults, baseUrl, apiKey, cancellationToken)
+            .ConfigureAwait(false);
         _health.Observe(outcome);
-        return outcome;
+        return GateRelevance(outcome, query);
     }
 
     private async Task<SearchOutcome> FanoutAsync(
@@ -149,12 +154,13 @@ public sealed class SearchService(
             _health.Observe(outcome);
         }
 
-        var successes = outcomes.Where(o => o.Ok && o.Results.Count > 0).ToArray();
+        var gated = outcomes.Select(outcome => GateRelevance(outcome, query)).ToArray();
+        var successes = gated.Where(o => o.Ok && o.Results.Count > 0).ToArray();
         if (successes.Length > 0)
         {
             // Merge in CSV priority order (runnable / selected order preserved in successes via outcomes order).
             var orderedSuccesses = runnable
-                .Select(p => outcomes.First(o => string.Equals(o.Provider, p.Name, StringComparison.OrdinalIgnoreCase)))
+                .Select(p => gated.First(o => string.Equals(o.Provider, p.Name, StringComparison.OrdinalIgnoreCase)))
                 .Where(o => o.Ok && o.Results.Count > 0)
                 .ToArray();
             var merged = SearchResultMerger.Merge(orderedSuccesses, maxResults);
@@ -166,10 +172,80 @@ public sealed class SearchService(
                 FanoutProviderName, merged, SearchElapsed.Ms(started), providersUsed: used);
         }
 
-        return PickWorstFailure(outcomes, SearchElapsed.Ms(started));
+        return PickWorstFailure(gated, SearchElapsed.Ms(started));
     }
 
-    private static async Task<SearchOutcome> InvokeWithTimeoutAsync(
+    private async Task<SearchOutcome> SearchMaybeRetryAsync(
+        ISearchProvider provider,
+        HttpClient client,
+        string query,
+        int maxResults,
+        string? baseUrl,
+        string? apiKey,
+        CancellationToken cancellationToken)
+    {
+        var first = await provider.SearchAsync(
+            client, query, maxResults, baseUrl, apiKey, cancellationToken).ConfigureAwait(false);
+        var gated = GateRelevance(first, query);
+        if (gated.Ok || !CanRetryOffQuery(first))
+        {
+            return first;
+        }
+
+        var rewritten = SearchRelevance.DistinctiveQuery(query);
+        if (rewritten is null || !_health.TryBeginCall(provider.Name))
+        {
+            return first;
+        }
+
+        await _health.WaitTurnAsync(provider.Name, cancellationToken).ConfigureAwait(false);
+        var retry = await provider.SearchAsync(
+            client, rewritten, maxResults, baseUrl, apiKey, cancellationToken).ConfigureAwait(false);
+        return GateRelevance(retry, query).Ok ? retry : first;
+    }
+
+    private static bool CanRetryOffQuery(SearchOutcome outcome)
+    {
+        if (outcome.Ok)
+        {
+            return true;
+        }
+
+        // Hard blocks stay blocked. A rewritten retry would only hit the same wall again.
+        return outcome.FailureCode is "search_error";
+    }
+
+    internal static SearchOutcome GateRelevance(SearchOutcome outcome, string query)
+    {
+        if (!outcome.Ok)
+        {
+            return outcome;
+        }
+
+        if (outcome.Results.Count == 0)
+        {
+            return SearchOutcome.Failure(outcome.Provider, "search_error", outcome.LatencyMs);
+        }
+
+        // Judge the raw SERP first: a dictionary-heavy head can still hide one
+        // later on-query hit, and filtering that junk would otherwise skip retry.
+        if (!SearchRelevance.CoversQuery(query, outcome.Results))
+        {
+            return SearchOutcome.Failure(outcome.Provider, "search_error", outcome.LatencyMs);
+        }
+
+        var kept = SearchRelevance.Filter(query, outcome.Results);
+        if (kept.Count == 0 || !SearchRelevance.CoversQuery(query, kept))
+        {
+            return SearchOutcome.Failure(outcome.Provider, "search_error", outcome.LatencyMs);
+        }
+
+        return kept.Count == outcome.Results.Count
+            ? outcome
+            : outcome with { Results = kept };
+    }
+
+    private async Task<SearchOutcome> InvokeWithTimeoutAsync(
         ISearchProvider provider,
         HttpClient client,
         string query,
@@ -181,12 +257,26 @@ public sealed class SearchService(
         CancellationToken callerToken)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            await _health.WaitTurnAsync(provider.Name, fanToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (callerToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return SearchOutcome.Failure(provider.Name, "search_timeout", SearchElapsed.Ms(started));
+        }
+
         using var perCts = CancellationTokenSource.CreateLinkedTokenSource(fanToken);
         perCts.CancelAfter(perProviderTimeoutMs);
         try
         {
-            return await provider.SearchAsync(
-                client, query, maxResults, baseUrl, apiKey, perCts.Token).ConfigureAwait(false);
+            return await SearchMaybeRetryAsync(
+                provider, client, query, maxResults, baseUrl, apiKey, perCts.Token)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (callerToken.IsCancellationRequested)
         {
@@ -235,15 +325,16 @@ public sealed class SearchService(
             return true;
         }
 
-        // Unset singular + unset CSV → default duckduckgo+mojeek fan-out.
+        // Unset singular + unset CSV → local SearXNG when it answers, else fan-out.
         var singular = Environment.GetEnvironmentVariable("OCCAM_SEARCH_PROVIDER");
-        return string.IsNullOrWhiteSpace(singular);
+        return string.IsNullOrWhiteSpace(singular) && LocalSearxng.TryGetBaseUrl(httpClientFactory) is null;
     }
 
     /// <summary>
     /// Resolves the active provider list. <c>OCCAM_SEARCH_PROVIDERS</c> wins over singular
-    /// <c>OCCAM_SEARCH_PROVIDER</c>. When both are unset, uses
-    /// <see cref="DefaultFanoutProviderNames"/>. Entries missing required config are skipped.
+    /// <c>OCCAM_SEARCH_PROVIDER</c>. When both are unset, uses a local SearXNG instance
+    /// when JSON answers, otherwise <see cref="DefaultFanoutProviderNames"/>.
+    /// Entries missing required config are skipped.
     /// </summary>
     private IReadOnlyList<ISearchProvider> ResolveProviders()
     {
@@ -262,7 +353,9 @@ public sealed class SearchService(
 
         if (string.IsNullOrEmpty(raw))
         {
-            return ResolveNamedList(DefaultFanoutProviderNames);
+            return LocalSearxng.TryGetBaseUrl(httpClientFactory) is not null
+                ? ResolveNamedList(["searxng"])
+                : ResolveNamedList(DefaultFanoutProviderNames);
         }
 
         return ResolveNamedList([raw]);
@@ -291,7 +384,7 @@ public sealed class SearchService(
         return list;
     }
 
-    private static bool HasRequiredConfig(ISearchProvider provider)
+    private bool HasRequiredConfig(ISearchProvider provider)
     {
         if (provider.RequiresApiKey
             && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OCCAM_SEARCH_API_KEY")))
@@ -299,13 +392,23 @@ public sealed class SearchService(
             return false;
         }
 
-        if (provider.RequiresBaseUrl
-            && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OCCAM_SEARCH_URL")))
+        if (provider.RequiresBaseUrl && string.IsNullOrWhiteSpace(ResolveSearchBaseUrl()))
         {
             return false;
         }
 
         return true;
+    }
+
+    private string? ResolveSearchBaseUrl()
+    {
+        var env = Environment.GetEnvironmentVariable("OCCAM_SEARCH_URL");
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            return env.Trim();
+        }
+
+        return LocalSearxng.TryGetBaseUrl(httpClientFactory);
     }
 
     private static List<string> ParseCsv(string raw)

@@ -53,6 +53,104 @@ public static partial class HtmlLinkExtractor
     }
 
     /// <summary>
+    /// Read the main article before site chrome. Hub pages otherwise spend the
+    /// extract window on navigation and miss body links such as ETag.
+    /// </summary>
+    public static IReadOnlyList<MappedLink> ExtractMainFirst(
+        string html,
+        string baseUrl,
+        int maxLinks = 50,
+        bool sameDomainOnly = true)
+    {
+        var main = SliceMainHtml(html);
+        if (main is null)
+        {
+            return Extract(html, baseUrl, maxLinks, sameDomainOnly);
+        }
+
+        var links = Extract(main, baseUrl, maxLinks, sameDomainOnly).ToList();
+        if (links.Count >= maxLinks)
+        {
+            return links;
+        }
+
+        var seen = new HashSet<string>(links.Select(link => link.Url), StringComparer.OrdinalIgnoreCase);
+        foreach (var link in Extract(html, baseUrl, maxLinks, sameDomainOnly))
+        {
+            if (!seen.Add(link.Url))
+            {
+                continue;
+            }
+
+            links.Add(link);
+            if (links.Count >= maxLinks)
+            {
+                break;
+            }
+        }
+
+        return links;
+    }
+
+    internal static string? SliceMainHtml(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return null;
+        }
+
+        var start = IndexOfMainStart(html);
+        if (start < 0)
+        {
+            return null;
+        }
+
+        var tagEnd = html.IndexOf('>', start);
+        if (tagEnd < 0 || tagEnd + 1 >= html.Length)
+        {
+            return null;
+        }
+
+        var close = html.IndexOf("</main>", tagEnd, StringComparison.OrdinalIgnoreCase);
+        if (close < 0)
+        {
+            close = html.IndexOf("</article>", tagEnd, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return close > tagEnd
+            ? html[tagEnd..close]
+            : html[tagEnd..];
+    }
+
+    private static int IndexOfMainStart(string html)
+    {
+        var main = html.IndexOf("<main", StringComparison.OrdinalIgnoreCase);
+        if (main >= 0)
+        {
+            return main;
+        }
+
+        var article = html.IndexOf("<article", StringComparison.OrdinalIgnoreCase);
+        if (article >= 0)
+        {
+            return article;
+        }
+
+        var role = html.IndexOf("role=\"main\"", StringComparison.OrdinalIgnoreCase);
+        if (role < 0)
+        {
+            role = html.IndexOf("role='main'", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (role < 0)
+        {
+            return -1;
+        }
+
+        return html.LastIndexOf('<', role);
+    }
+
+    /// <summary>
     /// Collect same-domain iframe documents such as a noscript table of contents.
     /// </summary>
     public static IReadOnlyList<MappedLink> ExtractFrameSources(

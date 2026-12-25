@@ -72,7 +72,7 @@ public sealed class BrowserExtractRunner : IBrowserExtractRunner
                 if (daemonResult is not null)
                 {
                     var extractMs = (int)((Stopwatch.GetTimestamp() - extractStarted) * 1000 / Stopwatch.Frequency);
-                    if (!daemonResult.Ok && daemonResult.Failure == "timeout")
+                    if (BrowserExtractTimeouts.ShouldRestartSlotAfterDaemonTimeout(daemonResult, daemonTimeoutMs))
                     {
                         _browserPool.StopSlot(slot);
                     }

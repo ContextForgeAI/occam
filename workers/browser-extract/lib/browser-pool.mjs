@@ -210,6 +210,7 @@ export class BrowserPool {
         actionDeadlineMs: options.actionDeadlineMs ?? null,
         sessionHeaders: session.sessionHeaders,
         features: options.features ?? null,
+        hostTimeoutMs: typeof options.timeoutMs === "number" ? options.timeoutMs : null,
       });
 
       // Branch-2 telemetry: report the auto-provision once (on the first extract of a provisioned session).
@@ -225,7 +226,10 @@ export class BrowserPool {
       }
 
       if (!result.ok) {
-        await this.recycle();
+        const failure = String(result.failure || "");
+        if (failure === "timeout" || failure.includes("timeout")) {
+          await this.recycle();
+        }
         return result;
       }
 

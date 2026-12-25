@@ -415,15 +415,20 @@ function resolveVirtualScrollOptions(recipe, browserPlan) {
   };
 }
 
-function resolveGotoTimeoutMs(recipe, consentAggressive) {
+function resolveGotoTimeoutMs(recipe, consentAggressive, hostTimeoutMs) {
   const base = recipe?.gotoTimeoutMs ?? (consentAggressive ? 60_000 : 45_000);
-  if (process.env.OCCAM_TIER_B !== "1") {
-    return base;
+  let timeout = base;
+  if (process.env.OCCAM_TIER_B === "1") {
+    const envCap = process.env.OCCAM_BROWSER_GOTO_TIMEOUT_MS;
+    const cap = envCap ? Number(envCap) : 20_000;
+    timeout = Math.min(base, Number.isFinite(cap) ? cap : 20_000);
   }
 
-  const envCap = process.env.OCCAM_BROWSER_GOTO_TIMEOUT_MS;
-  const cap = envCap ? Number(envCap) : 20_000;
-  return Math.min(base, Number.isFinite(cap) ? cap : 20_000);
+  if (typeof hostTimeoutMs === "number" && hostTimeoutMs > 0) {
+    timeout = Math.min(timeout, Math.max(1_000, hostTimeoutMs - 2_000));
+  }
+
+  return timeout;
 }
 
 export async function renderAndExtract(context, url, options = {}) {
@@ -433,6 +438,7 @@ export async function renderAndExtract(context, url, options = {}) {
     browserPlan = null,
     mcpActions = null,
     actionDeadlineMs = null,
+    hostTimeoutMs = null,
   } = options;
   const variant = parseExtractVariant(extractVariant);
   const activeFeatureList = (options.features ?? process.env.OCCAM_FEATURES ?? "")
@@ -478,7 +484,7 @@ export async function renderAndExtract(context, url, options = {}) {
     }
 
     const waitUntil = recipe?.waitUntil ?? (consentAggressive ? "networkidle" : "domcontentloaded");
-    const gotoTimeout = resolveGotoTimeoutMs(recipe, consentAggressive);
+    const gotoTimeout = resolveGotoTimeoutMs(recipe, consentAggressive, hostTimeoutMs);
     page.setDefaultTimeout(gotoTimeout);
 
     // SSRF / DNS-rebinding protection: resolve the host across BOTH families and reject any

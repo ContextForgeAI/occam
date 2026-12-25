@@ -6,7 +6,7 @@
 | `OCCAM_BRANCH` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/install.ps1:22` |
 | `OCCAM_BROWSER_DAEMON_SCRIPT` | browser | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/BrowserPoolManager.cs:420` |
 | `OCCAM_BROWSER_EXTRACT_SCRIPT` | browser | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/WorkerPaths.cs:13` |
-| `OCCAM_BROWSER_GOTO_TIMEOUT_MS` | browser | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/browser-session.mjs:424` |
+| `OCCAM_BROWSER_GOTO_TIMEOUT_MS` | browser | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/browser-session.mjs:422` |
 | `OCCAM_BROWSER_POOL_BASE_PORT` | browser | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/BrowserPoolSettings.cs:24` |
 | `OCCAM_BROWSER_POOL_SLOT_ID` | browser | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/browser-daemon.mjs:39` |
 | `OCCAM_CHUNK_SIZE` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/shared/plugins/chunking.mjs:11` |
@@ -44,7 +44,7 @@
 | `OCCAM_RUNTIME_ID` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Lifecycle/HostIdentity.cs:16` |
 | `OCCAM_SESSION_ID` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Lifecycle/HostIdentity.cs:28` |
 | `OCCAM_SETUP` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:15` |
-| `OCCAM_TIER_B` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/browser-session.mjs:420` |
+| `OCCAM_TIER_B` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/browser-session.mjs:421` |
 | `OCCAM_UNINSTALL_REEXEC` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/install-user-cli.mjs:299` |
 | `OCCAM_VERIFY_RELEASE_SIGNATURE_PATH` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:647` |
 | `OCCAM_VERIFY_RELEASE_SIGNATURE_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:654` |

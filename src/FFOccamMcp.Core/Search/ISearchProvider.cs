@@ -13,7 +13,7 @@ public interface ISearchProvider
     /// <summary>True when this provider cannot run without <c>OCCAM_SEARCH_API_KEY</c>.</summary>
     bool RequiresApiKey { get; }
 
-    /// <summary>True when this provider needs an explicit <c>OCCAM_SEARCH_URL</c> (no public default).</summary>
+    /// <summary>True when this provider needs <c>OCCAM_SEARCH_URL</c> or a detected local instance.</summary>
     bool RequiresBaseUrl { get; }
 
     Task<SearchOutcome> SearchAsync(

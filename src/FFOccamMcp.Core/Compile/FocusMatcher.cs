@@ -183,6 +183,35 @@ public static partial class FocusMatcher
         return lcp >= 5 && lcp >= (int)Math.Ceiling(minLen * 0.7);
     }
 
+    /// <summary>
+    /// Path/title token equality for discovery. Soft stems miss silent-e pairs such as
+    /// cache/caching, where the longer token does not start with the shorter one.
+    /// </summary>
+    internal static bool PathTermEquals(string a, string b)
+    {
+        if (SoftTermEquals(a, b))
+        {
+            return true;
+        }
+
+        if (a.Length == 0 || b.Length == 0)
+        {
+            return false;
+        }
+
+        var shorter = a.Length <= b.Length ? a : b;
+        var longer = a.Length <= b.Length ? b : a;
+        if (shorter.Length < 4)
+        {
+            return false;
+        }
+
+        var lcp = LongestCommonPrefixLength(a, b);
+        return lcp >= 4
+            && lcp >= shorter.Length - 1
+            && longer.Length - lcp <= 3;
+    }
+
     private static int LongestCommonPrefixLength(string a, string b)
     {
         var n = Math.Min(a.Length, b.Length);

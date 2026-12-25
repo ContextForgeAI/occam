@@ -56,6 +56,12 @@ public static partial class StartpageHtmlParser
         return items;
     }
 
+    /// <summary>Startpage Anubis interstitial. Occam does not solve it.</summary>
+    public static bool LooksLikeChallenge(string html) =>
+        !string.IsNullOrEmpty(html)
+        && (html.Contains("anubis_challenge", StringComparison.OrdinalIgnoreCase)
+            || html.Contains("anubis_version", StringComparison.OrdinalIgnoreCase));
+
     private static string? NormalizeUrl(string href)
     {
         if (string.IsNullOrWhiteSpace(href))

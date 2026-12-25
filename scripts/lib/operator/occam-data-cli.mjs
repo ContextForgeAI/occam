@@ -14,7 +14,7 @@ const USAGE = {
   read: `usage: occam read <url> [--json] [--focus Q] [--max-tokens N]
 Read one live URL via the occam facade on the default profile. --focus maps to task; --max-tokens maps to budget. --backend, --fit, and --no-fit need OCCAM_PROFILE=researcher or full. Exit 0 when ok:true, 1 when ok:false or host error, 2 on usage.`,
   search: `usage: occam search <query> [--json] [--max-results N]
-Search the open web via occam_search (keyless DuckDuckGo by default). Exit 0 when ok:true, 1 when ok:false or host error, 2 on usage.`,
+Search the open web via occam_search (local SearXNG if JSON answers, else duckduckgo+mojeek+bing). Exit 0 when ok:true, 1 when ok:false or host error, 2 on usage.`,
   digest: `usage: occam digest <url> [url...] [--json] [--focus Q] [--max-tokens N] [--fit|--no-fit] [--backend http|browser|http_then_browser]
 Research several URLs via occam_digest. Exit 0 when ok:true, 1 when ok:false or host error, 2 on usage.`,
 };

@@ -61,6 +61,13 @@ public static partial class MojeekHtmlParser
         return items;
     }
 
+    /// <summary>Mojeek Altcha interstitial. Occam does not solve it.</summary>
+    public static bool LooksLikeChallenge(string html) =>
+        !string.IsNullOrEmpty(html)
+        && (html.Contains("JavaScript is required to complete this challenge", StringComparison.OrdinalIgnoreCase)
+            || html.Contains("/js/page_specific/altcha.js", StringComparison.OrdinalIgnoreCase)
+            || html.Contains("<title>Captcha</title>", StringComparison.OrdinalIgnoreCase));
+
     private static string? NormalizeUrl(string href)
     {
         if (string.IsNullOrWhiteSpace(href))

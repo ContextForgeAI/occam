@@ -30,7 +30,7 @@ In-flight HTTP fetches: 8. Connections per origin: 4.
 HTTP daemon recycle: RSS default 768 MB (non-numeric or below 32 falls back to 512 MB) or after 50 runs. Idle self-exit in the worker only when RSS is above 256 MiB (`IDLE_RECYCLE_RSS_BYTES = 256 * 1024 * 1024`). Idle TTL default 120000 ms.
 <!-- /gen:limits -->
 
-`occam` and `occam_transcode` share `BrowserEscalationPolicy` after `fix/cascade-escalation`. Terminal HTTP results are not sent to the browser: status 404 or 410, or `http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, `response_too_large`. `occam_transcode` also skips the browser for a public-reference page. `occam` does not. Details: [docs/concepts.md](docs/concepts.md#escalation).
+`occam` and `occam_transcode` share `BrowserEscalationPolicy` after `fix/cascade-escalation`. Terminal HTTP results are not sent to the browser: status 404 or 410, or `http_404`, `http_410`, `private_url_blocked`, `invalid_arguments`, `dns_error`, `response_too_large`. `occam_transcode` also skips the browser for a public-reference page. `occam` does not. After an HTTP `http_403`, `occam_transcode` caps the browser retry at 8 s. A daemon that returns that timeout keeps its pool slot. Details: [docs/concepts.md](docs/concepts.md#escalation).
 
 ## Failure object
 
@@ -353,7 +353,7 @@ Declared in `src/FFOccamMcp.Core/Tools/OccamClientCapabilitiesTool.cs`.
 
 Input schema.
 
-Resumable same-domain crawl: discover links from a seed (sitemap→homepage), then transcode up to max_pages (cap 32/call). Pass resume_token from a prior response to continue. Not a CAPTCHA unlocker; use session_profile for gated sites.
+Resumable same-domain crawl: discover links from a seed (sitemap→homepage), then transcode up to max_pages (cap 32/call). Links mode fetches pages in parallel; pagination stays serial. Pass resume_token from a prior response to continue. Not a CAPTCHA unlocker; use session_profile for gated sites.
 
 Declared in `src/FFOccamMcp.Core/Tools/OccamCrawlTool.cs`.
 
@@ -365,7 +365,7 @@ Declared in `src/FFOccamMcp.Core/Tools/OccamCrawlTool.cs`.
 | `max_links` | int | 32 | Max links to discover from seed (1–64, default 32). |
 | `map_source` | string | "sitemap" | Map discovery preference: sitemap (default) or homepage. With focus_query, sitemap discovery also reads the seed page and merges those links before ranking. |
 | `backend_policy` | string | "http_then_browser" | Backend policy: http, browser, or http_then_browser. |
-| `focus_query` | string? | null | Optional focus query. Scans the sitemap for path matches, merges seed-page links, ranks the pool, and prefers URLs under the seed path. A strong hit may also add ranked outbound links from that page. Prunes each page when fit_markdown is true. |
+| `focus_query` | string? | null | Optional focus query. Sitemap path/stem matches merge with seed-page links; a non-empty seed title wins. Path or title matches rank first, then titled seed links, then sitemap backfill. Equal scores keep discovery order. A seed path keeps in-path pages ahead of off-path matches. A seed-path hit may expand outbound links and one further hop. Contents pages are read only when linked. Prunes pages when fit_markdown is true. |
 | `fit_markdown` | bool | true | BM25-style paragraph prune per page. Default true. |
 | `per_url_max_tokens` | int? | null | Optional per-URL output token budget (minimum 128). |
 | `session_profile` | string? | null | Optional session profile id. |
@@ -479,7 +479,7 @@ Declared in `src/FFOccamMcp.Core/Tools/OccamMapTool.cs`.
 | `max_links` | int | 32 | Maximum links to return (1-64). Default 32. |
 | `same_domain` | bool | true | When true, drop off-origin links. Default true. |
 | `filter_nonsense` | bool | true | Drop asset/webpack/mailto links. Default true. |
-| `focus_query` | string? | null | Focus keywords: entity-first re-rank. Sitemap discovery scans path matches before ranking. Homepage may expand one hub level, including a contents page such as print.html or toc.html. |
+| `focus_query` | string? | null | Focus keywords: entity-first re-rank. Sitemap discovery scans the fetched sitemap for path matches, including stem matches such as cache/Caching. Direct path or title matches rank first; equal scores keep discovery order. Unmatched sitemap URLs fill the remaining window only as backfill. Homepage may expand one hub level when the seed links to a contents page. |
 | `timeout_ms` | int | 15000 | Total map/discovery timeout in milliseconds (3000-30000), including response bodies and sitemap traversal. Default 15000. |
 | `session_profile` | string? | null | Optional session profile id — loads headers from OCCAM_SESSIONS_ROOT/<id>.json. |
 
@@ -562,7 +562,7 @@ Declared in `src/FFOccamMcp.Core/Tools/OccamProbeTool.cs`.
 
 Input schema.
 
-Open-web search → result URLs. Default fan-out duckduckgo+mojeek. Full keyless: OCCAM_SEARCH_PROVIDERS=keyless. Singular: OCCAM_SEARCH_PROVIDER=duckduckgo. Optional rerank=true. Pass handle/url to probe/transcode/digest. S1 latest-search only; H… survives. Returns {id, handle, title, url, snippet}.
+Open-web search → result URLs. Default local SearXNG 127.0.0.1:8888 if JSON answers, else fan-out duckduckgo+mojeek+bing. Full keyless: OCCAM_SEARCH_PROVIDERS=keyless. Singular: OCCAM_SEARCH_PROVIDER=duckduckgo. Optional rerank=true. Empty or off-query SERP is search_error; one retry uses a proper name, hyphenated term, or distinctive query tokens. bravehtml is opt-in keyless HTML; brave needs OCCAM_SEARCH_API_KEY. Pass handle/url to probe/transcode/digest. S1 latest-search only; H… survives. Returns {id, handle, title, url, snippet}.
 
 Declared in `src/FFOccamMcp.Core/Tools/OccamSearchTool.cs`.
 

@@ -1,4 +1,4 @@
-using OccamMcp.Core.Compile;
+﻿using OccamMcp.Core.Compile;
 using OccamMcp.Core.Handles;
 using OccamMcp.Core.Probe;
 using OccamMcp.Core.Routing;
@@ -14,6 +14,7 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
     public const int MinTimeoutMs = 3_000;
     public const int MaxTimeoutMs = 30_000;
     public const int MaxSecondLevelHubs = 3;
+    internal const int MaxExpandedLinksPerHit = 16;
 
     public async Task<MapAnalysis> MapAsync(
         string url,
@@ -167,7 +168,7 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
             partial = discovery.TimedOut;
         }
 
-        var deduped = DeduplicateLinks(links);
+        var deduped = MapLinkMerge.Deduplicate(links);
         if (filterNonsense)
         {
             var kept = new List<MappedLink>();
@@ -189,9 +190,11 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
         {
             var scored = MapLinkRanker.RankScored(deduped, focusQuery);
 
-            // Second-level crawl: homepage/sitemap had no strong focus hits — expand hub pages.
+            // Expand hub pages when the seed links themselves do not name the query.
+            // Context-only scores can look strong and would otherwise skip /std-index/.
+            var seedNamesFocus = deduped.Any(link => SitemapDiscovery.LinkMatchesFocus(link, focusQuery));
             if (normalizedSource == "homepage"
-                && !MapLinkRanker.HasStrongHit(scored)
+                && !seedNamesFocus
                 && latencyMs < timeoutMs)
             {
                 var remainingMs = Math.Max(1_500, timeoutMs - latencyMs);
@@ -207,7 +210,7 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
                 if (extra.Count > 0)
                 {
                     expanded = true;
-                    deduped = DeduplicateLinks([.. deduped, .. extra]);
+                    deduped = MapLinkMerge.Deduplicate([.. deduped, .. extra], laterWinsMetadata: true);
                     if (filterNonsense)
                     {
                         deduped = deduped
@@ -219,7 +222,8 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
                 }
             }
 
-            deduped = scored.Take(maxLinks).Select(s => s.Link).ToList();
+            var ranked = PreferSeedPath(scored.Select(s => s.Link).ToList(), finalUrl ?? url);
+            deduped = OrderFocusedLinks(ranked, focusQuery, seedKeys: null).Take(maxLinks).ToList();
         }
         else if (deduped.Count > maxLinks)
         {
@@ -286,22 +290,6 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
                 fetchedHubs,
                 extra,
                 cancellationToken).ConfigureAwait(false);
-
-            // mdBook print pages inline the book and do not link chapter URLs.
-            // The chapter list lives on the sibling toc.html.
-            if (TryPrintTocSibling(hub.Url, out var tocUrl))
-            {
-                latency += await AppendHubLinksAsync(
-                    tocUrl,
-                    perHubTimeout,
-                    focusQuery,
-                    sameDomainOnly,
-                    filterNonsense,
-                    requestHeaders,
-                    fetchedHubs,
-                    extra,
-                    cancellationToken).ConfigureAwait(false);
-            }
         }
 
         return (extra, latency);
@@ -336,7 +324,7 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
         }
 
         var pageUrl = fetch.FinalUrl ?? hubUrl;
-        foreach (var link in HtmlLinkExtractor.Extract(
+        foreach (var link in HtmlLinkExtractor.ExtractMainFirst(
                      fetch.HtmlSample,
                      pageUrl,
                      maxLinks: 500,
@@ -355,25 +343,91 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
         return fetch.LatencyMs;
     }
 
-    internal static bool TryPrintTocSibling(string hubUrl, out string tocUrl)
+    internal static IReadOnlyList<MappedLink> PreferSeedPath(IReadOnlyList<MappedLink> links, string seedUrl)
     {
-        tocUrl = string.Empty;
-        if (!Uri.TryCreate(hubUrl, UriKind.Absolute, out var uri))
+        if (!Uri.TryCreate(seedUrl, UriKind.Absolute, out var seedUri))
+        {
+            return links;
+        }
+
+        var seedPath = seedUri.AbsolutePath.TrimEnd('/');
+        if (seedPath.Length == 0)
+        {
+            return links;
+        }
+
+        return links
+            .OrderByDescending(link => SharesPathPrefix(link.Path, seedPath))
+            .ToList();
+    }
+
+    private static bool SharesPathPrefix(string? path, string seedPath)
+    {
+        if (string.IsNullOrWhiteSpace(path))
         {
             return false;
         }
 
-        var path = uri.AbsolutePath;
-        if (!path.EndsWith("/print.html", StringComparison.OrdinalIgnoreCase)
-            && !path.EndsWith("/print.htm", StringComparison.OrdinalIgnoreCase))
+        var candidate = path.TrimEnd('/');
+        return candidate.Equals(seedPath, StringComparison.OrdinalIgnoreCase)
+            || candidate.StartsWith(seedPath + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static IReadOnlyList<MappedLink> OrderFocusedLinks(
+        IReadOnlyList<MappedLink> ranked,
+        string focusQuery,
+        IReadOnlySet<string>? seedKeys,
+        IReadOnlySet<string>? dualKeys = null)
+    {
+        return ranked
+            .Select((link, index) =>
+            {
+                var key = MapLinkMerge.CanonicalKey(link.Url);
+                var tier = SitemapDiscovery.LinkMatchesFocus(link, focusQuery)
+                    ? 0
+                    : seedKeys is null
+                        ? (MapLinkMerge.HasSeedText(link) ? 1 : 2)
+                        : seedKeys.Contains(key) && MapLinkMerge.HasSeedText(link) ? 1 : 2;
+                var dual = dualKeys is not null && dualKeys.Contains(key);
+                return (link, index, tier, dual);
+            })
+            .OrderBy(item => item.tier)
+            .ThenByDescending(item => item.dual)
+            .ThenBy(item => item.index)
+            .Select(item => item.link)
+            .ToList();
+    }
+
+    internal static IReadOnlyList<MappedLink> PreferModuleSiblings(
+        IReadOnlyList<MappedLink> links,
+        string? hitPath)
+    {
+        var stem = ModuleStem(hitPath);
+        if (stem is null)
         {
-            return false;
+            return links;
         }
 
-        var slash = path.LastIndexOf('/');
-        var tocPath = path[..(slash + 1)] + "toc.html";
-        tocUrl = uri.GetLeftPart(UriPartial.Authority) + tocPath;
-        return true;
+        return links
+            .OrderByDescending(link =>
+            {
+                var candidate = ModuleStem(link.Path);
+                return candidate is not null
+                       && candidate.Equals(stem, StringComparison.OrdinalIgnoreCase);
+            })
+            .ToList();
+    }
+
+    internal static string? ModuleStem(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        var file = path.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? string.Empty;
+        var dot = file.IndexOf('.');
+        return dot > 0 ? file[..dot] : null;
     }
 
     private static IReadOnlyList<MappedLink> ExtractPrimaryEnrichment(
@@ -469,9 +523,16 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
             score += 3;
         }
 
-        if (path.EndsWith('/') || path.Contains("index", StringComparison.Ordinal))
+        if (path.Contains("index", StringComparison.Ordinal)
+            || (link.Title?.Contains("index", StringComparison.OrdinalIgnoreCase) ?? false)
+            || (link.Title?.Contains("browse all", StringComparison.OrdinalIgnoreCase) ?? false))
         {
-            score += 2;
+            // /rfc-index/ and /std-index/ must outrank alphabetically earlier /about/ hubs.
+            score += 12;
+        }
+        else if (path.EndsWith('/'))
+        {
+            score += 1;
         }
 
         if (IsContentsHub(path))
@@ -537,10 +598,11 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
                     continue;
                 }
 
+                var pageUrl = fetch.FinalUrl ?? hit.Url;
                 var pageLinks = new List<MappedLink>();
-                foreach (var link in HtmlLinkExtractor.Extract(
+                foreach (var link in HtmlLinkExtractor.ExtractMainFirst(
                              fetch.HtmlSample,
-                             fetch.FinalUrl ?? hit.Url,
+                             pageUrl,
                              maxLinks: 500,
                              sameDomainOnly: sameDomainOnly))
                 {
@@ -552,19 +614,23 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
                     pageLinks.Add(link);
                 }
 
-                // Rank each hit page on its own. A related URL such as urllib.request
-                // can lose a pooled rank against unrelated pages whose titles sort earlier.
-                if (!string.IsNullOrWhiteSpace(focusQuery) && pageLinks.Count > 0)
+                // Keep focus hits first, then the article's own link order. A full
+                // re-rank buried related pages such as ETag on a caching guide and
+                // urllib.error on urllib.request.
+                IReadOnlyList<MappedLink> rankedPage = pageLinks;
+                if (pageLinks.Count > 0)
                 {
-                    extra.AddRange(MapLinkRanker.Rank(pageLinks, focusQuery, pageLinks.Count));
+                    rankedPage = pageLinks
+                        .OrderByDescending(link =>
+                            !string.IsNullOrWhiteSpace(focusQuery)
+                            && SitemapDiscovery.LinkMatchesFocus(link, focusQuery))
+                        .ToList();
                 }
-                else
-                {
-                    extra.AddRange(pageLinks);
-                }
+
+                extra.AddRange(PreferModuleSiblings(rankedPage, hit.Path).Take(MaxExpandedLinksPerHit));
             }
 
-            return DeduplicateLinks(extra);
+            return MapLinkMerge.Deduplicate(extra);
         }
     }
 
@@ -576,22 +642,6 @@ public sealed class MapService(HttpProbeFetcher fetcher, SourceHandleStore sourc
         _ => "invalid_source",
     };
 
-    private static List<MappedLink> DeduplicateLinks(IReadOnlyList<MappedLink> links)
-    {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var unique = new List<MappedLink>();
-        foreach (var link in links)
-        {
-            if (!seen.Add(link.Url))
-            {
-                continue;
-            }
-
-            unique.Add(link);
-        }
-
-        return unique;
-    }
 }
 
 public sealed class MapAnalysis

@@ -74,8 +74,9 @@ node scripts/bench/compare-wrb.mjs \
 ```
 
 Set `OCCAM_SEARCH_PROVIDER` only when the scorecard explicitly declares that
-configuration. When unset, Occam's search arm uses keyless DuckDuckGo HTML
-(`provider=duckduckgo`) — record that provider in the run notes. Do not set
+configuration. When unset, Occam uses local SearXNG on `127.0.0.1:8888` if JSON
+answers, otherwise the default fan-out `duckduckgo+mojeek+bing` (`provider=fanout`)
+— record that provider in the run notes. Do not set
 `OCCAM_SEARCH_PROVIDER=external_cli` for an Occam-vs-external-CLI search comparison:
 that would benchmark external CLI through Occam and produce circular evidence.
 For a fair vs-competitor search arm, either both sides use their native

@@ -111,7 +111,7 @@ console.error(`Runner:         ${custom.runner}`);
 if (custom.runner === "occam") {
   console.error("Crawl mapping:  occam_crawl (soft cap 32 pages/call; ADR-0019)");
   console.error(
-    `Search provider: ${process.env.OCCAM_SEARCH_PROVIDER || "unset → duckduckgo (keyless default)"}`,
+    `Search provider: ${process.env.OCCAM_SEARCH_PROVIDER || process.env.OCCAM_SEARCH_PROVIDERS || "unset → local SearXNG if JSON answers, else duckduckgo+mojeek+bing fan-out"}`,
   );
 }
 
@@ -186,7 +186,7 @@ try {
     hostMode,
     hostBinary: resolvedHostBinary,
     searchProvider: custom.runner === "occam"
-      ? (process.env.OCCAM_SEARCH_PROVIDER || "duckduckgo")
+      ? (process.env.OCCAM_SEARCH_PROVIDER || process.env.OCCAM_SEARCH_PROVIDERS || "unset")
       : null,
     crawlMapping: custom.runner === "occam" ? "occam_crawl" : "native",
     archive: custom.runner === "external_cli" ? "off" : "n/a",

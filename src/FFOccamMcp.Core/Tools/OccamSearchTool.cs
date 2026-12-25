@@ -14,7 +14,7 @@ public sealed class OccamSearchTool(ISearchService searchService, ProbeService p
     private const int RerankProbeTimeoutMs = 6_000;
     private const int RerankMaxParallel = 5;
 
-    [McpServerTool(Name = "occam_search"), Description("Open-web search → result URLs. Default fan-out duckduckgo+mojeek. Full keyless: OCCAM_SEARCH_PROVIDERS=keyless. Singular: OCCAM_SEARCH_PROVIDER=duckduckgo. Optional rerank=true. Pass handle/url to probe/transcode/digest. S1 latest-search only; H… survives. Returns {id, handle, title, url, snippet}.")]
+    [McpServerTool(Name = "occam_search"), Description("Open-web search → result URLs. Default local SearXNG 127.0.0.1:8888 if JSON answers, else fan-out duckduckgo+mojeek+bing. Full keyless: OCCAM_SEARCH_PROVIDERS=keyless. Singular: OCCAM_SEARCH_PROVIDER=duckduckgo. Optional rerank=true. Empty or off-query SERP is search_error; one retry uses a proper name, hyphenated term, or distinctive query tokens. bravehtml is opt-in keyless HTML; brave needs OCCAM_SEARCH_API_KEY. Pass handle/url to probe/transcode/digest. S1 latest-search only; H… survives. Returns {id, handle, title, url, snippet}.")]
     public async Task<string> Search(
         [Description("Search query.")] string query,
         [Description("Max results to return (1-20). Default 8.")] int max_results = DefaultMaxResults,
@@ -161,14 +161,14 @@ public sealed class OccamSearchTool(ISearchService searchService, ProbeService p
 
     private static string DescribeFailure(string? code) => code switch
     {
-        "search_unconfigured" => "Search is disabled or incomplete. Default (both search env unset) is duckduckgo+mojeek fan-out. Set OCCAM_SEARCH_PROVIDER=off to keep search off; OCCAM_SEARCH_PROVIDER=duckduckgo for one arm; OCCAM_SEARCH_PROVIDERS=keyless for all HTML arms. searxng needs OCCAM_SEARCH_URL; brave/tavily need OCCAM_SEARCH_API_KEY; external_cli needs a local binary (OCCAM_EXTERNAL_SEARCH_PATH optional).",
+        "search_unconfigured" => "Search is disabled or incomplete. Default (both search env unset) uses local SearXNG at 127.0.0.1:8888 when JSON answers, otherwise duckduckgo+mojeek+bing fan-out. Set OCCAM_SEARCH_PROVIDER=off to keep search off; OCCAM_SEARCH_PROVIDER=duckduckgo for one arm; OCCAM_SEARCH_PROVIDERS=keyless for all HTML arms. searxng needs OCCAM_SEARCH_URL unless that local instance answers; brave/tavily need OCCAM_SEARCH_API_KEY; bravehtml is opt-in keyless HTML; external_cli needs a local binary (OCCAM_EXTERNAL_SEARCH_PATH optional).",
         "search_timeout" => "Search backend timed out. Retry, raise OCCAM_SEARCH_PROVIDER_TIMEOUT_MS (fan-out) or OCCAM_SEARCH_TIMEOUT_MS, or add another provider via OCCAM_SEARCH_PROVIDERS.",
-        "search_rate_limited" => "Search provider(s) are rate-limited or temporarily degraded after 429/CAPTCHA/timeout. Wait for OCCAM_SEARCH_DEGRADE_MINUTES cooldown or try another backend in OCCAM_SEARCH_PROVIDERS.",
+        "search_rate_limited" => "Search provider(s) are rate-limited or temporarily degraded after 429/CAPTCHA/403/timeout. Wait for the provider cooldown or try another backend in OCCAM_SEARCH_PROVIDERS.",
         var c when c is not null && c.StartsWith("search_http_", StringComparison.Ordinal) =>
             c is "search_http_202" or "search_http_403" or "search_http_429"
                 ? "Search backend soft-blocked or rate-limited this egress (DuckDuckGo may show an anomaly challenge). Retry later or set OCCAM_SEARCH_PROVIDERS / OCCAM_SEARCH_PROVIDER to searxng/brave/tavily."
                 : $"Search backend returned {c["search_http_".Length..]}. Check the endpoint/key, or set a dedicated provider (searxng/brave/tavily).",
-        _ => "Search backend call failed (empty or blocked SERP, or parse miss). Retry, refine the query, or set OCCAM_SEARCH_PROVIDER / OCCAM_SEARCH_PROVIDERS to searxng/brave/tavily.",
+        _ => "Search backend call failed (empty, blocked, or off-query SERP, or parse miss). An empty hit list is search_error, not a successful search. Retry, refine the query, or set OCCAM_SEARCH_PROVIDER / OCCAM_SEARCH_PROVIDERS to searxng/brave/tavily.",
     };
 
     private static string SerializeFailure(string query, string code, string message) =>

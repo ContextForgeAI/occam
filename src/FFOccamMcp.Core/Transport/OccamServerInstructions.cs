@@ -167,7 +167,7 @@ public static class OccamServerInstructions
         SIGNALS — pick by intent, they are NOT one scale:
         - `extractability` (prediction BEFORE fetch), `confidence` / `quality` (measurement AFTER), playbook `verify.score` (0–100 gate).
         - Change scope: whole doc → `if_none_match`; what changed → `diff_against`; over time → `occam_watch` (opt-in); RAG chunks → `occam_verify` live + `chunks`.
-        - Profiles reader→full; search default DDG+Mojeek fan-out; `OCCAM_SEARCH_PROVIDERS=keyless` for all HTML arms; digest = merge not LLM.
+        - Profiles reader→full; search default local SearXNG if JSON answers, else DDG+Mojeek+Bing fan-out; `OCCAM_SEARCH_PROVIDERS=keyless` for all HTML arms; digest = merge not LLM.
 
         """ + ReceiptsFooter;
 }

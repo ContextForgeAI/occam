@@ -1222,6 +1222,19 @@ internal static class L0InfraUnitTests
             assert(
                 "daemon wait timeout scales with parallel slots",
                 BrowserExtractTimeouts.ResolveDaemonWaitTimeoutMs() == 60_000 * BrowserConcurrencyGate.MaxParallel);
+            assert(
+                "daemon wait keeps 8s 403 cap",
+                BrowserExtractTimeouts.ResolveDaemonWaitTimeoutMs(8_000) == 8_000);
+            assert(
+                "daemon timeout json keeps slot",
+                !BrowserExtractTimeouts.ShouldRestartSlotAfterDaemonTimeout(
+                    new ExtractRunResult(false, null, "browser_playwright", "timeout", 0, null, true),
+                    8_000));
+            assert(
+                "host-cancelled daemon timeout restarts slot",
+                BrowserExtractTimeouts.ShouldRestartSlotAfterDaemonTimeout(
+                    new ExtractRunResult(false, null, "browser_playwright", "timeout", 8_000, null, true),
+                    8_000));
 
             Environment.SetEnvironmentVariable("OCCAM_BROWSER_PROFILE", "isolated");
             assert("isolated profile disables shared daemon", !BrowserExecutionProfile.UseSharedDaemon());
@@ -3765,8 +3778,9 @@ internal static class L0InfraUnitTests
 
     private static void RunSearchContract(Action<string, bool> assert)
     {
-        // Default (both unset) → cautious fan-out duckduckgo+mojeek. off/none → search_unconfigured.
-        // SearXNG needs OCCAM_SEARCH_URL; Brave/Tavily need OCCAM_SEARCH_API_KEY. Env read live.
+        // Default (both unset) → cautious fan-out duckduckgo+mojeek+bing. Gate builds skip
+        // local SearXNG auto-detect so this stays deterministic. off/none → search_unconfigured.
+        // SearXNG needs OCCAM_SEARCH_URL unless a local JSON instance answers; Brave/Tavily need OCCAM_SEARCH_API_KEY. Env read live.
         var prevProvider = Environment.GetEnvironmentVariable("OCCAM_SEARCH_PROVIDER");
         var prevUrl = Environment.GetEnvironmentVariable("OCCAM_SEARCH_URL");
         var prevKey = Environment.GetEnvironmentVariable("OCCAM_SEARCH_API_KEY");
@@ -3780,8 +3794,10 @@ internal static class L0InfraUnitTests
             Environment.SetEnvironmentVariable("OCCAM_SEARCH_URL", null);
             Environment.SetEnvironmentVariable("OCCAM_SEARCH_API_KEY", null);
             assert(
-                "search default is duckduckgo+mojeek fanout",
-                search.IsConfigured && search.ProviderName == "fanout");
+                "search default is duckduckgo+mojeek+bing fanout",
+                search.IsConfigured
+                && search.ProviderName == "fanout"
+                && SearchService.DefaultFanoutProviderNames.SequenceEqual(["duckduckgo", "mojeek", "bing"]));
 
             Environment.SetEnvironmentVariable("OCCAM_SEARCH_PROVIDER", "off");
             assert("search off → unconfigured", !search.IsConfigured);
@@ -3798,6 +3814,7 @@ internal static class L0InfraUnitTests
             assert("search searxng needs base url", !search.IsConfigured);
             Environment.SetEnvironmentVariable("OCCAM_SEARCH_URL", "http://localhost:8888");
             assert("search searxng ready with url", search.IsConfigured && search.ProviderName == "searxng");
+            assert("search gate skips local SearXNG auto-detect", !LocalSearxng.AutoDetectEnabled);
 
             Environment.SetEnvironmentVariable("OCCAM_SEARCH_PROVIDER", "brave");
             Environment.SetEnvironmentVariable("OCCAM_SEARCH_URL", null);
@@ -3851,6 +3868,13 @@ internal static class L0InfraUnitTests
         ]);
         assert("search AssignResultIds S1", labeled[0].Id == "S1" && labeled[0].Url == "https://a.example/");
         assert("search AssignResultIds S2", labeled[1].Id == "S2");
+
+        var emptyOk = SearchService.GateRelevance(SearchOutcome.Success("searxng", [], 4), "water");
+        assert(
+            "search empty success is search_error",
+            !emptyOk.Ok && emptyOk.FailureCode == "search_error" && emptyOk.Results.Count == 0);
+
+        RunLocalSearxngProbeContract(assert);
 
         var externalCliHits = ExternalCliSearchProvider.ParseResults(
             """{"results":[{"title":"T","url":"https://e.com/x","snippet":"s"},{"link":"https://e.com/y","name":"Y"}]}""",
@@ -3912,6 +3936,11 @@ internal static class L0InfraUnitTests
         assert("mojeek parse count", mojeekHits.Count == 2);
         assert("mojeek first url", mojeekHits[0].Url == "https://nginx.org/en/docs/");
         assert("mojeek filters mojeek host", mojeekHits.All(h => !h.Url.Contains("mojeek.com", StringComparison.OrdinalIgnoreCase)));
+        assert(
+            "mojeek challenge detected",
+            MojeekHtmlParser.LooksLikeChallenge(
+                """<html><head><title>Captcha</title></head><body><div class="captcha-wrap"><p>JavaScript is required to complete this challenge. Please enable it and reload the page.</p></div><script type="module" src="/js/page_specific/altcha.js"></script></body></html>"""));
+        assert("mojeek challenge not on normal SERP", !MojeekHtmlParser.LooksLikeChallenge(mojeekFixture));
 
         var qwantFixture = """
             <html><body>
@@ -3942,6 +3971,11 @@ internal static class L0InfraUnitTests
         assert(
             "startpage filters startpage host",
             startpageHits.All(h => !h.Url.Contains("startpage.com", StringComparison.OrdinalIgnoreCase)));
+        assert(
+            "startpage challenge detected",
+            StartpageHtmlParser.LooksLikeChallenge(
+                """<html><head><script id="anubis_challenge" type="application/json">{"challenge":{}}</script></head><body>Checking your browser</body></html>"""));
+        assert("startpage challenge not on normal SERP", !StartpageHtmlParser.LooksLikeChallenge(startpageFixture));
 
         var bingFixture = """
             <html><body>
@@ -3958,7 +3992,336 @@ internal static class L0InfraUnitTests
         var bingHits = BingHtmlParser.Parse(bingFixture, maxResults: 5);
         assert("bing parse count", bingHits.Count == 2);
         assert("bing first url", bingHits[0].Url == "https://nginx.org/en/docs/");
+        assert("bing first snippet stays with its result", bingHits[0].Snippet is { } bingSnip && bingSnip.Contains("Reverse proxy", StringComparison.OrdinalIgnoreCase));
         assert("bing filters bing host", bingHits.All(h => !h.Url.Contains("bing.com", StringComparison.OrdinalIgnoreCase)));
+        var bingShifted = """
+            <html><body>
+              <div class="b_caption"><p>Ad leftover</p></div>
+              <ol id="b_results">
+                <li class="b_algo"><h2><a href="https://www.bing.com/account">Bing account</a></h2>
+                  <div class="b_caption"><p>Chrome store</p></div></li>
+                <li class="b_algo"><h2><a href="https://nginx.org/en/docs/">Nginx docs</a></h2>
+                  <div class="b_caption"><p>Reverse proxy guide</p></div></li>
+              </ol>
+            </body></html>
+            """;
+        var bingShiftHits = BingHtmlParser.Parse(bingShifted, maxResults: 5);
+        assert("bing skipped chrome row does not steal the next snippet", bingShiftHits.Count == 1);
+        assert(
+            "bing snippet stays inside its result block",
+            bingShiftHits[0].Snippet is { } shiftedSnip
+            && shiftedSnip.Contains("Reverse proxy", StringComparison.OrdinalIgnoreCase)
+            && !shiftedSnip.Contains("Chrome", StringComparison.OrdinalIgnoreCase)
+            && !shiftedSnip.Contains("Ad leftover", StringComparison.OrdinalIgnoreCase));
+
+        var bingWrapped = """
+            <html><body>
+              <ol id="b_results">
+                <li class="b_algo" data-id iid=SERP.1>
+                  <link rel="stylesheet" href="https://r.bing.com/rp/example.css"/>
+                  <h2><a href="https://www.bing.com/ck/a?!&amp;&amp;p=abc&amp;u=a1aHR0cHM6Ly9kb2NzLnB5dGhvbi5vcmcvMy9saWJyYXJ5L3VybGxpYi5yZXF1ZXN0Lmh0bWw&amp;ntb=1">urllib.request</a></h2>
+                  <div class="b_caption"><p>Open URLs</p></div>
+                </li>
+                <li class="b_algo"><h2><a href="https://www.bing.com/account">Bing account</a></h2>
+                  <div class="b_caption"><p>Chrome</p></div></li>
+              </ol>
+            </body></html>
+            """;
+        var wrappedHits = BingHtmlParser.Parse(bingWrapped, maxResults: 5);
+        assert("bing unwraps ck/a destination", wrappedHits.Count == 1);
+        assert(
+            "bing wrapped url is destination",
+            wrappedHits[0].Url == "https://docs.python.org/3/library/urllib.request.html");
+
+        var braveFixture = """
+            <html><body>
+              <div class="snippet svelte-jmfu5f" data-pos="1" data-type="web">
+                <a href="/go/v1/cloak" class="l1">
+                  <cite class="snippet-url desktop-small-regular"><!--[0-->https://<!--]-->docs.python.org <span>› 3 › library › urllib.request.html</span></cite>
+                  <div class="title search-snippet-title">urllib.request documentation</div>
+                </a>
+                <div class="content desktop-default-regular t-primary">Open URLs with urllib.request.</div>
+              </div>
+              <div class="snippet svelte-jmfu5f" data-pos="2" data-type="web">
+                <a href="https://en.wikipedia.org/wiki/Water#Etymology">Water</a>
+                <cite class="snippet-url"><!--[0-->https://<!--]-->en.wikipedia.org <span>› wiki › Water</span></cite>
+                <div class="title search-snippet-title">Water - Wikipedia</div>
+                <div class="content desktop-default-regular">Chemical formula H2O.</div>
+              </div>
+              <div class="snippet svelte-jmfu5f" data-pos="3" data-type="web">
+                <cite class="snippet-url">https://search.brave.com</cite>
+                <div class="title search-snippet-title">Brave</div>
+              </div>
+            </body></html>
+            """;
+        var braveHits = BraveHtmlParser.Parse(braveFixture, maxResults: 5);
+        assert("bravehtml parse count", braveHits.Count == 2);
+        assert(
+            "bravehtml cite reconstructs destination",
+            braveHits[0].Url == "https://docs.python.org/3/library/urllib.request.html");
+        assert(
+            "bravehtml prefers absolute destination on cite host",
+            braveHits[1].Url == "https://en.wikipedia.org/wiki/Water");
+        assert("bravehtml filters brave host", braveHits.All(h => !h.Url.Contains("brave.com", StringComparison.OrdinalIgnoreCase)));
+        assert(
+            "bravehtml challenge detected",
+            BraveHtmlParser.LooksLikeChallenge("<html><body>unusual traffic captcha</body></html>"));
+        assert(
+            "bravehtml suspicious flag detected",
+            BraveHtmlParser.LooksLikeChallenge("<html><body>flagged as being suspicious captcha</body></html>"));
+        assert("bravehtml challenge not on normal SERP", !BraveHtmlParser.LooksLikeChallenge(braveFixture));
+        assert(
+            "search distinctive rewrite drops question words",
+            SearchRelevance.DistinctiveQuery("what does CPU stand for") == "cpu");
+        assert(
+            "search distinctive rewrite leads with the short subject",
+            SearchRelevance.DistinctiveQuery("what is the chemical formula for water") == "chemical formula for water");
+        assert(
+            "search distinctive rewrite prefers a proper name",
+            SearchRelevance.DistinctiveQuery("who wrote the Harry Potter books") == "Harry Potter books");
+        assert(
+            "search distinctive rewrite keeps the event with a proper name",
+            SearchRelevance.DistinctiveQuery("what caused the fall of the Roman Empire") == "fall of the Roman Empire");
+        assert(
+            "search distinctive rewrite drops a weak leading adjective",
+            SearchRelevance.DistinctiveQuery("how long is a marathon in kilometers") == "marathon in kilometers");
+        assert(
+            "search distinctive rewrite keeps a numbered subject in order",
+            SearchRelevance.DistinctiveQuery("what instrument has 88 keys") == "instrument has 88 keys");
+        assert(
+            "search distinctive rewrite keeps a single proper name",
+            SearchRelevance.DistinctiveQuery("what year did Titanic come out") == "Titanic");
+        assert(
+            "search distinctive rewrite keeps a hyphenated term",
+            SearchRelevance.DistinctiveQuery("what is a B-tree data structure") == "B-tree");
+        assert(
+            "search distinctive rewrite does not collapse a docs query to one name",
+            SearchRelevance.DistinctiveQuery("Python urllib.request documentation") != "Python");
+        assert(
+            "search distinctive rewrite drops a trailing acronym from a proper name",
+            SearchRelevance.DistinctiveQuery("who plays Iron Man in the MCU") == "Iron Man");
+        var mutexHits = new SearchResultItem[]
+        {
+            new("What is a mutex?", "https://stackoverflow.com/questions/34524", "The mutex is short for mutual exclusion."),
+        };
+        assert(
+            "search relevance keeps a mutex hit that names the subject",
+            SearchRelevance.Filter("what is a mutex in concurrent programming", mutexHits).Count == 1);
+        assert(
+            "search relevance keeps a titled mutex SERP",
+            SearchRelevance.CoversQuery("what is a mutex in concurrent programming", mutexHits));
+        assert(
+            "search distinctive rewrite leads with the longer second term",
+            SearchRelevance.DistinctiveQuery("what vitamin is produced by sunlight") == "sunlight vitamin");
+        assert(
+            "search distinctive rewrite skips identical query",
+            SearchRelevance.DistinctiveQuery("cryptocurrency") is null);
+        assert(
+            "search distinctive rewrite keeps a founder role with a single name",
+            SearchRelevance.DistinctiveQuery("who founded Amazon") == "amazon founder");
+        assert(
+            "search distinctive rewrite keeps population with country",
+            SearchRelevance.DistinctiveQuery("what country has the most population") == "population country");
+
+        var waterJunk = new SearchResultItem[]
+        {
+            new("CHEMICAL definition", "https://dictionary.example/chemical", "chemical meaning"),
+            new("ChemicalBook", "https://www.chemicalbook.com/", "chemical suppliers"),
+        };
+        assert(
+            "search relevance rejects single-term dictionary SERP",
+            !SearchRelevance.CoversQuery("what is the chemical formula for water", waterJunk));
+        var waterHits = new SearchResultItem[]
+        {
+            new("Water - Wikipedia", "https://en.wikipedia.org/wiki/Water", "The chemical formula for water is H2O."),
+        };
+        assert(
+            "search relevance keeps formula and water hit",
+            SearchRelevance.CoversQuery("what is the chemical formula for water", waterHits));
+        var waterEncyclopedia = new SearchResultItem[]
+        {
+            new("Water | Definition, Chemical Formula, Structure, Molecule", "https://www.britannica.com/science/water", "The chemical formula for water is H2O."),
+            new("Water - Wikipedia", "https://en.wikipedia.org/wiki/Water", "Water is an inorganic compound with the chemical formula H2O."),
+        };
+        assert(
+            "search relevance keeps encyclopedia definition title",
+            SearchRelevance.CoversQuery("what is the chemical formula for water", waterEncyclopedia));
+        var titanicHits = new SearchResultItem[]
+        {
+            new("Titanic - Wikipedia", "https://en.wikipedia.org/wiki/Titanic", "Titanic was operated by the White Star Line."),
+        };
+        assert(
+            "search relevance keeps Titanic hit for year question",
+            SearchRelevance.CoversQuery("what year did Titanic come out", titanicHits));
+        var cryptoJunk = new SearchResultItem[]
+        {
+            new("WhatsApp Web", "https://web.whatsapp.com/", "send messages"),
+        };
+        assert(
+            "search relevance rejects off-query SERP",
+            !SearchRelevance.CoversQuery("what is cryptocurrency", cryptoJunk)
+            && SearchRelevance.Filter("what is cryptocurrency", cryptoJunk).Count == 0);
+        var httpsHits = new SearchResultItem[]
+        {
+            new("HTTPS - Wikipedia", "https://en.wikipedia.org/wiki/HTTPS", "HTTP Secure encrypts HTTP with TLS."),
+        };
+        assert(
+            "search relevance keeps HTTP and HTTPS hit",
+            SearchRelevance.CoversQuery("what is the difference between HTTP and HTTPS", httpsHits));
+        var pythonOnly = new SearchResultItem[]
+        {
+            new("Welcome to Python.org", "https://www.python.org/", "Python is a programming language."),
+            new("Python 3.15 documentation", "https://docs.python.org/", "Official documentation for Python."),
+        };
+        assert(
+            "search relevance rejects python-only SERP for urllib query",
+            !SearchRelevance.CoversQuery("python urllib.request documentation", pythonOnly));
+        var photosynthesisHits = new SearchResultItem[]
+        {
+            new("Photosynthesis - Wikipedia", "https://en.wikipedia.org/wiki/Photosynthesis", "Photosynthesis converts light into chemical energy."),
+        };
+        assert(
+            "search relevance keeps a photosynthesis hit that omits biology",
+            SearchRelevance.CoversQuery("what is photosynthesis in biology", photosynthesisHits));
+        var transformerHits = new SearchResultItem[]
+        {
+            new("Transformer (deep learning) - Wikipedia", "https://en.wikipedia.org/wiki/Transformer_(deep_learning)", "A transformer is a deep learning architecture."),
+        };
+        assert(
+            "search relevance keeps a transformer hit that omits machine",
+            SearchRelevance.CoversQuery("what is a transformer model in machine learning", transformerHits));
+        var pianoJunk = new SearchResultItem[]
+        {
+            new("KEY Definition & Meaning - Merriam-Webster", "https://www.merriam-webster.com/dictionary/key", "a musical instrument key"),
+        };
+        assert(
+            "search relevance rejects a dictionary key hit for 88 keys",
+            !SearchRelevance.CoversQuery("what instrument has 88 keys", pianoJunk)
+            && SearchRelevance.Filter("what instrument has 88 keys", pianoJunk).Count == 0);
+        var pianoHits = new SearchResultItem[]
+        {
+            new("Piano - Wikipedia", "https://en.wikipedia.org/wiki/Piano", "A piano has 88 keys."),
+        };
+        assert(
+            "search relevance keeps a piano hit for 88 keys",
+            SearchRelevance.CoversQuery("what instrument has 88 keys", pianoHits));
+        var romanJunk = new SearchResultItem[]
+        {
+            new("Coin Hoards of the Roman Empire", "https://chre.ashmus.ox.ac.uk/", "Roman Empire coins"),
+        };
+        assert(
+            "search relevance rejects Roman Empire hits that omit the fall",
+            !SearchRelevance.CoversQuery("what caused the fall of the Roman Empire", romanJunk));
+        var romanHits = new SearchResultItem[]
+        {
+            new("Fall of the Western Roman Empire", "https://en.wikipedia.org/wiki/Fall_of_the_Western_Roman_Empire", "The fall of the Roman Empire."),
+        };
+        assert(
+            "search relevance keeps a fall of the Roman Empire hit",
+            SearchRelevance.CoversQuery("what caused the fall of the Roman Empire", romanHits));
+        var marathonHits = new SearchResultItem[]
+        {
+            new("Marathon - Wikipedia", "https://en.wikipedia.org/wiki/Marathon", "The marathon is a long-distance foot race with a distance of 42.195 kilometres."),
+        };
+        assert(
+            "search relevance keeps a marathon hit spelled kilometres",
+            SearchRelevance.CoversQuery("how long is a marathon in kilometers", marathonHits));
+        var organHits = new SearchResultItem[]
+        {
+            new("Skin - Wikipedia", "https://en.wikipedia.org/wiki/Skin", "Skin is the largest organ of the integumentary system."),
+        };
+        assert(
+            "search relevance keeps a largest-organ hit that omits body",
+            SearchRelevance.CoversQuery("what is the largest organ in the human body", organHits));
+        var declarationJunk = new SearchResultItem[]
+        {
+            new("DECLARATION Definition & Meaning - Merriam-Webster", "https://www.merriam-webster.com/dictionary/declaration", "the act of declaring"),
+            new("DECLARATION Cambridge Dictionary", "https://dictionary.cambridge.org/dictionary/english/declaration", "the act of declaring"),
+            new("declaration meaning", "https://www.iciba.com/word?w=declaration", "The American Declaration of Independence was adopted in 1776."),
+            new("FedEx declaration tool", "https://declaration.fedex.com.cn/Exp/", "online declaration"),
+            new("Declaration of Independence: A Transcription", "https://www.archives.gov/founding-docs/declaration-transcript", "Congress adopted the Declaration of Independence."),
+        };
+        assert(
+            "search relevance rejects a dictionary-heavy Declaration SERP",
+            !SearchRelevance.CoversQuery("who wrote the Declaration of Independence", declarationJunk));
+        assert(
+            "search relevance drops a Declaration dictionary hit",
+            SearchRelevance.Filter(
+                "who wrote the Declaration of Independence",
+                [declarationJunk[0]]).Count == 0);
+        var declarationHits = new SearchResultItem[]
+        {
+            new("Declaration of Independence: A Transcription", "https://www.archives.gov/founding-docs/declaration-transcript", "Congress adopted the Declaration of Independence."),
+        };
+        assert(
+            "search relevance keeps a Declaration title that names the document",
+            SearchRelevance.CoversQuery("who wrote the Declaration of Independence", declarationHits)
+            && SearchRelevance.Filter("who wrote the Declaration of Independence", declarationHits).Count == 1);
+        var berlinJunk = new SearchResultItem[]
+        {
+            new("THE 15 BEST Things to Do in Berlin", "https://www.tripadvisor.com/Attractions-g187323-Activities-Berlin.html", "Find traces of Germany's divided past at the Berlin Wall memorial."),
+        };
+        assert(
+            "search relevance rejects a Berlin attractions hit that only mentions the Wall",
+            !SearchRelevance.CoversQuery("when was the Berlin Wall built", berlinJunk));
+        var berlinHits = new SearchResultItem[]
+        {
+            new("Berlin Wall - Wikipedia", "https://en.wikipedia.org/wiki/Berlin_Wall", "The Berlin Wall was built in 1961."),
+        };
+        assert(
+            "search relevance keeps a Berlin Wall title",
+            SearchRelevance.CoversQuery("when was the Berlin Wall built", berlinHits));
+        var amazonJunk = new SearchResultItem[]
+        {
+            new("Amazon.com. Spend less. Smile more.", "https://www.amazon.com/", "Shop Amazon"),
+            new("Amazon Sign-In", "https://amc.amazon.com/", "Amazon sign in"),
+        };
+        assert(
+            "search relevance rejects Amazon homepages for a founder question",
+            !SearchRelevance.CoversQuery("who founded Amazon", amazonJunk));
+        var amazonHits = new SearchResultItem[]
+        {
+            new("Amazon (company) - Wikipedia", "https://en.wikipedia.org/wiki/Amazon_(company)", "Amazon was founded by Jeff Bezos in 1994."),
+        };
+        assert(
+            "search relevance keeps an Amazon hit that names the founder",
+            SearchRelevance.CoversQuery("who founded Amazon", amazonHits));
+        var desertHits = new SearchResultItem[]
+        {
+            new("Sahara - Wikipedia", "https://en.wikipedia.org/wiki/Sahara", "The Sahara is a desert spanning North Africa."),
+        };
+        assert(
+            "search relevance keeps a desert hit that omits largest",
+            SearchRelevance.Filter("what is the largest desert in the world", desertHits).Count == 1);
+        var ceoHits = new SearchResultItem[]
+        {
+            new("Tim Cook - Wikipedia", "https://en.wikipedia.org/wiki/Tim_Cook", "Timothy Donald Cook is an American business executive who served as the chief executive officer (CEO)."),
+        };
+        assert(
+            "search relevance keeps a CEO hit that omits the company name",
+            SearchRelevance.Filter("who is the CEO of Apple", ceoHits).Count == 1);
+        var languageHits = new SearchResultItem[]
+        {
+            new("List of languages by total number of speakers - Wikipedia", "https://en.wikipedia.org/wiki/List_of_languages_by_total_number_of_speakers", "It is difficult to define what constitutes a language as opposed to a dialect."),
+        };
+        assert(
+            "search relevance keeps a language-list hit that omits spoken",
+            SearchRelevance.Filter("what is the most spoken language in the world", languageHits).Count == 1);
+        var powerhouseJunk = new SearchResultItem[]
+        {
+            new("Powerhouse Gym", "https://powerhousegym.com/", "Find the Powerhouse Gym in your community."),
+            new("POWERHOUSE Definition & Meaning - Merriam-Webster", "https://www.merriam-webster.com/dictionary/powerhouse", "power plant"),
+        };
+        assert(
+            "search relevance rejects a powerhouse SERP that omits cell",
+            !SearchRelevance.CoversQuery("what is the powerhouse of the cell", powerhouseJunk));
+        var powerhouseHits = new SearchResultItem[]
+        {
+            new("Mitochondrion - Wikipedia", "https://en.wikipedia.org/wiki/Mitochondrion", "The mitochondrion is the powerhouse of the cell."),
+        };
+        assert(
+            "search relevance keeps a powerhouse hit that names the cell",
+            SearchRelevance.CoversQuery("what is the powerhouse of the cell", powerhouseHits));
     }
 
     private static void RunSearchFanoutContract(Action<string, bool> assert)
@@ -4003,6 +4366,12 @@ internal static class L0InfraUnitTests
             assert("search health skip degraded", !health.TryBeginCall("tavily"));
             clock.Advance(TimeSpan.FromMinutes(6));
             assert("search health recovers after cooldown", health.TryBeginCall("tavily"));
+
+            health.Observe(SearchOutcome.Failure("bing", "search_http_403", 1));
+            assert("search health degraded after 403", health.IsDegraded("bing"));
+            assert("search health skip 403 cooldown", !health.TryBeginCall("bing"));
+            clock.Advance(TimeSpan.FromSeconds(21));
+            assert("search health recovers after 403 cooldown", health.TryBeginCall("bing"));
         }
         finally
         {
@@ -4039,6 +4408,60 @@ internal static class L0InfraUnitTests
             fanoutJson.Contains("\"provider\":\"fanout\"", StringComparison.Ordinal)
             && fanoutJson.Contains("\"providersUsed\"", StringComparison.Ordinal)
             && fanoutJson.Contains("duckduckgo", StringComparison.Ordinal));
+    }
+
+    private static void RunLocalSearxngProbeContract(Action<string, bool> assert)
+    {
+        var listener = new HttpListener();
+        var tcp = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        tcp.Start();
+        var port = ((IPEndPoint)tcp.LocalEndpoint).Port;
+        tcp.Stop();
+        var prefix = $"http://127.0.0.1:{port}/";
+        listener.Prefixes.Add(prefix);
+        listener.Start();
+        var serve = Task.Run(() =>
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext ctx;
+                try
+                {
+                    ctx = listener.GetContext();
+                }
+                catch (Exception)
+                {
+                    break;
+                }
+
+                var path = ctx.Request.Url?.AbsolutePath ?? "/";
+                var json = path == "/config"
+                    ? """{"engines":[{"name":"bing"}]}"""
+                    : """{"results":[{"title":"T","url":"https://e.com/a","content":"s"}]}""";
+                var bytes = Encoding.UTF8.GetBytes(json);
+                ctx.Response.StatusCode = 200;
+                ctx.Response.ContentType = "application/json";
+                ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                ctx.Response.Close();
+            }
+        });
+
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            assert(
+                "local SearXNG probe accepts JSON results",
+                LocalSearxng.Probe(client, prefix.TrimEnd('/')));
+            assert(
+                "local SearXNG probe rejects a closed port",
+                !LocalSearxng.Probe(client, "http://127.0.0.1:1"));
+        }
+        finally
+        {
+            listener.Stop();
+            listener.Close();
+            serve.Wait(TimeSpan.FromSeconds(2));
+        }
     }
 
     private static void RunTranslationContract(Action<string, bool> assert)
