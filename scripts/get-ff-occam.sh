@@ -41,7 +41,7 @@ assert_published_rid() {
 }
 
 # Public default tracks the published GitHub Release (see PUBLIC_DEFAULT_RELEASE_VERSION).
-VERSION="${OCCAM_VERSION:-1.4.2}"
+VERSION="${OCCAM_VERSION:-1.4.3}"
 RID="${OCCAM_RID:-$(detect_rid)}"
 assert_published_rid "$RID"
 INSTALL_DIR="${OCCAM_INSTALL_DIR:-$HOME/.local/share/ff-occam}"
@@ -342,7 +342,7 @@ check_node() {
 error: Node.js ${MIN_NODE_MAJOR}+ is required to install Occam (node not found on PATH).
 
 Install Node 20+ from https://nodejs.org/ (or your package manager), then re-run:
-  curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.2/scripts/get-ff-occam.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.3/scripts/get-ff-occam.sh | bash
 
 No .NET SDK is required for this release install path.
 EOF

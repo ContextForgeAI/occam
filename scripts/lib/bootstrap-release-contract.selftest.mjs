@@ -17,7 +17,7 @@ import {
 } from "./bootstrap-release-contract.mjs";
 
 function main() {
-  assert.equal(PUBLIC_DEFAULT_RELEASE_VERSION, "1.4.2");
+  assert.equal(PUBLIC_DEFAULT_RELEASE_VERSION, "1.4.3");
   assert.equal(
     publicDefaultBootstrapScriptUrl("sh"),
     `https://raw.githubusercontent.com/ContextForgeAI/occam/v${PUBLIC_DEFAULT_RELEASE_VERSION}/scripts/get-ff-occam.sh`,

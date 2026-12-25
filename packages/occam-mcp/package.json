@@ -1,6 +1,6 @@
 {
   "name": "@ff-occam/mcp",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "type": "module",
   "description": "FF-Occam MCP host launcher (experimental npm). Downloads the published AOT host; not the guarded GA install path. Prefer get-ff-occam for connect/doctor.",
   "license": "AGPL-3.0-or-later",
