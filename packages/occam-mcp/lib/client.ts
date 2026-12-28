@@ -343,7 +343,9 @@ export class OccamMcpClient {
 
   private unwrapToolResult<T>(name: string, envelope: McpToolCallEnvelope): T {
     if (envelope.structuredContent !== undefined) {
-      if (envelope.isError) throw new Error(`MCP tool failed: ${name}`);
+      if (envelope.isError && !isOccamEnvelope(envelope.structuredContent)) {
+        throw new Error(`MCP tool failed: ${name}`);
+      }
       return envelope.structuredContent as T;
     }
 
@@ -362,6 +364,10 @@ export class OccamMcpClient {
       // Preserve plain-text tool errors below; successful Occam tools return JSON.
     }
     if (envelope.isError) {
+      // Hosts mark typed Occam refusals with isError while keeping the JSON envelope.
+      if (isOccamEnvelope(decoded)) {
+        return decoded as T;
+      }
       const message =
         typeof decoded === "object" && decoded !== null && "message" in decoded
           ? String((decoded as { message: unknown }).message)
@@ -552,6 +558,10 @@ export class OccamMcpClient {
       killer.once("exit", () => resolveKill());
     });
   }
+}
+
+function isOccamEnvelope(value: unknown): value is { ok: boolean } {
+  return typeof value === "object" && value !== null && typeof (value as { ok?: unknown }).ok === "boolean";
 }
 
 export async function createClient(options?: McpClientOptions): Promise<OccamMcpClient> {

@@ -216,7 +216,8 @@ try {
 ```
 
 Client creation completes the MCP initialize handshake, validates the server-selected revision, and
-exposes it as `client.negotiatedProtocolVersion`. Typed methods return decoded Occam JSON;
+exposes it as `client.negotiatedProtocolVersion`. Typed methods return decoded Occam JSON, including
+a typed `ok: false` refusal when the host sets `isError`.
 `callTool<T>(name, arguments)` remains available for opt-in and newly added tools. For a clone,
 set `OCCAM_HOME` after running `occam doctor` so the RID-specific AOT publish is discovered.
 

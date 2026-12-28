@@ -300,7 +300,9 @@ public static partial class FitMarkdown
                 continue;
             }
 
-            if (!isList && paragraph.WordCount < 6)
+            if (!isList && paragraph.WordCount < 6
+                && !(focused && (FocusMatcher.MatchesMarkdown(paragraph.Text, focusQuery)
+                    || FocusRetention.Score(paragraph.Text, focusQuery) > 0)))
             {
                 continue;
             }
@@ -315,6 +317,30 @@ public static partial class FitMarkdown
 
         if (focused)
         {
+            // An option label such as `--amend` is short, and its definition often
+            // does not repeat the flag. Keep that next paragraph with the label.
+            for (var i = 0; i < body.Count - 1; i++)
+            {
+                var label = body[i];
+                if (!kept.Any(k => k.Text.Contains(label.Text, StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                if (FocusRetention.Score(label.Text, focusQuery) <= 0
+                    && !FocusMatcher.MatchesMarkdown(label.Text, focusQuery))
+                {
+                    continue;
+                }
+
+                var next = body[i + 1];
+                if (next.Kind != BlockKind.Heading
+                    && !kept.Any(k => k.Text.Contains(next.Text, StringComparison.Ordinal)))
+                {
+                    kept.Add(next);
+                }
+            }
+
             // Score seeds independently, then close local instruction dependencies before budgeting.
             // A list/command cannot be judged solely by its own keyword overlap.
             var groups = InstructionDependencies.Groups(body.Select(b => b.Text).ToList());
@@ -324,12 +350,16 @@ public static partial class FitMarkdown
                 if (!sectionMatchesFocus && !members.Any(member => kept.Any(k => member.Text.Contains(k.Text, StringComparison.Ordinal)))) continue;
                 foreach (var member in members)
                 {
-                    kept.RemoveAll(k => member.Text.Contains(k.Text, StringComparison.Ordinal));
+                    kept.RemoveAll(k => string.Equals(k.Text, member.Text, StringComparison.Ordinal));
                     var clean = member.Kind == BlockKind.Code ? member.Text : FilterBoilerplateLines(member.Text);
                     if (!string.IsNullOrWhiteSpace(clean)) kept.Add(member with { Text = clean });
                 }
             }
-            kept = kept.OrderBy(k => body.FindIndex(b => b.Text.Contains(k.Text, StringComparison.Ordinal))).ToList();
+            kept = kept.OrderBy(k =>
+            {
+                var exact = body.FindIndex(b => string.Equals(b.Text, k.Text, StringComparison.Ordinal));
+                return exact >= 0 ? exact : body.FindIndex(b => b.Text.Contains(k.Text, StringComparison.Ordinal));
+            }).ToList();
         }
         return kept;
     }
@@ -626,7 +656,7 @@ public static partial class FitMarkdown
         var current = new List<string>();
         var inFence = false;
 
-        foreach (var line in markdown.Split('\n'))
+        foreach (var line in markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
         {
             if (line.StartsWith("```", StringComparison.Ordinal))
             {

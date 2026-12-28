@@ -115,6 +115,21 @@ describe("OccamMcpClient lifecycle", () => {
     assert.doesNotMatch(help.stdout, /reader=8/);
   });
 
+  it("returns a typed ok:false envelope when the host sets isError", async () => {
+    for (const mode of ["typed-error", "typed-error-structured"]) {
+      const { client, tempRoot } = createFixtureClient(mode);
+      try {
+        await client.start();
+        const result = await client.callTool("occam_probe", { url: "https://example.com/secret" });
+        assert.equal(result.ok, false);
+        assert.equal(result.failure.code, "http_401");
+      } finally {
+        await client.stop();
+        rmSync(tempRoot, { recursive: true, force: true });
+      }
+    }
+  });
+
   it("expires a stalled request without leaving a recurring timer", async () => {
     const { client, marker, tempRoot } = createFixtureClient("ignore-tool");
     try {

@@ -182,7 +182,8 @@ try {
 `2025-11-25`, validates the server-selected revision against the supported compatibility set, and
 disconnects on an unknown revision. The selected value is exposed as
 `client.negotiatedProtocolVersion`. Tool methods return the decoded Occam JSON object, not the raw
-MCP `content[]` envelope. Use `listTools()` for runtime
+MCP `content[]` envelope. When the host sets `isError` on a typed Occam refusal, the client still
+returns that JSON, including `ok: false` and `failure.code`. Use `listTools()` for runtime
 discovery and `callTool<T>(name, arguments)` for opt-in or future tools that do not yet have a typed
 convenience method.
 

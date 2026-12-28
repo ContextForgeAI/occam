@@ -62,12 +62,7 @@ describe("live session_profile on probe and transcode", { skip: !host }, () => {
     });
 
     try {
-      let blocked;
-      try {
-        blocked = await client.probeAndTranscode(url, { backend_policy: "http" });
-      } catch (error) {
-        blocked = { ok: false, error: error instanceof Error ? error.message : String(error) };
-      }
+      const blocked = await client.probeAndTranscode(url, { backend_policy: "http" });
       assert.equal(blocked.ok, false);
 
       const allowed = await client.probeAndTranscode(url, {

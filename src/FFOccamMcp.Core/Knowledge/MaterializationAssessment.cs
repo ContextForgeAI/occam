@@ -44,7 +44,7 @@ public static class MaterializationAssessmentEvaluator
                 "source_missing");
         }
 
-        var unit = AnswerUnitSelector.Select(selection.Section, focusQuery ?? focusFragment);
+        var unit = AnswerUnitSelector.Select(selection.Section, focusQuery, focusFragment);
         var retained = unit is not null && ContainsUnit(compiledMarkdown, unit.Text);
         if (!retained)
         {

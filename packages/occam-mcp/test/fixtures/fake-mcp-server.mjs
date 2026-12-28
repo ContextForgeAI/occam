@@ -51,22 +51,33 @@ for await (const line of input) {
 
   if (message.method === "tools/call") {
     if (mode === "ignore-tool") continue;
-    const payload = {
-      ok: true,
-      tool: message.params.name,
-      arguments: message.params.arguments,
-      initialized,
-      requestedProtocolVersion,
-      requestedClientVersion,
-      text: mode === "split-utf8" ? "Привет 😀" : undefined,
+    const typedFailure = mode === "typed-error" || mode === "typed-error-structured";
+    const payload = typedFailure
+      ? {
+          ok: false,
+          url: message.params.arguments?.url,
+          failure: { code: "http_401", message: "HTTP 401" },
+        }
+      : {
+          ok: true,
+          tool: message.params.name,
+          arguments: message.params.arguments,
+          initialized,
+          requestedProtocolVersion,
+          requestedClientVersion,
+          text: mode === "split-utf8" ? "Привет 😀" : undefined,
+        };
+    const result = {
+      content: [{ type: "text", text: JSON.stringify(payload) }],
+      isError: typedFailure,
     };
+    if (mode === "typed-error-structured") {
+      result.structuredContent = payload;
+    }
     const line = JSON.stringify({
       jsonrpc: "2.0",
       id: message.id,
-      result: {
-        content: [{ type: "text", text: JSON.stringify(payload) }],
-        isError: false,
-      },
+      result,
     }) + "\n";
     if (mode === "split-utf8") {
       const buf = Buffer.from(line, "utf8");

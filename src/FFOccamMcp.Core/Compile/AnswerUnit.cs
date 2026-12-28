@@ -5,7 +5,7 @@ public sealed record MinimumAnswerUnit(string Text, int Tokens, string EvidenceK
 /// <summary>Selects a bounded heading/body unit that remains useful when wider context is trimmed.</summary>
 public static class AnswerUnitSelector
 {
-    public static MinimumAnswerUnit? Select(SectionEntry section, string? focusQuery)
+    public static MinimumAnswerUnit? Select(SectionEntry section, string? focusQuery, string? focusFragment = null)
     {
         ArgumentNullException.ThrowIfNull(section);
         var blocks = SplitBlocks(section.Body);
@@ -15,12 +15,27 @@ public static class AnswerUnitSelector
         }
 
         var heading = $"{new string('#', Math.Max(1, section.Level))} {section.Heading}";
-        var groups = InstructionDependencies.Groups(blocks);
-        var group = groups.FirstOrDefault(g => blocks.Skip(g.Start).Take(g.End - g.Start + 1)
-            .Any(block => FocusMatcher.MatchesMarkdown(block, focusQuery)));
-        if (groups.Count > 0)
+        var definition = FocusRetention.FindDefinitionUnit(blocks, heading, focusQuery, focusFragment);
+        if (definition is not null)
         {
-            if (group == default) group = groups[0];
+            return definition;
+        }
+
+        var groups = InstructionDependencies.Groups(blocks);
+        var group = groups.FirstOrDefault(g =>
+        {
+            var members = blocks.Skip(g.Start).Take(g.End - g.Start + 1).ToList();
+            return members.Any(block => FocusMatcher.MatchesMarkdown(block, focusQuery))
+                && members.Any(block => !FocusRetention.IsIndexTable(block));
+        });
+        if (group == default && groups.Count > 0)
+        {
+            group = groups.FirstOrDefault(g => blocks.Skip(g.Start).Take(g.End - g.Start + 1)
+                .Any(block => !FocusRetention.IsIndexTable(block)));
+        }
+
+        if (group != default)
+        {
             var instruction = string.Join("\n\n", new[] { heading }
                 .Concat(blocks.Skip(group.Start).Take(group.End - group.Start + 1)));
             return new MinimumAnswerUnit(instruction, TokenEstimator.Estimate(instruction), "instruction");

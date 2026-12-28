@@ -55,7 +55,14 @@ public static partial class TokenBudget
         var selection = SectionRanker.Select(index, focusQuery, focusFragment);
         if (selection.Section is null)
         {
-            return anchor is null ? string.Empty : FitWithDefinitionalAnchor(anchor, string.Empty, maxTokens);
+            var fallback = anchor is null ? string.Empty : FitWithDefinitionalAnchor(anchor, string.Empty);
+            var filled = FocusRetention.PreferDefinition(
+                text,
+                FocusRetention.Fill(text, fallback, maxTokens, focusQuery, focusFragment),
+                maxTokens,
+                focusQuery,
+                focusFragment);
+            return FocusRetention.PreferBestAnswer(text, filled, maxTokens, focusQuery, focusFragment);
         }
 
         var ancestors = AncestorHeadingPrefix(index, selection.Section);
@@ -70,12 +77,31 @@ public static partial class TokenBudget
         bodyBudget = Math.Max(32, bodyBudget - ancestorTokens);
         var body = TokenEstimator.Estimate(selected) <= bodyBudget
             ? selected
-            : TruncateSectionFocusAware(selected, bodyBudget, focusQuery);
-        var result = FitWithDefinitionalAnchor(anchor, body, Math.Max(32, maxTokens - ancestorTokens));
+            : TruncateSectionFocusAware(selected, bodyBudget, focusQuery, focusFragment);
+        if (body.Contains("instruction omitted (reason: budget_exceeded)", StringComparison.Ordinal))
+        {
+            return FocusRetention.PreferBestAnswer(
+                text,
+                FocusRetention.PreferDefinition(text, body, maxTokens, focusQuery, focusFragment),
+                maxTokens,
+                focusQuery,
+                focusFragment);
+        }
+
+        var result = FitWithDefinitionalAnchor(anchor, body);
         if (ancestors.Length > 0 && !result.StartsWith(ancestors, StringComparison.Ordinal))
         {
             result = ancestors + "\n\n" + result;
         }
+
+        if (TokenEstimator.Estimate(result) > maxTokens)
+        {
+            result = FocusRetention.Shrink(result, maxTokens, focusQuery, focusFragment);
+        }
+
+        result = FocusRetention.Fill(text, result, maxTokens, focusQuery, focusFragment);
+        result = FocusRetention.PreferDefinition(text, result, maxTokens, focusQuery, focusFragment);
+        result = FocusRetention.PreferBestAnswer(text, result, maxTokens, focusQuery, focusFragment);
         var unchosenCount = selection.Trace.Count(trace =>
             trace.Score > 0 && trace.Ordinal != selection.Section.Ordinal);
         if (unchosenCount == 0)
@@ -89,13 +115,20 @@ public static partial class TokenBudget
             return result + marker;
         }
 
+        // A filled answer can sit after the opening window. Keep it even when the
+        // omission comment no longer fits; the compiler still returns a manifest.
+        if (TokenEstimator.Estimate(result) <= maxTokens)
+        {
+            return result;
+        }
+
         // Do not split a protected answer merely to make room for an omission comment.
         // The compiler also returns a machine-readable omission manifest.
-        var minimum = AnswerUnitSelector.Select(selection.Section, focusQuery);
-        if (minimum?.EvidenceKind == "instruction") return result;
+        var minimum = AnswerUnitSelector.Select(selection.Section, focusQuery, focusFragment);
+        if (minimum?.EvidenceKind is "instruction" or "definition") return result;
 
-        var contentBudget = Math.Max(1, maxTokens - TokenEstimator.Estimate(marker));
-        return TruncateHeadSafe(result, contentBudget) + marker;
+        var shrunk = FocusRetention.Shrink(result, maxTokens, focusQuery, focusFragment);
+        return TokenEstimator.Estimate(shrunk) <= maxTokens ? shrunk : TruncateHeadSafe(shrunk, maxTokens);
     }
 
     private static string AncestorHeadingPrefix(SectionIndex index, SectionEntry section)
@@ -209,24 +242,39 @@ public static partial class TokenBudget
         string sourceMarkdown,
         string compiledMarkdown,
         int? maxTokens,
-        string? focusQuery)
+        string? focusQuery,
+        string? focusFragment = null)
     {
-        if (maxTokens is null || string.IsNullOrWhiteSpace(focusQuery))
+        if (maxTokens is null || (string.IsNullOrWhiteSpace(focusQuery) && string.IsNullOrWhiteSpace(focusFragment)))
         {
             return compiledMarkdown;
         }
 
-        var anchor = TryExtractDefinitionalAnchorParagraph(sourceMarkdown, focusQuery);
+        // An option or directive definition already answers the query. Prepending a
+        // different paragraph that only looks definitional would push that answer out.
+        if (FocusRetention.ContainsDefinitionUnit(compiledMarkdown, focusQuery, focusFragment))
+        {
+            return TokenEstimator.Estimate(compiledMarkdown) <= maxTokens.Value
+                ? compiledMarkdown
+                : FocusRetention.Shrink(compiledMarkdown, maxTokens.Value, focusQuery, focusFragment);
+        }
+
+        var anchor = string.IsNullOrWhiteSpace(focusQuery)
+            ? null
+            : TryExtractDefinitionalAnchorParagraph(sourceMarkdown, focusQuery);
         if (anchor is null)
         {
-            // No anchor found — but still enforce token budget
+            // No anchor found — but still enforce token budget without dropping a late focused answer.
             if (TokenEstimator.Estimate(compiledMarkdown) > maxTokens.Value)
             {
-                return TruncateHeadSafe(compiledMarkdown, maxTokens.Value);
+                return FocusRetention.Shrink(compiledMarkdown, maxTokens.Value, focusQuery, focusFragment);
             }
             return compiledMarkdown;
         }
-        return FitWithDefinitionalAnchor(anchor, compiledMarkdown, maxTokens.Value);
+        var fitted = FitWithDefinitionalAnchor(anchor, compiledMarkdown);
+        return TokenEstimator.Estimate(fitted) <= maxTokens.Value
+            ? fitted
+            : FocusRetention.Shrink(fitted, maxTokens.Value, focusQuery, focusFragment);
     }
 
     /// <summary>
@@ -391,45 +439,26 @@ public static partial class TokenBudget
         return trimmed[..end];
     }
 
-    private static string FitWithDefinitionalAnchor(string? anchor, string body, int maxTokens)
+    private static string FitWithDefinitionalAnchor(string? anchor, string body)
     {
         if (string.IsNullOrWhiteSpace(anchor))
         {
-            return string.IsNullOrWhiteSpace(body)
-                ? string.Empty
-                : TokenEstimator.Estimate(body) <= maxTokens
-                    ? body
-                    : TruncateHeadSafe(body, maxTokens);
+            return body ?? string.Empty;
         }
 
         if (AnchorAlreadyPresent(body, anchor))
         {
-            return TokenEstimator.Estimate(body) <= maxTokens
-                ? body
-                : TruncateHeadSafe(body, maxTokens);
+            return body;
         }
 
-        var merged = string.IsNullOrWhiteSpace(body) ? anchor : $"{anchor}\n\n{body}";
-        if (TokenEstimator.Estimate(merged) <= maxTokens)
-        {
-            return merged;
-        }
-
-        var anchorTokens = TokenEstimator.Estimate(anchor);
-        var bodyBudget = Math.Max(48, maxTokens - anchorTokens - 4);
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return TruncateHeadSafe(anchor, maxTokens);
-        }
-
-        var trimmedBody = TruncateHeadSafe(body, bodyBudget);
-        merged = $"{anchor}\n\n{trimmedBody}";
-        return TokenEstimator.Estimate(merged) <= maxTokens
-            ? merged
-            : TruncateHeadSafe(merged, maxTokens);
+        return string.IsNullOrWhiteSpace(body) ? anchor : $"{anchor}\n\n{body}";
     }
 
-    internal static string TruncateSectionFocusAware(string section, int maxTokens, string focusQuery)
+    internal static string TruncateSectionFocusAware(
+        string section,
+        int maxTokens,
+        string focusQuery,
+        string? focusFragment = null)
     {
         if (string.IsNullOrWhiteSpace(section) || maxTokens <= 0)
         {
@@ -443,7 +472,7 @@ public static partial class TokenBudget
 
         var localIndex = SectionIndex.Build(section);
         var localSection = localIndex.Sections.FirstOrDefault();
-        var minimum = localSection is null ? null : AnswerUnitSelector.Select(localSection, focusQuery);
+        var minimum = localSection is null ? null : AnswerUnitSelector.Select(localSection, focusQuery, focusFragment);
         if (minimum?.EvidenceKind == "instruction" && minimum.Tokens > maxTokens)
         {
             const string marker = "<!-- SNIP: instruction omitted (reason: budget_exceeded) -->";
@@ -555,10 +584,10 @@ public static partial class TokenBudget
                 return withHeading;
             }
 
-            return TruncateHeadSafe(withHeading, maxTokens);
+            return FocusRetention.Shrink(withHeading, maxTokens, focusQuery, focusFragment);
         }
 
-        return TruncateHeadSafe(section, maxTokens);
+        return FocusRetention.Shrink(section, maxTokens, focusQuery, focusFragment);
     }
 
     private static int ScoreBodyBlock(string text, string focusQuery, bool definitionalFocus, bool isCode)
@@ -569,6 +598,7 @@ public static partial class TokenBudget
         }
 
         var score = FocusMatcher.MatchesMarkdown(text, focusQuery) ? 6 : 0;
+        score += FocusRetention.Score(text, focusQuery);
 
         // Generic definitional-shape boost (no per-topic literal). A block that states what the
         // concept *is* outranks sibling prose that only mentions it.

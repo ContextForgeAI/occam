@@ -17,6 +17,7 @@ internal static class L1aTokenEconomyTests
         RunFitMarkdown(assert);
         RunContentSelectors(assert);
         RunTranscodeCompiler(assert);
+        RunFocusedRetention(assert);
         RunMultilingualAndGeneric(assert);
         RunBlockSalience(assert);
         RunBlockTrust(assert);
@@ -753,5 +754,220 @@ internal static class L1aTokenEconomyTests
         assert("l1a compiler tokens capped", compiled.TokensEstimated <= 80);
         assert("l1a compiler reduced output", compiled.Truncated || compiled.TokensEstimated < TokenEstimator.Estimate(md));
         assert("l1a compiler focus window when focused", compiled.TruncationStrategy == "focus_window");
+    }
+
+    private static void RunFocusedRetention(Action<string, bool> assert)
+    {
+        var git = string.Join("\n\n", new[]
+        {
+            "# Git commit",
+            "`--all`",
+            "Automatically stage files that have been modified and deleted, but new files you have not told Git about are not affected.",
+            "`--amend`",
+            "Replace the tip of the current branch by creating a new commit. The recorded tree is prepared as usual, and the message from the original commit is used as the starting point.",
+            "`--fixup=<commit>`",
+            "Create a new commit which fixes up the named commit. The word amend appears here because this later option rewrites another commit.",
+            string.Join(' ', Enumerable.Repeat("Later git commit notes mention amend only as a related rewrite.", 40)),
+        });
+        foreach (var budget in new[] { 128, 512 })
+        {
+            var compiled = TranscodeCompiler.Apply(git, new OccamTranscodeOptions
+            {
+                MaxTokens = budget,
+                FitMarkdown = true,
+                FocusQuery = "What does git commit --amend do",
+            });
+            assert($"l1a amend keeps definition at {budget}", compiled.Markdown.Contains("Replace the tip", StringComparison.Ordinal));
+            assert($"l1a amend stays inside {budget}", compiled.TokensEstimated <= budget);
+        }
+
+        var nginx = string.Join("\n\n", new[]
+        {
+            "# Module ngx_http_proxy_module",
+            "#### Directives",
+            "| Example ConfigurationDirectives proxy_allow_upstream proxy_bind proxy_buffer_size proxy_buffering proxy_cache proxy_cache_path proxy_pass proxy_pass_header proxy_redirect proxy_set_header |",
+            "| --- |",
+            "| Syntax: | proxy_pass_header field; |",
+            "| Default: | — |",
+            "| Context: | http, server, location |",
+            "Permits passing otherwise disabled header fields from a proxied server to a client.",
+            "| Syntax: | proxy_pass URL; |",
+            "| Default: | — |",
+            "| Context: | location, if in location, limit_except |",
+            "Sets the protocol and address of a proxied server and an optional URI to which a location should be mapped.",
+            string.Join(' ', Enumerable.Repeat("Other proxy_bind and proxy_buffer notes fill the module page.", 50)),
+        });
+        foreach (var budget in new[] { 128, 512 })
+        {
+            var compiled = TranscodeCompiler.Apply(nginx, new OccamTranscodeOptions
+            {
+                MaxTokens = budget,
+                FitMarkdown = true,
+                FocusQuery = "What does proxy_pass set",
+            });
+            assert($"l1a proxy_pass keeps definition at {budget}", compiled.Markdown.Contains("Sets the protocol", StringComparison.Ordinal));
+            assert($"l1a proxy_pass stays inside {budget}", compiled.TokensEstimated <= budget);
+        }
+
+        var configMap = string.Join("\n\n", new[]
+        {
+            "# ConfigMaps",
+            "A ConfigMap is an API object used to store non-confidential data in key-value pairs.",
+            "## Motivation",
+            "#### Note:",
+            "A ConfigMap is not designed to hold large chunks of data. The data stored in a ConfigMap cannot exceed 1 MiB.",
+            "## Using ConfigMaps",
+            "### Using ConfigMaps as files from a Pod",
+            string.Join(' ', Enumerable.Repeat("Create a ConfigMap volume and mount it into the Pod filesystem.", 40)),
+        });
+        foreach (var budget in new[] { 128, 512 })
+        {
+            var compiled = TranscodeCompiler.Apply(configMap, new OccamTranscodeOptions
+            {
+                MaxTokens = budget,
+                FitMarkdown = true,
+                FocusQuery = "What is the ConfigMap size limit",
+            });
+            assert($"l1a configmap keeps size limit at {budget}", compiled.Markdown.Contains("1 MiB", StringComparison.Ordinal));
+            assert($"l1a configmap stays inside {budget}", compiled.TokensEstimated <= budget);
+        }
+
+        var translated = string.Join("\n\n", new[]
+        {
+            "# Array.prototype.map()",
+            "## Summary",
+            "The map() method creates a new array populated with the results of calling a provided function on every element.",
+            "## Examples",
+            string.Join(' ', Enumerable.Repeat("This example maps numbers and mentions map without the opening definition.", 30)),
+        });
+        var mapped = TranscodeCompiler.Apply(translated, new OccamTranscodeOptions
+        {
+            MaxTokens = 128,
+            FitMarkdown = true,
+            FocusQuery = "What does Array.prototype.map create",
+        });
+        assert("l1a map keeps opening definition", mapped.Markdown.Contains("creates a new array", StringComparison.Ordinal));
+        assert("l1a map stays inside 128", mapped.TokensEstimated <= 128);
+
+        var liveConfigMap = string.Join("\n\n", new[]
+        {
+            "# ConfigMaps",
+            "A ConfigMap is an API object used to store non-confidential data in key-value pairs. [Pods](/docs/concepts/workloads/pods/ \"A Pod represents a set of running containers in your cluster.\") can consume ConfigMaps as environment variables, command-line arguments, or as configuration files in a [volume](/docs/concepts/storage/volumes/ \"A directory containing data, accessible to the containers in a pod.\").",
+            "## Motivation",
+            "#### Note:",
+            "A ConfigMap is not designed to hold large chunks of data. The data stored in a ConfigMap cannot exceed 1 MiB. If you need to store settings that are larger than this limit, you may want to consider mounting a volume or use a separate database or file service.",
+            "## Using ConfigMaps",
+            string.Join(' ', Enumerable.Repeat("Each ConfigMap you want to use needs to be referred to in the Pod volumes.", 20)),
+        });
+        var liveConfigCompiled = TranscodeCompiler.Apply(liveConfigMap, new OccamTranscodeOptions
+        {
+            MaxTokens = 128,
+            FitMarkdown = true,
+            FocusQuery = "What is the ConfigMap size limit",
+        });
+        assert("l1a live configmap keeps size limit at 128", liveConfigCompiled.Markdown.Contains("1 MiB", StringComparison.Ordinal));
+        assert("l1a live configmap stays inside 128", liveConfigCompiled.TokensEstimated <= 128);
+
+        var ruAwait = string.Join("\n\n", new[]
+        {
+            "# Оператор await",
+            "Оператор `await` приостанавливает вычисление включающего асинхронного метода до завершения асинхронной операции, представленной его операндом. После завершения асинхронной операции оператор `await` возвращает результат операции, если таковой имеется. Когда оператор `await` применяется к операнду, который представляет уже завершенную операцию, он возвращает результат операции немедленно без приостановки включающего метода.",
+            "## Оператор await в методе Main",
+            "Метод Main служит точкой входа приложения. Он может возвращать Task, что делает его асинхронным. Сделав Main метод асинхронным, оператор можно использовать await в своем тексте. " + string.Join(' ', Enumerable.Repeat("Дополнительные сведения о методе Main и операторе await.", 24)),
+        });
+        foreach (var budget in new[] { 128, 512 })
+        {
+            var compiled = TranscodeCompiler.Apply(ruAwait, new OccamTranscodeOptions
+            {
+                MaxTokens = budget,
+                FitMarkdown = true,
+                FocusQuery = "Что делает оператор await",
+            });
+            assert($"l1a ru await keeps opening definition at {budget}", compiled.Markdown.Contains("приостанавливает", StringComparison.Ordinal));
+            assert($"l1a ru await stays inside {budget}", compiled.TokensEstimated <= budget);
+        }
+
+        var pythonDel = string.Join("\n\n", new[]
+        {
+            "# 5. Data Structures",
+            "Remove all items from the list. Similar to `del a[:]`.",
+            "## 5.2. The `del` statement",
+            "There is a way to remove an item from a list given its index instead of its value: the `del` statement.",
+            ">>> del a[0]",
+            ">>> a",
+        });
+        foreach (var budget in new[] { 128, 512 })
+        {
+            var compiled = TranscodeCompiler.Apply(pythonDel, new OccamTranscodeOptions
+            {
+                MaxTokens = budget,
+                FitMarkdown = true,
+                FocusQuery = "How to remove an item with the del statement",
+            });
+            assert($"l1a python del keeps definition at {budget}", compiled.Markdown.Contains("remove an item from a list", StringComparison.Ordinal));
+            assert($"l1a python del stays inside {budget}", compiled.TokensEstimated <= budget);
+        }
+
+        var jsonDumps = string.Join("\n\n", new[]
+        {
+            "# json",
+            ">>> json.dumps(['foo'])",
+            "'[\"foo\"]'",
+            "json.dumps(obj, skipkeys=False)",
+            "Serialize obj to a JSON formatted str using this conversion table.",
+            "json.load(fp)",
+            "Deserialize fp to a Python object.",
+        });
+        foreach (var budget in new[] { 128, 512 })
+        {
+            var compiled = TranscodeCompiler.Apply(jsonDumps, new OccamTranscodeOptions
+            {
+                MaxTokens = budget,
+                FitMarkdown = true,
+                FocusQuery = "What does json.dumps do",
+            });
+            assert($"l1a json dumps keeps serialize definition at {budget}", compiled.Markdown.Contains("Serialize", StringComparison.Ordinal));
+            assert($"l1a json dumps stays inside {budget}", compiled.TokensEstimated <= budget);
+        }
+
+        var basename = string.Join("\n\n", new[]
+        {
+            "# Path",
+            "So using `path.basename()` might yield different results on POSIX and Windows:",
+            "```",
+            "path.basename('C:\\\\temp\\\\myfile.html');",
+            "```",
+            "### `path.format(pathObject)`",
+            "The `path.format()` method returns a path string from an object.",
+            "### `path.basename(path[, suffix])`",
+            "History",
+            "Added in: v0.1.25",
+            "* `path` <string>",
+            "The `path.basename()` method returns the last portion of a path, similar to the Unix basename command.",
+            "```",
+            "path.basename('/foo/bar/baz/asdf/quux.html');",
+            "```",
+        });
+        foreach (var budget in new[] { 128, 512 })
+        {
+            var compiled = TranscodeCompiler.Apply(basename, new OccamTranscodeOptions
+            {
+                MaxTokens = budget,
+                FitMarkdown = true,
+                FocusQuery = "What does path.basename return",
+            });
+            assert($"l1a path.basename keeps definition at {budget}", compiled.Markdown.Contains("last portion", StringComparison.Ordinal));
+            assert($"l1a path.basename stays inside {budget}", compiled.TokensEstimated <= budget);
+        }
+
+        var lfGit = git.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var lfCompiled = TranscodeCompiler.Apply(lfGit, new OccamTranscodeOptions
+        {
+            MaxTokens = 512,
+            FitMarkdown = true,
+            FocusQuery = "What does git commit --amend do",
+        });
+        assert("l1a lf amend keeps option label", lfCompiled.Markdown.Contains("`--amend`", StringComparison.Ordinal));
+        assert("l1a lf amend keeps definition", lfCompiled.Markdown.Contains("Replace the tip", StringComparison.Ordinal));
     }
 }

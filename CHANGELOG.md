@@ -10,6 +10,8 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ### Fixed
 
+- **Focused token budget:** a `fit_markdown` + `focus_query` window keeps the answering definition, including the paragraph after an option label such as `--amend` or a directive `Syntax` table. A later mention of the same flag does not replace that definition. Dotted identifiers such as `path.basename` and `json.dumps` stay one term. A REPL, fenced example, or signature line does not outrank a later definition. A heading such as `## 5.2. The del statement` keeps the following definition, including after a child heading. When the budget cannot hold both a general introduction and a later paragraph that covers more of the query, the window keeps that later answer. If the answering paragraph exceeds the budget, the window keeps its opening. An oversized instruction still returns an honest omission unless a separate prose answer covers more of the query.
+- **MCP client typed refusals:** `@ff-occam/mcp` returns the Occam JSON envelope when the host sets `isError` on `ok:false`. Probe `http_401` stays a typed refusal instead of a thrown `MCP tool failed`.
 - **MCP client UTF-8:** `@ff-occam/mcp` reads host stdout as UTF-8, so a JSON-RPC line split inside a Cyrillic letter or emoji stays intact.
 - **MCP handshake version:** the TypeScript client sends `clientInfo.version` from `@ff-occam/mcp` `package.json`.
 - **Agent SDK status:** `probeAndTranscode`, `mapAndDigest`, `resolveAndExtract`, and `healAndSave` return the last stage's `ok` and keep the failure reason. `probeAndTranscode` passes `session_profile` to both probe and transcode.
@@ -23,7 +25,7 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ### Changed
 
-- **Quality notes:** `docs/quality.md` records a 2026-12-28 token-budget comparison on 18 documentation pages, and the `heuristic-unicode-v1` error against tiktoken `o200k_base` and `cl100k_base`. The unit gate now fuzzes 10,000 UTF-16 cuts and checks the 128 / 256 / 1500 / 4096 budget matrix.
+- **Quality notes:** `docs/quality.md` records a 2026-12-28 UTC token-budget comparison on 18 documentation pages for this unreleased tree: Occam marker hits 16/17 at 128, 512, and 1500. The remaining miss is the exact MDN `Promise.then` marker `returns a new Promise`. The page also records the `heuristic-unicode-v1` error against tiktoken `o200k_base` and `cl100k_base`. The published `1.4.4` numbers stay as a dated baseline. The unit gate now fuzzes 10,000 UTF-16 cuts and checks the 128 / 256 / 1500 / 4096 budget matrix.
 
 ## [1.4.4] — 2026-12-28
 

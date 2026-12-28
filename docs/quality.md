@@ -19,23 +19,25 @@ Retrieval here means the run returned usable text for the URL. It is not a globa
 
 ## Token budget on 18 documentation pages
 
-On 2026-12-28, Windows, published Occam `1.4.4`, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer: on the Python `del` page at budget 128, Occam kept `remove an item from a list` and then cut the sentence.
+On 2026-12-28 UTC, Windows, local unreleased tree after the focused-budget retention work, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. The published default remains `1.4.4`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer.
 
 18/18 full reads returned `ok:true`. 17 pages carried the labeled marker. The ConfigMap page did not contain `minAvailable`, and the no-answer task did not invent that marker.
 
 | Budget | Occam marker hits | Prefix marker hits | Occam only | Prefix only | Both miss |
 |---|---|---|---|---|---|
-| 128 | 6/17 | 5/17 | 1 | 0 | 11 |
-| 512 | 8/17 | 10/17 | 2 | 4 | 5 |
-| 1500 | 9/17 | 14/17 | 1 | 6 | 2 |
+| 128 | 16/17 | 5/17 | 11 | 0 | 1 |
+| 512 | 16/17 | 10/17 | 6 | 0 | 1 |
+| 1500 | 16/17 | 14/17 | 3 | 1 | 0 |
 
-Occam kept a late Python `del` answer that the prefix missed. The prefix kept opening definitions that focused Occam dropped, including the Russian and Chinese MDN `Array.prototype.map` pages and the ConfigMap `1 MiB` limit. At 1500 both arms still missed `proxy_pass` on the nginx module page and `--amend` on `git-commit`. This sample is documentation pages with answers near the top more often than not. It is not a web-wide score.
+This local tree kept the ConfigMap `1 MiB` limit, the Russian and Chinese MDN `map` openings, `proxy_pass`, `--amend`, Node `path.basename`, Python `json.dumps`, and the Python `del` definition. The remaining Occam marker miss is MDN `Promise.then` at 128, 512, and 1500. The live opening says the method returns another `Promise`. Later windows also keep a Markdown-linked Returns a new Promise sentence and, at 1500, a sentence that writes Promise in backticks. The corpus marker is the exact string `returns a new Promise`. The full-page hit comes from a later sentence that writes then() returns a new promise object. At 1500 the prefix kept that later sentence and Occam did not. This sample is documentation pages with answers near the top more often than not. It is not a web-wide score.
 
-The public budget stayed inside `heuristic-unicode-v1` on every focused read in this run. Three focused reads still exceeded the same number under `o200k_base`: `git-commit` at 128 (142), PostgreSQL `SELECT` at 128 (130), and Chinese MDN `map` at 512 (514).
+The public budget stayed inside `heuristic-unicode-v1` on every focused read in this run. Eight focused reads still exceeded the same number under `o200k_base`: Node `path.basename` at 128 (133), Python `del` at 512 (527) and 1500 (1681), `json.dumps` at 128 (157) and 1500 (1561), nginx `proxy_pass` at 128 (130), MDN 204 at 128 (131), and Chinese MDN `map` at 1500 (1636).
+
+The earlier 2026-12-28 published `1.4.4` run on the same corpus scored 6/17, 8/17, and 9/17. That older table is a dated baseline, not this tree.
 
 ## Token estimator versus tiktoken
 
-Same 2026-12-28 run, full Markdown only, 18 pages. Estimator: `heuristic-unicode-v1`. Tokenizers: tiktoken `o200k_base` and `cl100k_base`. Mean error is estimator minus tokenizer count. Positive means the heuristic counted more tokens than the tokenizer.
+Same 2026-12-28 UTC run, full Markdown only, 18 pages. Estimator: `heuristic-unicode-v1`. Tokenizers: tiktoken `o200k_base` and `cl100k_base`. Mean error is estimator minus tokenizer count. Positive means the heuristic counted more tokens than the tokenizer.
 
 | Pages | n | Mean o200k | Mean heuristic | Mean error vs o200k | Mean error vs cl100k |
 |---|---|---|---|---|---|

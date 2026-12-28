@@ -460,6 +460,16 @@ public static partial class SectionRanker
             return true;
         }
 
+        // A dotted or slashed identifier still names its segments: `map` matches
+        // `array.prototype.map`, while `C++` stays one token and does not match `C`.
+        foreach (var segment in token.Split(['.', '/'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (segment.Equals(term, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
         // Keep deterministic English plural tolerance, but only on a whole token.
         return PluralStem(token) is { } tokenStem && tokenStem.Equals(term, StringComparison.Ordinal)
             || PluralStem(term) is { } termStem && termStem.Equals(token, StringComparison.Ordinal);

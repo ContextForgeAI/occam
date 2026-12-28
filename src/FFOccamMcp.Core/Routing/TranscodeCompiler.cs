@@ -41,8 +41,25 @@ public static class TranscodeCompiler
             source,
             truncatedText,
             options.MaxTokens,
-            options.FocusQuery);
+            options.FocusQuery,
+            options.FocusFragment);
         text = TokenBudget.RestoreHeadingsForRetainedAnchor(source, text, options.MaxTokens);
+        if (options.MaxTokens is int cap
+            && (!string.IsNullOrWhiteSpace(options.FocusQuery) || !string.IsNullOrWhiteSpace(options.FocusFragment)))
+        {
+            text = FocusRetention.Fill(preBudgetText, text, cap, options.FocusQuery, options.FocusFragment);
+            if (TokenEstimator.Estimate(text) > cap)
+            {
+                text = FocusRetention.Shrink(text, cap, options.FocusQuery, options.FocusFragment);
+            }
+
+            text = FocusRetention.PreferDefinition(preBudgetText, text, cap, options.FocusQuery, options.FocusFragment);
+            text = FocusRetention.PreferBestAnswer(preBudgetText, text, cap, options.FocusQuery, options.FocusFragment);
+            if (TokenEstimator.Estimate(text) > cap)
+            {
+                text = FocusRetention.Shrink(text, cap, options.FocusQuery, options.FocusFragment);
+            }
+        }
         var tokens = TokenEstimator.Estimate(text);
 
         // #7: surface a machine-readable manifest of what budgeting dropped, so the consumer never
