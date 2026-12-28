@@ -2,11 +2,13 @@
 
 All notable changes to **FFOccamMCP** (L0 core) are documented here.
 
-Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer; `1.0.0-rc.1`…`1.0.0-rc.5` were release candidates; **`1.0.0` was first GA**; current public default is **`1.4.4`**.
+Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer; `1.0.0-rc.1`…`1.0.0-rc.5` were release candidates; **`1.0.0` was first GA**; current public default is **`1.4.5`**.
 
 Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git history keeps both files.
 
 ## [Unreleased]
+
+## [1.4.5] — 2026-12-29
 
 ### Fixed
 
@@ -25,7 +27,7 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ### Changed
 
-- **Quality notes:** `docs/quality.md` records a 2026-12-28 UTC token-budget comparison on 18 documentation pages for this unreleased tree: Occam marker hits 16/17 at 128, 512, and 1500. The remaining miss is the exact MDN `Promise.then` marker `returns a new Promise`. The page also records the `heuristic-unicode-v1` error against tiktoken `o200k_base` and `cl100k_base`. The published `1.4.4` numbers stay as a dated baseline. The unit gate now fuzzes 10,000 UTF-16 cuts and checks the 128 / 256 / 1500 / 4096 budget matrix.
+- **Quality notes:** `docs/quality.md` records a 2026-12-28 UTC token-budget comparison on 18 documentation pages for this tree: Occam marker hits 16/17 at 128, 512, and 1500. The remaining miss is the exact MDN `Promise.then` marker `returns a new Promise`. The page also records the `heuristic-unicode-v1` error against tiktoken `o200k_base` and `cl100k_base`. The published `1.4.4` numbers stay as a dated baseline. The unit gate now fuzzes 10,000 UTF-16 cuts and checks the 128 / 256 / 1500 / 4096 budget matrix.
 
 ## [1.4.4] — 2026-12-28
 

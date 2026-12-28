@@ -19,7 +19,7 @@ Retrieval here means the run returned usable text for the URL. It is not a globa
 
 ## Token budget on 18 documentation pages
 
-On 2026-12-28 UTC, Windows, local unreleased tree after the focused-budget retention work, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. The published default remains `1.4.4`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer.
+On 2026-12-28 UTC, Windows, this 1.4.5 tree after the focused-budget retention work, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. Until the GitHub Release is tagged, the published install default remains `1.4.4`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer.
 
 18/18 full reads returned `ok:true`. 17 pages carried the labeled marker. The ConfigMap page did not contain `minAvailable`, and the no-answer task did not invent that marker.
 
@@ -29,7 +29,7 @@ On 2026-12-28 UTC, Windows, local unreleased tree after the focused-budget reten
 | 512 | 16/17 | 10/17 | 6 | 0 | 1 |
 | 1500 | 16/17 | 14/17 | 3 | 1 | 0 |
 
-This local tree kept the ConfigMap `1 MiB` limit, the Russian and Chinese MDN `map` openings, `proxy_pass`, `--amend`, Node `path.basename`, Python `json.dumps`, and the Python `del` definition. The remaining Occam marker miss is MDN `Promise.then` at 128, 512, and 1500. The live opening says the method returns another `Promise`. Later windows also keep a Markdown-linked Returns a new Promise sentence and, at 1500, a sentence that writes Promise in backticks. The corpus marker is the exact string `returns a new Promise`. The full-page hit comes from a later sentence that writes then() returns a new promise object. At 1500 the prefix kept that later sentence and Occam did not. This sample is documentation pages with answers near the top more often than not. It is not a web-wide score.
+This tree kept the ConfigMap `1 MiB` limit, the Russian and Chinese MDN `map` openings, `proxy_pass`, `--amend`, Node `path.basename`, Python `json.dumps`, and the Python `del` definition. The remaining Occam marker miss is MDN `Promise.then` at 128, 512, and 1500. The live opening says the method returns another `Promise`. Later windows also keep a Markdown-linked Returns a new Promise sentence and, at 1500, a sentence that writes Promise in backticks. The corpus marker is the exact string `returns a new Promise`. The full-page hit comes from a later sentence that writes then() returns a new promise object. At 1500 the prefix kept that later sentence and Occam did not. This sample is documentation pages with answers near the top more often than not. It is not a web-wide score.
 
 The public budget stayed inside `heuristic-unicode-v1` on every focused read in this run. Eight focused reads still exceeded the same number under `o200k_base`: Node `path.basename` at 128 (133), Python `del` at 512 (527) and 1500 (1681), `json.dumps` at 128 (157) and 1500 (1561), nginx `proxy_pass` at 128 (130), MDN 204 at 128 (131), and Chinese MDN `map` at 1500 (1636).
 
