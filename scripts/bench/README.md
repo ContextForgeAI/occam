@@ -16,6 +16,7 @@ A "bad" run (many failures) is the *most* valuable — it's the bug list. The du
 | `compare-wrb.mjs` | Render two WRB JSON results as a direction-aware Markdown scorecard. |
 | `wrb/occam.py` | WRB adapter: transcode → fetch, search → search, map → crawl URL-discovery proxy. |
 | `package.json` | Declares the only dep (`tiktoken`, o200k tokenizer). `npm install` here before first run. |
+| `token-budget-docs.mjs` | Small labeled docs corpus: full Occam read vs focused budget vs prefix cut. |
 
 Inputs/outputs live outside git: corpus in `corpora/bench-1k.jsonl` (tracked), raw run data in
 `artifacts/<out>/results.jsonl` (gitignored — large, non-deterministic). Commit the *summary* + the
@@ -35,6 +36,9 @@ node scripts/bench/sweep.mjs --corpus=corpora/bench-1k.jsonl --count=1000 --out=
 
 # 3. Aggregate
 node scripts/bench/summarize.mjs artifacts/bench-1k-<date>/results.jsonl
+
+# Small documentation budget comparison (needs OCCAM_HOME and tiktoken)
+node scripts/bench/token-budget-docs.mjs
 ```
 
 Firecrawl key: read from `.secrets/benchmark.env` (`FIRECRAWL_API_KEY=...`, gitignored). Rotate after use.

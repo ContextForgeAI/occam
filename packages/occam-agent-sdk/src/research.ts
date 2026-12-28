@@ -40,8 +40,15 @@ export interface ResearchResult {
   healSave?: Array<{ url: string; heal: any; save: any }>;
   /** Combined markdown from digest */
   combinedMarkdown?: string;
+  /** Optional-stage warnings that did not discard earlier results */
+  warnings?: string[];
   /** Error if failed */
   error?: string;
+}
+
+function warn(warnings: string[], stage: string, error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  warnings.push(`${stage}: ${message}`);
 }
 
 /**
@@ -56,11 +63,24 @@ export interface ResearchResult {
  * });
  * ```
  */
-export async function research(options: ResearchOptions): Promise<ResearchResult> {
+export async function research(
+  options: ResearchOptions,
+  existingClient?: OccamAgentClient,
+): Promise<ResearchResult> {
   const urls = Array.isArray(options.urls) ? options.urls : [options.urls];
-  const client = await createAgentClient();
+  const ownsClient = !existingClient;
+  const client = existingClient ?? await createAgentClient();
+  const warnings: string[] = [];
+  const probes: ResearchResult["probes"] = [];
+  let mapResult: ResearchResult["map"];
+  let digest: ResearchResult["digest"];
   
   try {
+    await client.ensureTools(
+      ["occam_probe", "occam_digest", "occam_map", "occam_playbook_resolve", "occam_extract_knowledge"],
+      "full",
+    );
+
     // Step 1: Probe first URL for classification
     const firstUrl = urls[0];
     const probe = await client.probe({ 
@@ -68,42 +88,44 @@ export async function research(options: ResearchOptions): Promise<ResearchResult
       include_social_meta: true,
       session_profile: options.sessionProfile
     });
+    probes.push(probe);
     
     if (!probe.ok) {
       return {
         ok: false,
         urls,
-        probes: [probe],
+        probes,
         error: `Probe failed: ${probe.failureCode} - ${probe.message}`
       };
     }
     
-    const probes = [probe];
-    
     // Step 2: Map for link discovery (if multiple URLs or focus query)
-    let mapResult;
     let targetUrls = urls;
     
     if (urls.length === 1 && options.focusQuery) {
-      mapResult = await client.map({
-        url: firstUrl,
-        source: "sitemap",
-        focus_query: options.focusQuery,
-        max_links: Math.min(options.maxUrls || 8, 64),
-        same_domain: true,
-        filter_nonsense: true,
-        session_profile: options.sessionProfile
-      });
-      
-      if (mapResult.ok && mapResult.links && mapResult.links.length > 0) {
-        targetUrls = mapResult.links
-          .slice(0, options.maxUrls || 8)
-          .map(l => l.url);
+      try {
+        mapResult = await client.map({
+          url: firstUrl,
+          source: "sitemap",
+          focus_query: options.focusQuery,
+          max_links: Math.min(options.maxUrls || 8, 64),
+          same_domain: true,
+          filter_nonsense: true,
+          session_profile: options.sessionProfile
+        });
+        
+        if (mapResult.ok && mapResult.links && mapResult.links.length > 0) {
+          targetUrls = mapResult.links
+            .slice(0, options.maxUrls || 8)
+            .map(l => l.url);
+        }
+      } catch (error) {
+        warn(warnings, "map", error);
       }
     }
     
     // Step 3: Digest
-    const digest = await client.digest({
+    digest = await client.digest({
       urls: targetUrls,
       backend_policy: options.backendPolicy || "http",
       max_urls: options.maxUrls || 8,
@@ -121,6 +143,7 @@ export async function research(options: ResearchOptions): Promise<ResearchResult
         probes,
         map: mapResult,
         digest,
+        warnings: warnings.length > 0 ? warnings : undefined,
         error: `Digest failed: ${digest.failureCode} - ${digest.message}`
       };
     }
@@ -129,17 +152,22 @@ export async function research(options: ResearchOptions): Promise<ResearchResult
     const knowledgeResults = [];
     for (const item of digest.items || []) {
       if (item.ok && item.url) {
-        // Check if playbook has knowledge schema
-        const resolve = await client.playbookResolve({ url: item.url });
-        if (resolve.ok && resolve.knowledgeSchema) {
-          const extract = await client.extractKnowledge({
-            url: item.url,
-            backend_policy: options.backendPolicy || "http_then_browser",
-            session_profile: options.sessionProfile
-          });
-          if (extract.ok) {
-            knowledgeResults.push(extract);
+        try {
+          const resolve = await client.playbookResolve({ url: item.url });
+          if (resolve.ok && resolve.knowledgeSchema) {
+            const extract = await client.extractKnowledge({
+              url: item.url,
+              backend_policy: options.backendPolicy || "http_then_browser",
+              session_profile: options.sessionProfile
+            });
+            if (extract.ok) {
+              knowledgeResults.push(extract);
+            } else {
+              warn(warnings, "extractKnowledge", extract.message || extract.failureCode || "extract failed");
+            }
           }
+        } catch (error) {
+          warn(warnings, "playbookResolve/extractKnowledge", error);
         }
       }
     }
@@ -147,23 +175,37 @@ export async function research(options: ResearchOptions): Promise<ResearchResult
     // Step 5: Auto-heal on failures (optional)
     const healSaveResults = [];
     if (options.autoHeal && options.playbookJson) {
+      try {
+        await client.ensureTools(["occam_playbook_heal", "occam_playbook_save"], "full");
+      } catch (error) {
+        warn(warnings, "playbookHeal", error);
+      }
       for (const item of digest.items || []) {
         if (!item.ok && item.failure) {
-          const heal = await client.playbookHeal({
-            url: item.url,
-            failure_reason: item.failure.code,
-            session_profile: options.sessionProfile
-          });
-          
-          if (heal.ok) {
-            const save = await client.playbookSave({
+          try {
+            const heal = await client.playbookHeal({
               url: item.url,
-              playbook_json: options.playbookJson,
-              verify: true,
-              lesson_note: options.lessonNote,
-              failure_reason: item.failure.code
+              failure_reason: item.failure.code,
+              session_profile: options.sessionProfile
             });
-            healSaveResults.push({ url: item.url, heal, save });
+            
+            if (heal.ok) {
+              const save = await client.playbookSave({
+                url: item.url,
+                playbook_json: options.playbookJson,
+                verify: true,
+                lesson_note: options.lessonNote,
+                failure_reason: item.failure.code
+              });
+              healSaveResults.push({ url: item.url, heal, save });
+              if (!save.ok) {
+                warn(warnings, "playbookSave", save.message || save.failureCode || "save failed");
+              }
+            } else {
+              warn(warnings, "playbookHeal", heal.message || heal.failureCode || "heal failed");
+            }
+          } catch (error) {
+            warn(warnings, "playbookHeal/playbookSave", error);
           }
         }
       }
@@ -177,17 +219,22 @@ export async function research(options: ResearchOptions): Promise<ResearchResult
       digest,
       knowledge: knowledgeResults.length > 0 ? knowledgeResults : undefined,
       healSave: healSaveResults.length > 0 ? healSaveResults : undefined,
-      combinedMarkdown: digest.combined
+      combinedMarkdown: digest.combined,
+      warnings: warnings.length > 0 ? warnings : undefined,
     };
   } catch (error) {
     return {
       ok: false,
       urls,
-      probes: [],
+      probes,
+      map: mapResult,
+      digest,
+      combinedMarkdown: digest && digest.ok ? digest.combined : undefined,
+      warnings: warnings.length > 0 ? warnings : undefined,
       error: error instanceof Error ? error.message : String(error)
     };
   } finally {
-    await client.stop();
+    if (ownsClient) await client.stop();
   }
 }
 

@@ -53,6 +53,7 @@ export async function map(options: MapOptions): Promise<MapResult> {
   const client = await createAgentClient();
   
   try {
+    await client.ensureTools(["occam_map"], "reader");
     const result = await client.map({
       url: options.url,
       source: options.source || "homepage",

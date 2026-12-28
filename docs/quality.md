@@ -16,3 +16,38 @@ Fetch misses on that Occam run were honest refusals: Crunchbase, Leboncoin, Inde
 An earlier WRB note from 2026-12-12 remains a dated baseline: Occam HTTP-path median latency was on par with DonSeTch, and p90 was about 1.7× slower. That run also used `occam_transcode` with `OCCAM_PROFILE=full`. In the same 2026-12-12 run, default-profile `occam` matched `occam_transcode`: retrieval 111/111, false positives 0, median latency ratio 0.98.
 
 Retrieval here means the run returned usable text for the URL. It is not a global success rate, and a smaller token count is not a quality score.
+
+## Token budget on 18 documentation pages
+
+On 2026-12-28, Windows, published Occam `1.4.4`, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer: on the Python `del` page at budget 128, Occam kept `remove an item from a list` and then cut the sentence.
+
+18/18 full reads returned `ok:true`. 17 pages carried the labeled marker. The ConfigMap page did not contain `minAvailable`, and the no-answer task did not invent that marker.
+
+| Budget | Occam marker hits | Prefix marker hits | Occam only | Prefix only | Both miss |
+|---|---|---|---|---|---|
+| 128 | 6/17 | 5/17 | 1 | 0 | 11 |
+| 512 | 8/17 | 10/17 | 2 | 4 | 5 |
+| 1500 | 9/17 | 14/17 | 1 | 6 | 2 |
+
+Occam kept a late Python `del` answer that the prefix missed. The prefix kept opening definitions that focused Occam dropped, including the Russian and Chinese MDN `Array.prototype.map` pages and the ConfigMap `1 MiB` limit. At 1500 both arms still missed `proxy_pass` on the nginx module page and `--amend` on `git-commit`. This sample is documentation pages with answers near the top more often than not. It is not a web-wide score.
+
+The public budget stayed inside `heuristic-unicode-v1` on every focused read in this run. Three focused reads still exceeded the same number under `o200k_base`: `git-commit` at 128 (142), PostgreSQL `SELECT` at 128 (130), and Chinese MDN `map` at 512 (514).
+
+## Token estimator versus tiktoken
+
+Same 2026-12-28 run, full Markdown only, 18 pages. Estimator: `heuristic-unicode-v1`. Tokenizers: tiktoken `o200k_base` and `cl100k_base`. Mean error is estimator minus tokenizer count. Positive means the heuristic counted more tokens than the tokenizer.
+
+| Pages | n | Mean o200k | Mean heuristic | Mean error vs o200k | Mean error vs cl100k |
+|---|---|---|---|---|---|
+| English code | 4 | 3533.3 | 3515.5 | -17.8 | 23.0 |
+| English howto | 4 | 7716.0 | 7892.8 | 176.8 | 304.3 |
+| English late section | 1 | 8465 | 7311 | -1154 | -1132 |
+| English table | 2 | 11775.0 | 11946.5 | 171.5 | 289.5 |
+| English short | 1 | 902 | 866 | -36 | -38 |
+| Russian code | 3 | 2086.3 | 2794.0 | 707.7 | 201.7 |
+| Russian short | 1 | 634 | 893 | 259 | 34 |
+| Chinese MDN | 1 | 3660 | 3335 | -325 | -669 |
+
+The heuristic over-counted every Russian page in this sample versus `o200k_base`, and under-counted the Python tutorial page and the Chinese MDN page. Counts from one tokenizer are not a model bill.
+
+The unit gate also runs 10,000 UTF-16 cuts in both directions and checks `head_safe`, `sandwich`, and `focus_window` at 128, 256, 1500, and 4096, including the whole-response envelope total.

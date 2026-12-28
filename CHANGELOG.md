@@ -8,6 +8,23 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ## [Unreleased]
 
+### Fixed
+
+- **MCP client UTF-8:** `@ff-occam/mcp` reads host stdout as UTF-8, so a JSON-RPC line split inside a Cyrillic letter or emoji stays intact.
+- **MCP handshake version:** the TypeScript client sends `clientInfo.version` from `@ff-occam/mcp` `package.json`.
+- **Agent SDK status:** `probeAndTranscode`, `mapAndDigest`, `resolveAndExtract`, and `healAndSave` return the last stage's `ok` and keep the failure reason. `probeAndTranscode` passes `session_profile` to both probe and transcode.
+- **Agent SDK profiles:** those recipes check `tools/list`, widen through `occam_client_capabilities` when the profile allows it, and name the missing tool when `OCCAM_PROFILE_LOCK=1`.
+- **Agent SDK research:** a failure after a successful digest keeps probes, map, digest, and `combinedMarkdown`, and records a warning.
+- **Token budget honesty:** when a sandwich cut falls back to a head cut, `compile.truncationStrategy` is `head_safe` and `omitted.regions` is `tail`.
+- **TypeScript compile types:** `CompileInfo` includes `focus_window`, `focus_filtered`, `focus_filtered_and_budget`, and `omitted`.
+- **Agent SDK tests:** `npm test` imports compiled `dist` and runs on Node.js 20. The test runner lists `*.test.js` files so Windows npm does not need to expand a glob.
+- **CLI help:** `@ff-occam/mcp --help` lists 16 core tools and 6 reader tools.
+- **Agent SDK peer range:** `@ff-occam/agent-sdk` accepts `@ff-occam/mcp` `>=1.4.4 <2`.
+
+### Changed
+
+- **Quality notes:** `docs/quality.md` records a 2026-12-28 token-budget comparison on 18 documentation pages, and the `heuristic-unicode-v1` error against tiktoken `o200k_base` and `cl100k_base`. The unit gate now fuzzes 10,000 UTF-16 cuts and checks the 128 / 256 / 1500 / 4096 budget matrix.
+
 ## [1.4.4] — 2026-12-28
 
 ### Fixed

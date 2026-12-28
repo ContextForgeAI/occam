@@ -24,6 +24,7 @@ export {
   transcode,
   probeAndTranscode,
   transcodeForContext,
+  buildTranscodeParams,
   type TranscodeOptions,
   type TranscodeResult,
 } from "./transcode.js";
@@ -66,5 +67,6 @@ export type {
   OccamExtractKnowledgeResponse,
   MediaRef,
   CompileInfo,
+  OmittedInfo,
   SessionInfo
 } from "@ff-occam/mcp";

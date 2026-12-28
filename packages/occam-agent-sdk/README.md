@@ -13,7 +13,7 @@
 npm install @ff-occam/agent-sdk @ff-occam/mcp
 ```
 
-Requires `@ff-occam/mcp` as peer dependency (provides the MCP server binary).
+Requires `@ff-occam/mcp` `>=1.4.4 <2` as a peer dependency (provides the MCP server binary).
 
 ## Quick Start
 
@@ -192,6 +192,7 @@ import type {
   OccamExtractKnowledgeResponse,
   MediaRef,
   CompileInfo,
+  OmittedInfo,
   SessionInfo
 } from "@ff-occam/agent-sdk";
 ```

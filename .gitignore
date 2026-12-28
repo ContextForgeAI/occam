@@ -42,6 +42,7 @@ packages/occam-mcp/lib/*.js
 packages/occam-mcp/lib/*.js.map
 packages/occam-mcp/lib/*.d.ts
 packages/occam-mcp/lib/*.d.ts.map
+packages/occam-agent-sdk/dist/
 packages/occam-mcp/package-lock.json
 packages/ff-occam/package-lock.json
 

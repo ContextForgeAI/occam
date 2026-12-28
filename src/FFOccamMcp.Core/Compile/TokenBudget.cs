@@ -31,7 +31,7 @@ public static partial class TokenBudget
             }
 
             var sandwich = TruncateSandwichSafe(text, maxTokens.Value, SandwichMarker, 0.55, 0.40);
-            return (sandwich, true, "sandwich");
+            return (sandwich.Text, true, sandwich.Strategy);
         }
 
         var head = TruncateHeadSafe(text, maxTokens.Value);
@@ -637,7 +637,7 @@ public static partial class TokenBudget
         return text[..cut].TrimEnd() + HeadSafeSnipMarker;
     }
 
-    internal static string TruncateSandwichSafe(
+    internal static (string Text, string Strategy) TruncateSandwichSafe(
         string text,
         int maxTokens,
         string marker,
@@ -646,12 +646,12 @@ public static partial class TokenBudget
     {
         if (string.IsNullOrEmpty(text) || maxTokens <= 0)
         {
-            return string.Empty;
+            return (string.Empty, "head_safe");
         }
 
         if (TokenEstimator.Estimate(text) <= maxTokens)
         {
-            return text;
+            return (text, "sandwich");
         }
 
         // Split the token budget (minus the marker we ACTUALLY insert) between head and tail by ratio,
@@ -678,24 +678,24 @@ public static partial class TokenBudget
         var tailStart = FindSafeCutIndex(text, tailStartPreferred, fromStart: false);
         if (tailStart <= headCut)
         {
-            return TruncateHeadSafe(text, maxTokens);
+            return (TruncateHeadSafe(text, maxTokens), "head_safe");
         }
 
         var tailText = text[tailStart..].TrimStart('\n');
         var sandwich = headText.TrimEnd() + snipMarker + tailText;
         if (TokenEstimator.Estimate(sandwich) <= maxTokens)
         {
-            return sandwich;
+            return (sandwich, "sandwich");
         }
 
         // A link-boundary shift can keep a long URL past the budget. Drop those links and mark the hole.
         var withoutLinks = DropMarkdownLinks(sandwich);
         if (TokenEstimator.Estimate(withoutLinks) <= maxTokens)
         {
-            return withoutLinks;
+            return (withoutLinks, "sandwich");
         }
 
-        return TruncateHeadSafe(text, maxTokens);
+        return (TruncateHeadSafe(text, maxTokens), "head_safe");
     }
 
     private static string DropMarkdownLinks(string text)

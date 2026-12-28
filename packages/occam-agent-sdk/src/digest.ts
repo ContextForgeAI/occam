@@ -77,6 +77,7 @@ export async function digest(options: DigestOptions): Promise<DigestResult> {
   const client = await createAgentClient();
   
   try {
+    await client.ensureTools(["occam_digest"], "reader");
     const result = await client.digest({
       urls: options.urls,
       source_url: options.sourceUrl,

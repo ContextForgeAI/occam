@@ -2,7 +2,7 @@
 // A thin JSON-RPC-over-stdio client for the FF-Occam host.
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveHostBinary, resolveRid } from "./resolve-host-binary.mjs";
@@ -28,6 +28,19 @@ export const MCP_PROTOCOL_VERSION: McpProtocolVersion = MCP_PROTOCOL_VERSIONS[0]
 const DEFAULT_HANDSHAKE_TIMEOUT_MS = 10_000;
 const DEFAULT_REQUEST_TIMEOUT_MS = 120_000;
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 3_000;
+
+function readPackageVersion(): string {
+  try {
+    const raw = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "..", "package.json"),
+      "utf8",
+    );
+    const version = JSON.parse(raw)?.version;
+    return typeof version === "string" && version.trim() ? version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
 
 export interface McpClientOptions {
   /** Explicit host executable. When omitted, OCCAM_HOME or the npm launcher is used. */
@@ -173,9 +186,10 @@ export class OccamMcpClient {
     });
     this.process = child;
 
-    child.stdout?.on("data", (data: Buffer) => {
+    child.stdout?.setEncoding("utf8");
+    child.stdout?.on("data", (data: string) => {
       if (this.process !== child) return;
-      this.buffer += data.toString("utf8");
+      this.buffer += data;
       this.processBuffer();
     });
     child.once("error", (error) => this.handleProcessEnd(child, error));
@@ -190,7 +204,7 @@ export class OccamMcpClient {
         {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: {},
-          clientInfo: { name: "@ff-occam/mcp", version: "1.0.0-rc.4" },
+          clientInfo: { name: "@ff-occam/mcp", version: readPackageVersion() },
         },
         this.handshakeTimeoutMs,
       )) as McpInitializeResult;

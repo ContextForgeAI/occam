@@ -140,10 +140,24 @@ export interface MediaRef {
   selectorHint?: string;
 }
 
+export interface OmittedInfo {
+  reason: string;
+  tokensDropped: number;
+  regions: string[];
+  sections?: number;
+}
+
 export interface CompileInfo {
   tokensEstimated: number;
   truncated: boolean;
-  truncationStrategy: "head_safe" | "sandwich" | null;
+  truncationStrategy:
+    | "head_safe"
+    | "sandwich"
+    | "focus_window"
+    | "focus_filtered"
+    | "focus_filtered_and_budget"
+    | null;
+  omitted?: OmittedInfo | null;
 }
 
 export interface SessionInfo {

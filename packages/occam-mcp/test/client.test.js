@@ -1,9 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import {
   MCP_PROTOCOL_VERSION,
   OccamMcpClient,
@@ -35,6 +37,9 @@ describe("OccamMcpClient lifecycle", () => {
       const listed = await client.listTools();
       assert.deepEqual(listed.tools.map((tool) => tool.name), ["occam_probe"]);
 
+      const packageVersion = JSON.parse(
+        readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+      ).version;
       const result = await client.callTool("occam_probe", { url: "https://example.com" });
       assert.deepEqual(result, {
         ok: true,
@@ -42,6 +47,7 @@ describe("OccamMcpClient lifecycle", () => {
         arguments: { url: "https://example.com" },
         initialized: true,
         requestedProtocolVersion: MCP_PROTOCOL_VERSION,
+        requestedClientVersion: packageVersion,
       });
 
       await Promise.all([client.stop(), client.stop()]);
@@ -83,6 +89,30 @@ describe("OccamMcpClient lifecycle", () => {
     } finally {
       rmSync(tempRoot, { recursive: true, force: true });
     }
+  });
+
+  it("keeps UTF-8 intact when stdout splits a Cyrillic letter and an emoji", async () => {
+    const { client, tempRoot } = createFixtureClient("split-utf8");
+    try {
+      await client.start();
+      const result = await client.callTool("occam_probe", { url: "https://example.com" });
+      assert.equal(result.text, "Привет 😀");
+    } finally {
+      await client.stop();
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("prints 16 full tools and 6 reader tools in CLI help", () => {
+    const help = spawnSync(process.execPath, [join(testDir, "..", "bin", "occam-mcp.js"), "--help"], {
+      encoding: "utf8",
+    });
+    assert.equal(help.status, 0);
+    assert.match(help.stdout, /16 core/);
+    assert.match(help.stdout, /reader=6/);
+    assert.match(help.stdout, /occam_crawl/);
+    assert.doesNotMatch(help.stdout, /15 core/);
+    assert.doesNotMatch(help.stdout, /reader=8/);
   });
 
   it("expires a stalled request without leaving a recurring timer", async () => {

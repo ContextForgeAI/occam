@@ -1,5 +1,6 @@
 // @ff-occam/agent-sdk — Transcode wrapper (Recipe A + K2 token economy)
 
+import type { CompileInfo, MediaRef } from "@ff-occam/mcp";
 import { OccamAgentClient, createAgentClient } from "./client.js";
 
 export interface TranscodeOptions {
@@ -19,31 +20,10 @@ export interface TranscodeResult {
   backend?: string;
   tokensEstimated?: number;
   truncated?: boolean;
-  truncationStrategy?: "head_safe" | "sandwich" | "focus_window" | "focus_filtered" | "focus_filtered_and_budget" | null;
-  omitted?: {
-    reason: string;
-    tokensDropped: number;
-    regions: string[];
-    sections?: number;
-  } | null;
-  compile?: {
-    tokensEstimated?: number;
-    truncated?: boolean;
-    truncationStrategy?: string | null;
-    omitted?: {
-      reason: string;
-      tokensDropped: number;
-      regions: string[];
-      sections?: number;
-    } | null;
-  } | null;
-  mediaRefs?: Array<{
-    url: string;
-    kind: string;
-    alt?: string;
-    contextHeading?: string;
-    selectorHint?: string;
-  }>;
+  truncationStrategy?: CompileInfo["truncationStrategy"];
+  omitted?: CompileInfo["omitted"];
+  compile?: CompileInfo | null;
+  mediaRefs?: MediaRef[];
   session?: {
     profileId: string;
     profileFound: boolean;
@@ -74,20 +54,25 @@ export interface TranscodeResult {
  * });
  * ```
  */
+export function buildTranscodeParams(options: TranscodeOptions) {
+  return {
+    url: options.url,
+    backend_policy: options.backendPolicy || "http_then_browser",
+    max_tokens: options.maxTokens,
+    fit_markdown: options.fitMarkdown,
+    focus_query: options.focusQuery,
+    content_selectors: options.contentSelectors,
+    session_profile: options.sessionProfile,
+    playbook_policy: options.playbookPolicy || "auto",
+  };
+}
+
 export async function transcode(options: TranscodeOptions): Promise<TranscodeResult> {
   const client = await createAgentClient();
   
   try {
-    const result = await client.transcode({
-      url: options.url,
-      backend_policy: options.backendPolicy || "http_then_browser",
-      max_tokens: options.maxTokens,
-      fit_markdown: options.fitMarkdown,
-      focus_query: options.focusQuery,
-      content_selectors: options.contentSelectors,
-      session_profile: options.sessionProfile,
-      playbook_policy: options.playbookPolicy || "auto"
-    });
+    await client.ensureTools(["occam_transcode"], "researcher");
+    const result = await client.transcode(buildTranscodeParams(options));
     
     return result as TranscodeResult;
   } finally {
@@ -135,6 +120,6 @@ export async function transcodeForContext(url: string, contextWindowTokens: numb
     contentSelectors: options.contentSelectors,
     backendPolicy: options.backendPolicy,
     sessionProfile: options.sessionProfile,
-    playbookPolicy: options.playbookPolicy ?? "auto"
+    playbookPolicy: options.playbookPolicy ?? "auto",
   });
 }

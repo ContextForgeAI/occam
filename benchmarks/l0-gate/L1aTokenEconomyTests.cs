@@ -9,6 +9,7 @@ internal static class L1aTokenEconomyTests
     public static void Run(Action<string, bool> assert)
     {
         RunTokenBudget(assert);
+        TokenCutAcceptanceTests.Run(assert);
         SectionIndexUnitTests.Run(assert);
         FocusedInstructionUnitTests.Run(assert);
         SemanticMaterializationUnitTests.Run(assert);
@@ -350,7 +351,22 @@ internal static class L1aTokenEconomyTests
 
         var sandwichMd = new string('x', 400) + " [link](https://example.org/" + new string('a', 335) + ") end";
         var sandwichOut = TokenBudget.TruncateSandwichSafe(sandwichMd, 128, "\n\n…\n\n", 0.55, 0.40);
-        assert("A06 sandwich stays within 128", TokenEstimator.Estimate(sandwichOut) <= 128);
+        assert("A06 sandwich stays within 128", TokenEstimator.Estimate(sandwichOut.Text) <= 128);
+
+        var fallbackText = new string('x', 240) + " [link](https://example.org/" + new string('a', 400) + ") " + new string('y', 240);
+        var fallback = TokenBudget.Apply(fallbackText, 128, "zzznomatchquery");
+        var omittedFallback = OmittedManifestBuilder.Build(
+            fallbackText,
+            fallback.Text,
+            fallback.Truncated,
+            fallback.Strategy,
+            TokenEstimator.Estimate(fallbackText),
+            TokenEstimator.Estimate(fallback.Text));
+        assert("A06 sandwich falls back to head_safe on a tight unmatched budget", fallback.Truncated && fallback.Strategy == "head_safe");
+        assert("A06 sandwich fallback text matches TruncateHeadSafe", fallback.Text == TokenBudget.TruncateHeadSafe(fallbackText, 128));
+        assert("A06 sandwich fallback stays within 128", TokenEstimator.Estimate(fallback.Text) <= 128);
+        assert("A06 sandwich fallback omitted region is tail", omittedFallback?.Regions.Contains("tail") == true);
+        assert("A06 sandwich fallback omitted reason is head_safe", omittedFallback?.Reason == "head_safe");
 
         var before = "## Run\n```sh\n## comment\n```\n";
         var after = "## Run\n";

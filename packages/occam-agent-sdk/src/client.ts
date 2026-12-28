@@ -28,6 +28,7 @@ export type {
 };
 
 type BackendPolicy = "http" | "browser" | "http_then_browser";
+type ProfileId = "reader" | "researcher" | "full";
 
 function supportedBackend(value: string | undefined, fallback: BackendPolicy): BackendPolicy {
   return value === "http" || value === "browser" || value === "http_then_browser"
@@ -35,8 +36,41 @@ function supportedBackend(value: string | undefined, fallback: BackendPolicy): B
     : fallback;
 }
 
+function stageError(result: { ok?: boolean; failure?: { code?: string; message?: string }; failureCode?: string; message?: string } | null | undefined): string | undefined {
+  if (!result || result.ok) return undefined;
+  return result.failure?.message || result.failure?.code || result.message || result.failureCode;
+}
+
 // Extended client with helper methods
 export class OccamAgentClient extends BaseClient {
+  async ensureTools(required: string[], profile: ProfileId): Promise<void> {
+    const listed = await this.listTools();
+    const names = new Set((listed.tools ?? []).map((tool) => tool.name));
+    const missing = required.filter((name) => !names.has(name));
+    if (missing.length === 0) return;
+
+    if (!names.has("occam_client_capabilities")) {
+      throw new Error(`MCP tool unavailable: ${missing.join(", ")}`);
+    }
+
+    const caps = await this.callTool<{
+      ok?: boolean;
+      profileLocked?: boolean;
+      activeProfile?: string;
+      note?: string;
+    }>("occam_client_capabilities", { profile });
+
+    const relisted = await this.listTools();
+    const after = new Set((relisted.tools ?? []).map((tool) => tool.name));
+    const stillMissing = required.filter((name) => !after.has(name));
+    if (stillMissing.length === 0) return;
+
+    const lock = caps?.profileLocked
+      ? ` OCCAM_PROFILE_LOCK is set; active profile stays '${caps.activeProfile ?? "unknown"}'.`
+      : "";
+    throw new Error(`MCP tool unavailable: ${stillMissing.join(", ")}.${lock}`);
+  }
+
   // Recipe A: Probe → Transcode
   async probeAndTranscode(url: string, options: {
     backend_policy?: "http" | "browser" | "http_then_browser";
@@ -47,10 +81,15 @@ export class OccamAgentClient extends BaseClient {
     session_profile?: string;
     playbook_policy?: "off" | "auto";
   } = {}) {
-    const probe = await this.probe({ url, timeout_ms: 10000 });
+    await this.ensureTools(["occam_probe", "occam_transcode"], "researcher");
+    const probe = await this.probe({
+      url,
+      timeout_ms: 10000,
+      session_profile: options.session_profile,
+    });
     
     if (!probe.ok) {
-      return { ok: false as const, probe, transcode: null };
+      return { ok: false as const, probe, transcode: null, error: stageError(probe) };
     }
     
     const requested = options.backend_policy;
@@ -71,7 +110,12 @@ export class OccamAgentClient extends BaseClient {
       playbook_policy: options.playbook_policy || "auto"
     });
     
-    return { ok: true as const, probe, transcode };
+    return {
+      ok: Boolean(transcode.ok),
+      probe,
+      transcode,
+      error: stageError(transcode),
+    };
   }
 
   // Recipe B: Map → Digest
@@ -84,6 +128,7 @@ export class OccamAgentClient extends BaseClient {
     backend_policy?: "http" | "browser" | "http_then_browser";
     session_profile?: string;
   } = {}) {
+    await this.ensureTools(["occam_map", "occam_digest"], "reader");
     const mapResult = await this.map({
       url,
       source: options.source || "sitemap",
@@ -95,7 +140,7 @@ export class OccamAgentClient extends BaseClient {
     });
     
     if (!mapResult.ok || !mapResult.links?.length) {
-      return { ok: false as const, map: mapResult, digest: null };
+      return { ok: false as const, map: mapResult, digest: null, error: stageError(mapResult) };
     }
     
     // Pick top N links
@@ -114,7 +159,12 @@ export class OccamAgentClient extends BaseClient {
       session_profile: options.session_profile
     });
     
-    return { ok: true as const, map: mapResult, digest };
+    return {
+      ok: Boolean(digest.ok),
+      map: mapResult,
+      digest,
+      error: stageError(digest),
+    };
   }
 
   // Recipe D: Resolve → Extract Knowledge
@@ -122,6 +172,7 @@ export class OccamAgentClient extends BaseClient {
     backend_policy?: "http" | "browser" | "http_then_browser";
     session_profile?: string;
   } = {}) {
+    await this.ensureTools(["occam_playbook_resolve", "occam_extract_knowledge"], "full");
     const resolve = await this.playbookResolve({
       url,
       schema_version: "1.0",
@@ -130,7 +181,7 @@ export class OccamAgentClient extends BaseClient {
     });
     
     if (!resolve.ok || !resolve.knowledgeSchema) {
-      return { ok: false as const, resolve, extract: null };
+      return { ok: false as const, resolve, extract: null, error: stageError(resolve) };
     }
     
     const extract = await this.extractKnowledge({
@@ -140,7 +191,12 @@ export class OccamAgentClient extends BaseClient {
       session_profile: options.session_profile
     });
     
-    return { ok: true as const, resolve, extract };
+    return {
+      ok: Boolean(extract.ok),
+      resolve,
+      extract,
+      error: stageError(extract),
+    };
   }
 
   // Recipe E: Heal → Save (interactive)
@@ -150,6 +206,7 @@ export class OccamAgentClient extends BaseClient {
     verify?: boolean;
     lessonNote?: string;
   } = {}) {
+    await this.ensureTools(["occam_playbook_heal", "occam_playbook_save"], "full");
     const heal = await this.playbookHeal({
       url,
       failure_reason: failureReason,
@@ -158,7 +215,7 @@ export class OccamAgentClient extends BaseClient {
     });
     
     if (!heal.ok || !options.playbookJson) {
-      return { ok: false as const, heal, save: null };
+      return { ok: false as const, heal, save: null, error: stageError(heal) };
     }
     
     const save = await this.playbookSave({
@@ -169,7 +226,12 @@ export class OccamAgentClient extends BaseClient {
       failure_reason: failureReason
     });
     
-    return { ok: true as const, heal, save };
+    return {
+      ok: Boolean(save.ok),
+      heal,
+      save,
+      error: stageError(save),
+    };
   }
 }
 
