@@ -37,7 +37,7 @@ HTTP daemon recycle: RSS default 768 MB (non-numeric or below 32 falls back to 5
 
 Default markdown keeps a large data table when Readability drops it. A `wikitable`, or a table with at least 8 rows and 3 columns, is restored into the markdown. Navigation tables stay out. `json_tables` remains a separate structured opt-in.
 
-`fit_markdown` keeps the parent headings of a retained section. A later `max_tokens` focus window keeps those parent headings with the selected section. If another heading covers more of the focus terms, a general definitional introduction does not outrank that heading.
+`fit_markdown` keeps the parent headings of a retained section. A later `max_tokens` focus window keeps those parent headings with the selected section. If another heading covers more of the focus terms, a general definitional introduction does not outrank that heading. Focus ranking keeps technical tokens such as `C++`, `C#`, `.NET`, and `HTTP/2`, and a term matches as a whole token, so `API` does not select `Capital` and a short term does not select a longer word that merely contains it. A prefix match is used only for terms of four or more characters, and it does not count as full heading coverage. The ranker reads the whole section body, not only its opening window. Headings inside fenced code blocks are not sections. An explicit `{#id}` is reserved before automatic anchors are assigned. Internal focus confidence follows the match tier: exact heading, whole-token coverage, or a weaker body/prefix hit. It is not a measured probability.
 
 Links-mode `occam_crawl` transcodes discovered pages in parallel: up to 4 HTTP pages at once, or the browser pool cap. `OCCAM_CRAWL_PARALLEL=0` restores one-at-a-time fetches. Pagination crawl stays serial.
 

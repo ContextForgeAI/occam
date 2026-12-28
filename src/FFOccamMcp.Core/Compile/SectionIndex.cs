@@ -63,27 +63,19 @@ public sealed class SectionIndex
         }
 
         var headings = new List<(int Start, int ContentStart, int Level, string Heading, string? ExplicitAnchor)>();
-        var lineStart = 0;
-        while (lineStart < markdown.Length)
+        foreach (var headingLine in MarkdownStructure.FindHeadings(markdown))
         {
-            var newline = markdown.IndexOf('\n', lineStart);
-            var lineEnd = newline < 0 ? markdown.Length : newline;
-            var line = markdown.AsSpan(lineStart, lineEnd - lineStart).TrimEnd('\r').ToString();
-            var match = HeadingPattern.Match(line);
-            if (match.Success)
+            var match = HeadingPattern.Match(headingLine.Line.TrimStart());
+            if (!match.Success)
             {
-                var rawHeading = match.Groups[2].Value.Trim();
-                var anchorMatch = ExplicitAnchorPattern.Match(rawHeading);
-                var explicitAnchor = anchorMatch.Success ? NormalizeIdentity(anchorMatch.Groups[1].Value) : null;
-                var heading = anchorMatch.Success ? rawHeading[..anchorMatch.Index].TrimEnd() : rawHeading;
-                headings.Add((lineStart, newline < 0 ? lineEnd : newline + 1, match.Groups[1].Length, heading, explicitAnchor));
+                continue;
             }
 
-            if (newline < 0)
-            {
-                break;
-            }
-            lineStart = newline + 1;
+            var rawHeading = match.Groups[2].Value.Trim();
+            var anchorMatch = ExplicitAnchorPattern.Match(rawHeading);
+            var explicitAnchor = anchorMatch.Success ? NormalizeIdentity(anchorMatch.Groups[1].Value) : null;
+            var heading = anchorMatch.Success ? rawHeading[..anchorMatch.Index].TrimEnd() : rawHeading;
+            headings.Add((headingLine.Start, headingLine.ContentStart, match.Groups[1].Length, heading, explicitAnchor));
         }
 
         if (headings.Count == 0)
@@ -94,7 +86,16 @@ public sealed class SectionIndex
         }
 
         var entries = new List<SectionEntry>(headings.Count + 1);
-        var anchorCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var reservedAnchors = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var heading in headings)
+        {
+            if (!string.IsNullOrEmpty(heading.ExplicitAnchor))
+            {
+                reservedAnchors.Add(heading.ExplicitAnchor);
+            }
+        }
+
+        var usedAnchors = new HashSet<string>(StringComparer.Ordinal);
         if (headings[0].Start > 0)
         {
             var preamble = markdown[..headings[0].Start].Trim();
@@ -116,9 +117,8 @@ public sealed class SectionIndex
             {
                 baseAnchor = $"section-{i + 1}";
             }
-            anchorCounts.TryGetValue(baseAnchor, out var prior);
-            anchorCounts[baseAnchor] = prior + 1;
-            var synthetic = prior == 0 ? baseAnchor : $"{baseAnchor}-{prior + 1}";
+
+            var synthetic = AllocateAnchor(baseAnchor, reservedAnchors, usedAnchors, heading.ExplicitAnchor is not null);
             var anchors = heading.ExplicitAnchor is null || heading.ExplicitAnchor == synthetic
                 ? new[] { synthetic }
                 : new[] { heading.ExplicitAnchor, synthetic };
@@ -188,9 +188,10 @@ public sealed class SectionIndex
     {
         var builder = new StringBuilder(value.Length);
         var separating = false;
-        foreach (var c in value.Normalize(NormalizationForm.FormKC).ToLowerInvariant())
+        var source = Utf16Boundary.DropUnpairedSurrogates(value);
+        foreach (var c in source.Normalize(NormalizationForm.FormKC).ToLowerInvariant())
         {
-            if (char.IsLetterOrDigit(c) || c is '_' or '-' or '.')
+            if (IsTechTokenChar(c))
             {
                 if (separating && builder.Length > 0)
                 {
@@ -205,6 +206,59 @@ public sealed class SectionIndex
             }
         }
         return builder.ToString().Trim();
+    }
+
+    internal static string[] Tokenize(string value)
+    {
+        var normalized = NormalizeText(value);
+        if (normalized.Length == 0)
+        {
+            return [];
+        }
+
+        return normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(HasLetterOrDigit)
+            .ToArray();
+    }
+
+    private static bool IsTechTokenChar(char c) =>
+        char.IsLetterOrDigit(c) || c is '_' or '-' or '.' or '+' or '#' or '/';
+
+    private static bool HasLetterOrDigit(string token)
+    {
+        foreach (var c in token)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string AllocateAnchor(
+        string baseAnchor,
+        HashSet<string> reservedAnchors,
+        HashSet<string> usedAnchors,
+        bool explicitAnchor)
+    {
+        if (explicitAnchor && usedAnchors.Add(baseAnchor))
+        {
+            return baseAnchor;
+        }
+
+        var candidate = baseAnchor;
+        var suffix = 2;
+        while (usedAnchors.Contains(candidate)
+            || (!explicitAnchor && reservedAnchors.Contains(candidate)))
+        {
+            candidate = $"{baseAnchor}-{suffix}";
+            suffix++;
+        }
+
+        usedAnchors.Add(candidate);
+        return candidate;
     }
 
     private static string Slugify(string heading)
@@ -224,15 +278,14 @@ public static partial class SectionRanker
             : SectionIndex.NormalizeIdentity(focusFragment);
         var query = string.IsNullOrWhiteSpace(focusQuery) ? fragment : focusQuery.Trim();
         var normalizedQuery = SectionIndex.NormalizeText(query ?? string.Empty);
-        var terms = TechnicalTokenPattern().Matches(query ?? string.Empty)
-            .Select(match => match.Value.ToLowerInvariant())
+        var terms = SectionIndex.Tokenize(query ?? string.Empty)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         var traces = new List<SectionScoreTrace>(index.Sections.Count);
         var maxHeadingHits = 0;
         foreach (var section in index.Sections)
         {
-            var hits = terms.Count(term => ContainsTerm(section.NormalizedHeading, term));
+            var hits = terms.Count(term => ContainsTerm(section.NormalizedHeading, term) || ContainsPrefix(section.NormalizedHeading, term));
             if (hits > maxHeadingHits)
             {
                 maxHeadingHits = hits;
@@ -261,10 +314,11 @@ public static partial class SectionRanker
             }
 
             var headingHits = terms.Count(term => ContainsTerm(section.NormalizedHeading, term));
-            if (headingHits > 0)
+            var headingPrefixes = terms.Count(term => !ContainsTerm(section.NormalizedHeading, term) && ContainsPrefix(section.NormalizedHeading, term));
+            if (headingHits > 0 || headingPrefixes > 0)
             {
-                score += headingHits * 350;
-                reasons.Add($"heading_terms:{headingHits}/{terms.Length}");
+                score += headingHits * 350 + headingPrefixes * 180;
+                reasons.Add($"heading_terms:{headingHits + headingPrefixes}/{terms.Length}");
                 if (headingHits == terms.Length)
                 {
                     score += 700;
@@ -272,26 +326,25 @@ public static partial class SectionRanker
                 }
             }
 
-            var bodyProbe = section.Body.Length <= 2_048 ? section.Body : section.Body[..2_048];
-            var normalizedBody = SectionIndex.NormalizeText(bodyProbe);
-            var bodyHits = terms.Count(term => ContainsTerm(normalizedBody, term));
+            var normalizedBody = SectionIndex.NormalizeText(section.Body);
+            var bodyHits = terms.Count(term => ContainsTerm(normalizedBody, term) || ContainsPrefix(normalizedBody, term));
             if (bodyHits > 0)
             {
                 score += bodyHits * 45;
                 reasons.Add($"nearby_body_terms:{bodyHits}/{terms.Length}");
             }
-            if (normalizedQuery.Length > 0 && normalizedBody.Contains(normalizedQuery, StringComparison.Ordinal))
+            if (normalizedQuery.Length > 0 && ContainsPhrase(normalizedBody, normalizedQuery))
             {
                 score += 160;
                 reasons.Add("nearby_phrase");
             }
-            if (HasDefinitionalAnswer(bodyProbe, terms))
+            if (HasDefinitionalAnswer(section.Body, terms))
             {
                 // Prefer a specific definitional leaf without allowing repeated-term prose to
                 // overtake a heading that covers the complete query.
                 // A level-1 introduction must not outrank a heading that covers more query terms.
                 // Nested definitional leaves keep the bonus even when a parent heading is broader.
-                if (headingHits >= maxHeadingHits || section.Level > 1)
+                if (headingHits + headingPrefixes >= maxHeadingHits || section.Level > 1)
                 {
                     score += 900 + Math.Min(300, section.Level * 50);
                     reasons.Add("definitional_answer");
@@ -323,13 +376,15 @@ public static partial class SectionRanker
         }
         var winner = index.Sections.First(section => section.Ordinal == winnerTrace.Ordinal);
         var resolved = fragment is not null && winner.AnchorIds.Contains(fragment, StringComparer.Ordinal);
-        var strong = resolved
+        var exact = resolved
             || winnerTrace.Reasons.Contains("exact_anchor", StringComparer.Ordinal)
-            || winnerTrace.Reasons.Contains("exact_heading", StringComparer.Ordinal)
-            || winnerTrace.Reasons.Contains("heading_coverage", StringComparer.Ordinal);
+            || winnerTrace.Reasons.Contains("exact_heading", StringComparer.Ordinal);
+        var covered = winnerTrace.Reasons.Contains("heading_coverage", StringComparer.Ordinal);
+        var strong = exact || covered;
+        var confidence = exact ? 0.97 : covered ? 0.88 : 0.60;
         return new FocusSelection(
             strong ? FocusMatchStatus.Hit : FocusMatchStatus.Weak,
-            strong ? 0.95 : 0.55,
+            confidence,
             winner,
             resolved ? fragment : winner.AnchorIds.FirstOrDefault(),
             ranked,
@@ -338,15 +393,80 @@ public static partial class SectionRanker
 
     private static bool ContainsTerm(string normalizedText, string term)
     {
-        if (normalizedText.Contains(term, StringComparison.Ordinal))
+        foreach (var token in SectionIndex.Tokenize(normalizedText))
+        {
+            if (TokensMatch(token, term))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsPrefix(string normalizedText, string term)
+    {
+        // Prefix is a weaker fallback and stays off for short tokens such as API.
+        if (term.Length < 4)
+        {
+            return false;
+        }
+
+        foreach (var token in SectionIndex.Tokenize(normalizedText))
+        {
+            if (token.Length > term.Length && token.StartsWith(term, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsPhrase(string normalizedText, string normalizedQuery)
+    {
+        var haystack = SectionIndex.Tokenize(normalizedText);
+        var needle = SectionIndex.Tokenize(normalizedQuery);
+        if (needle.Length == 0 || haystack.Length < needle.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i <= haystack.Length - needle.Length; i++)
+        {
+            var matched = true;
+            for (var j = 0; j < needle.Length; j++)
+            {
+                if (!TokensMatch(haystack[i + j], needle[j]))
+                {
+                    matched = false;
+                    break;
+                }
+            }
+
+            if (matched)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TokensMatch(string token, string term)
+    {
+        if (token.Equals(term, StringComparison.Ordinal))
         {
             return true;
         }
 
-        // Keep deterministic English plural tolerance aligned with the legacy focus matcher.
-        return term.Length > 4 && term.EndsWith('s')
-            && normalizedText.Contains(term[..^1], StringComparison.Ordinal);
+        // Keep deterministic English plural tolerance, but only on a whole token.
+        return PluralStem(token) is { } tokenStem && tokenStem.Equals(term, StringComparison.Ordinal)
+            || PluralStem(term) is { } termStem && termStem.Equals(token, StringComparison.Ordinal);
     }
+
+    private static string? PluralStem(string value) =>
+        value.Length > 4 && value.EndsWith('s') ? value[..^1] : null;
 
     private static bool HasDefinitionalAnswer(string body, IReadOnlyList<string> terms)
     {
@@ -370,7 +490,4 @@ public static partial class SectionRanker
 
         return false;
     }
-
-    [GeneratedRegex(@"[\p{L}\p{N}]+(?:[._-][\p{L}\p{N}]+)*", RegexOptions.CultureInvariant)]
-    private static partial Regex TechnicalTokenPattern();
 }

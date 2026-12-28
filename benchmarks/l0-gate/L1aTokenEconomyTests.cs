@@ -309,6 +309,75 @@ internal static class L1aTokenEconomyTests
         assert("l1a sandwich strategy on no-focus-match", sandwichStrategy == "sandwich");
         assert("l1a sandwich truncates", sandwichTruncated);
         assert("l1a sandwich within budget", TokenEstimator.Estimate(sandwich) <= 100);
+
+        AssertAuditStringCuts(assert);
+    }
+
+    // A04–A05: token cuts must keep UTF-16 pairs intact and must not throw on a leading parenthesis.
+    private static void AssertAuditStringCuts(Action<string, bool> assert)
+    {
+        var emojiText = new string('x', 466) + "😀" + new string('y', 500);
+        string? emojiCut = null;
+        Exception? emojiError = null;
+        try
+        {
+            (emojiCut, _, _) = TokenBudget.Apply(emojiText, 128);
+        }
+        catch (Exception ex)
+        {
+            emojiError = ex;
+        }
+
+        assert("A04 emoji cut does not throw", emojiError is null && emojiCut is not null);
+        assert("A04 emoji cut stays well-formed UTF-16", emojiCut is not null && IsWellFormedUtf16(emojiCut));
+        assert(
+            "A04 emoji cut survives UTF-8 round trip",
+            emojiCut is not null
+            && emojiCut == System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(emojiCut)));
+
+        var parenText = "(пример) " + new string('z', 800);
+        Exception? parenError = null;
+        try
+        {
+            _ = TokenBudget.Apply(parenText, 64);
+        }
+        catch (Exception ex)
+        {
+            parenError = ex;
+        }
+
+        assert("A05 leading parenthesis cut does not throw", parenError is null);
+
+        var sandwichMd = new string('x', 400) + " [link](https://example.org/" + new string('a', 335) + ") end";
+        var sandwichOut = TokenBudget.TruncateSandwichSafe(sandwichMd, 128, "\n\n…\n\n", 0.55, 0.40);
+        assert("A06 sandwich stays within 128", TokenEstimator.Estimate(sandwichOut) <= 128);
+
+        var before = "## Run\n```sh\n## comment\n```\n";
+        var after = "## Run\n";
+        var omitted = OmittedManifestBuilder.Build(before, after, true, "head_safe", 20, 5);
+        assert("A09 fenced heading is not an omitted section", omitted?.SectionsOmitted is null);
+    }
+
+    private static bool IsWellFormedUtf16(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i]))
+            {
+                if (i + 1 >= text.Length || !char.IsLowSurrogate(text[i + 1]))
+                {
+                    return false;
+                }
+
+                i++;
+            }
+            else if (char.IsLowSurrogate(text[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void RunFitMarkdown(Action<string, bool> assert)

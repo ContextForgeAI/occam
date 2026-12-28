@@ -23,14 +23,19 @@ public static partial class FocusMatcher
             return false;
         }
 
-        var lower = text.ToLowerInvariant();
-        var queryLower = focusQuery.Trim().ToLowerInvariant();
-        if (queryLower.Length >= 4 && lower.Contains(queryLower, StringComparison.Ordinal))
+        var haystack = SectionIndex.Tokenize(text);
+        var needle = SectionIndex.Tokenize(focusQuery);
+        if (needle.Length == 0 || haystack.Length == 0)
+        {
+            return false;
+        }
+
+        if (ContainsTokenPhrase(haystack, needle))
         {
             return true;
         }
 
-        return Tokenize(focusQuery).Any(term => term.Length >= 4 && lower.Contains(term, StringComparison.Ordinal));
+        return needle.Any(term => haystack.Any(token => FocusTokensMatch(token, term)));
     }
 
     /// <summary>Match focus against visible anchor/label text — strips markdown links and heading marks.</summary>
@@ -288,6 +293,56 @@ public static partial class FocusMatcher
         var stripped = MarkdownLinkRegex().Replace(text, "$1");
         stripped = HeadingMarkRegex().Replace(stripped, string.Empty);
         return stripped.Trim();
+    }
+
+    private static bool ContainsTokenPhrase(string[] haystack, string[] needle)
+    {
+        if (haystack.Length < needle.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i <= haystack.Length - needle.Length; i++)
+        {
+            var matched = true;
+            for (var j = 0; j < needle.Length; j++)
+            {
+                if (!FocusTokensMatch(haystack[i + j], needle[j]))
+                {
+                    matched = false;
+                    break;
+                }
+            }
+
+            if (matched)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool FocusTokensMatch(string token, string term)
+    {
+        if (token.Equals(term, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (term.Length > 4 && term.EndsWith('s') && token.Equals(term[..^1], StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (token.Length > 4 && token.EndsWith('s') && term.Equals(token[..^1], StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return term.Length >= 4
+            && token.Length > term.Length
+            && token.StartsWith(term, StringComparison.Ordinal);
     }
 
     internal static List<string> Tokenize(string text) =>

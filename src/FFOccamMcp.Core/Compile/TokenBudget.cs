@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
+
 namespace OccamMcp.Core.Compile;
 
-public static class TokenBudget
+public static partial class TokenBudget
 {
     private const string SandwichMarker = "\n\n…\n\n";
 
@@ -680,8 +682,29 @@ public static class TokenBudget
         }
 
         var tailText = text[tailStart..].TrimStart('\n');
-        return headText.TrimEnd() + snipMarker + tailText;
+        var sandwich = headText.TrimEnd() + snipMarker + tailText;
+        if (TokenEstimator.Estimate(sandwich) <= maxTokens)
+        {
+            return sandwich;
+        }
+
+        // A link-boundary shift can keep a long URL past the budget. Drop those links and mark the hole.
+        var withoutLinks = DropMarkdownLinks(sandwich);
+        if (TokenEstimator.Estimate(withoutLinks) <= maxTokens)
+        {
+            return withoutLinks;
+        }
+
+        return TruncateHeadSafe(text, maxTokens);
     }
+
+    private static string DropMarkdownLinks(string text)
+    {
+        return MarkdownLinkDropPattern().Replace(text, "$1 <!-- SNIP: link omitted -->");
+    }
+
+    [GeneratedRegex(@"\[([^\]]+)\]\([^)]+\)", RegexOptions.CultureInvariant)]
+    private static partial Regex MarkdownLinkDropPattern();
 
     private static int FindSafeCutIndex(string text, int preferredIndex, bool fromStart)
     {
@@ -711,7 +734,19 @@ public static class TokenBudget
         cut = AdjustForWordBoundary(text, cut);
         cut = AdjustForMarkdownLink(text, cut);
         cut = AdjustForUrlParenthesis(text, cut);
-        return Math.Clamp(cut, 1, text.Length);
+        cut = Math.Clamp(cut, 1, text.Length);
+        if (fromStart)
+        {
+            var prefix = Utf16Boundary.PrefixLength(text, cut);
+            if (prefix > 0)
+            {
+                return prefix;
+            }
+
+            return text.Length >= 2 && char.IsSurrogatePair(text, 0) ? 2 : Math.Min(1, text.Length);
+        }
+
+        return Utf16Boundary.SuffixStart(text, cut);
     }
 
     private static int AdjustForUrlParenthesis(string text, int cut)
@@ -722,27 +757,29 @@ public static class TokenBudget
         }
 
         var scanStart = Math.Max(0, cut - 240);
-        for (var open = text.LastIndexOf('(', cut - 1); open >= scanStart; open = text.LastIndexOf('(', open - 1))
+        var open = text.LastIndexOf('(', cut - 1);
+        while (open >= scanStart)
         {
-            if (open + 1 >= text.Length)
+            if (open + 1 < text.Length)
             {
-                continue;
+                var slice = text.AsSpan(open + 1, Math.Min(8, text.Length - open - 1));
+                if (slice.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                    || slice.StartsWith("/en", StringComparison.OrdinalIgnoreCase))
+                {
+                    var close = text.IndexOf(')', open + 1);
+                    if (close >= 0 && cut > open && cut < close)
+                    {
+                        return open;
+                    }
+                }
             }
 
-            var slice = text.AsSpan(open + 1, Math.Min(8, text.Length - open - 1));
-            if (!slice.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-                && !slice.StartsWith("/en", StringComparison.OrdinalIgnoreCase))
+            if (open == 0)
             {
-                continue;
+                break;
             }
 
-            var close = text.IndexOf(')', open + 1);
-            if (close < 0 || cut <= open || cut >= close)
-            {
-                continue;
-            }
-
-            return open;
+            open = text.LastIndexOf('(', open - 1);
         }
 
         return cut;

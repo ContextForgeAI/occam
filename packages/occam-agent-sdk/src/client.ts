@@ -53,10 +53,13 @@ export class OccamAgentClient extends BaseClient {
       return { ok: false as const, probe, transcode: null };
     }
     
+    const requested = options.backend_policy;
     const backend =
-      probe.recommendation.backend === "none"
-        ? options.backend_policy || "http_then_browser"
-        : probe.recommendation.backend;
+      requested === "http" || requested === "browser"
+        ? requested
+        : probe.recommendation.backend === "none"
+          ? requested || "http_then_browser"
+          : probe.recommendation.backend;
     const transcode = await this.transcode({
       url,
       backend_policy: backend,

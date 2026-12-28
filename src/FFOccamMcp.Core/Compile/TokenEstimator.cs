@@ -77,7 +77,7 @@ public static class TokenEstimator
             cost += CharCost(text[i]);
             if (cost > maxTokens)
             {
-                return i;
+                return Utf16Boundary.PrefixLength(text, i);
             }
         }
 
@@ -98,7 +98,8 @@ public static class TokenEstimator
             cost += CharCost(text[i]);
             if (cost > maxTokens)
             {
-                return text.Length - 1 - i;
+                var start = Utf16Boundary.SuffixStart(text, i + 1);
+                return text.Length - start;
             }
         }
 

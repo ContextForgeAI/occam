@@ -19,7 +19,24 @@ export interface TranscodeResult {
   backend?: string;
   tokensEstimated?: number;
   truncated?: boolean;
-  truncationStrategy?: "head_safe" | "sandwich" | null;
+  truncationStrategy?: "head_safe" | "sandwich" | "focus_window" | "focus_filtered" | "focus_filtered_and_budget" | null;
+  omitted?: {
+    reason: string;
+    tokensDropped: number;
+    regions: string[];
+    sections?: number;
+  } | null;
+  compile?: {
+    tokensEstimated?: number;
+    truncated?: boolean;
+    truncationStrategy?: string | null;
+    omitted?: {
+      reason: string;
+      tokensDropped: number;
+      regions: string[];
+      sections?: number;
+    } | null;
+  } | null;
   mediaRefs?: Array<{
     url: string;
     kind: string;
@@ -113,10 +130,11 @@ export async function transcodeForContext(url: string, contextWindowTokens: numb
   return transcode({
     url,
     maxTokens,
-    fitMarkdown: true,
+    fitMarkdown: options.fitMarkdown ?? true,
     focusQuery: options.focusQuery,
+    contentSelectors: options.contentSelectors,
     backendPolicy: options.backendPolicy,
     sessionProfile: options.sessionProfile,
-    playbookPolicy: "auto"
+    playbookPolicy: options.playbookPolicy ?? "auto"
   });
 }

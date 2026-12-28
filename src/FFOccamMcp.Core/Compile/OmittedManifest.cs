@@ -52,8 +52,8 @@ public static class OmittedManifestBuilder
             _ => "tail",
         };
 
-        var sectionsBefore = CountSections(preBudgetText);
-        var sectionsAfter = CountSections(finalText);
+        var sectionsBefore = MarkdownStructure.CountHeadings(preBudgetText);
+        var sectionsAfter = MarkdownStructure.CountHeadings(finalText);
         var sectionsOmitted = sectionsBefore - sectionsAfter;
 
         var dropped = Math.Max(0, tokensBefore - tokensAfter);
@@ -64,25 +64,4 @@ public static class OmittedManifestBuilder
             sectionsOmitted > 0 ? sectionsOmitted : null);
     }
 
-    // Counts top-level markdown section headings (## / ###), matching how the budgeter splits
-    // sections. A cheap, marker-independent proxy for "how many sections disappeared".
-    private static int CountSections(string text)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return 0;
-        }
-
-        var count = 0;
-        foreach (var line in text.Split('\n'))
-        {
-            if (line.StartsWith("## ", StringComparison.Ordinal)
-                || line.StartsWith("### ", StringComparison.Ordinal))
-            {
-                count++;
-            }
-        }
-
-        return count;
-    }
 }

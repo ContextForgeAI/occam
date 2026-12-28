@@ -8,6 +8,15 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ## [Unreleased]
 
+### Fixed
+
+- **Markdown structure:** headings inside fenced code blocks are ignored, explicit `{#id}` anchors are reserved before automatic slugs, and omitted-section counts use that same H1–H6 scan.
+- **Sandwich budget:** after a Markdown-link boundary shift, a sandwich cut that still exceeds `max_tokens` drops the overflowing links and marks the hole.
+- **Focus matcher:** `fit_markdown` uses the same whole-token rules as section ranking, including short terms such as `API`. Internal focus confidence follows the match tier and is not a probability.
+- **Agent SDK:** `transcodeForContext` keeps explicit `fitMarkdown`, `playbookPolicy`, and `contentSelectors`. `probeAndTranscode` keeps an explicit `http` or `browser` policy. `TranscodeResult` includes `focus_window` and `omitted`.
+- **Focus rank:** section matching keeps `+`, `#`, and `/` inside tokens such as `C++`, `C#`, and `HTTP/2`, and a query term matches only as a whole token. `C++` no longer selects a `C` heading, and `API` no longer selects `Capital`. Ranking also reads the whole section body, so a term past the old 2048-character window is not reported as `source_missing`.
+- **Token cuts:** a `max_tokens` cut no longer splits a UTF-16 surrogate pair, and a leading `(` no longer throws while the cutter walks back for a URL parenthesis. Section ranking also drops unpaired UTF-16 halves before normalization, so a broken surrogate cannot abort the read.
+
 ## [1.4.3] — 2026-12-26
 
 ### Fixed
