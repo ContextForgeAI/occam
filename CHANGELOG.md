@@ -16,6 +16,9 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 - **Agent SDK:** `transcodeForContext` keeps explicit `fitMarkdown`, `playbookPolicy`, and `contentSelectors`. `probeAndTranscode` keeps an explicit `http` or `browser` policy. `TranscodeResult` includes `focus_window` and `omitted`.
 - **Focus rank:** section matching keeps `+`, `#`, and `/` inside tokens such as `C++`, `C#`, and `HTTP/2`, and a query term matches only as a whole token. `C++` no longer selects a `C` heading, and `API` no longer selects `Capital`. Ranking also reads the whole section body, so a term past the old 2048-character window is not reported as `source_missing`.
 - **Token cuts:** a `max_tokens` cut no longer splits a UTF-16 surrogate pair, and a leading `(` no longer throws while the cutter walks back for a URL parenthesis. Section ranking also drops unpaired UTF-16 halves before normalization, so a broken surrogate cannot abort the read.
+- **Search relevance:** the URL scheme is not query evidence, so an `https://` hit no longer matches the token `HTTPS`. Dictionary and thesaurus pages are dropped unless the query asks for a definition. A dictionary-heavy head no longer discards a later page that already covers the query. A hit that matches only a superlative such as `highest` is dropped when the query names another subject. Search asks the provider for extra hits so that filter does not shrink the caller's result window.
+- **Reader next steps:** default-profile search and server instructions tell the agent to pass the result URL to `occam`, or a handle/url to `occam_digest`. `occam` still does not accept search handles. Failure retries on a surface without `occam_transcode` name `occam`.
+- **HTTP 403 on `occam`:** after an HTTP 403 the cascade browser retry is capped at 8 seconds, and a failed retry stays `http_403`.
 
 ## [1.4.3] — 2026-12-26
 

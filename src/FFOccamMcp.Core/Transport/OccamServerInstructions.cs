@@ -65,7 +65,7 @@ public static class OccamServerInstructions
         PICK THE TOOL (slim reader):
         - Session start → `occam_client_capabilities` once (budget and/or `profile:"researcher"|"full"`).
         - One page → `occam(url)` (cascade). Several URLs → `occam_digest`. Site links → `occam_map`. Site crawl → `occam_crawl` (resume_token; cap 32/call). No URLs → `occam_search`.
-        - Search hits: pass `handle` or `url`; `S1` is latest search only.
+        - Search hits: pass the result URL to `occam`, or a handle/url to `occam_digest`. `occam` does not accept search handles. `S1` is latest search only.
         - Need probe / full transcode knobs / extract_knowledge → `profile:"researcher"` then tools/list.
         """;
 
@@ -87,7 +87,7 @@ public static class OccamServerInstructions
         - Session start → `occam_client_capabilities` once (budget and/or `profile`).
         - One page → `occam` (cascade) or `occam_transcode`. Worth fetching? → `occam_probe`.
         - Several URLs → `occam_digest` (not N× transcode). Site links → `occam_map`. Site crawl → `occam_crawl`. Web search → `occam_search`.
-        - Search hits: pass `handle` or `url`; `S1` is latest search only.
+        - Search hits: pass `handle` or `url` to `occam_transcode` or `occam_digest`. `occam` takes the result URL. `S1` is latest search only.
         - Typed fields (needs playbook) → `occam_extract_knowledge`.
         - Claim retrieval → `occam_claim_check`. Report citations (`status`) → `occam_attest`.
         - Auditable URL set → `occam_dataset_export`. Draft/fix a site recipe → `occam_playbook_heal` → lint → `occam_playbook_save` (only when authoring; never on short_quality successes).

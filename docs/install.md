@@ -12,6 +12,9 @@ The line above is the reader profile (6 tools). The full catalog is 16, and the 
 
 - Node.js 20 or newer, on `PATH`.
 - The `cosign` CLI, when the release manifest declares `signaturePolicy=required-cosign-v1`. The bootstrap then checks the Cosign bundle and fails closed if `cosign` is missing. SHA-256 is always checked. A later check of the host binary can skip Cosign and print a warning. Signature checks do not make page text true.
+  - Windows: `winget install --id Sigstore.Cosign -e`
+  - macOS: `brew install cosign`
+  - Linux: `brew install cosign`, or the binary steps on the [Cosign install page](https://docs.sigstore.dev/cosign/system_config/installation/)
 - No .NET SDK.
 
 Published RIDs are `win-x64`, `linux-x64`, and `osx-arm64`. Other architectures are rejected before download.

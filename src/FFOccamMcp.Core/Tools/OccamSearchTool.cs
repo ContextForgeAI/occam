@@ -14,7 +14,7 @@ public sealed class OccamSearchTool(ISearchService searchService, ProbeService p
     private const int RerankProbeTimeoutMs = 6_000;
     private const int RerankMaxParallel = 5;
 
-    [McpServerTool(Name = "occam_search"), Description("Open-web search → result URLs. Default local SearXNG 127.0.0.1:8888 if JSON answers, else fan-out duckduckgo+mojeek+bing. Full keyless: OCCAM_SEARCH_PROVIDERS=keyless. Singular: OCCAM_SEARCH_PROVIDER=duckduckgo. Optional rerank=true. Empty or off-query SERP is search_error; one retry uses a proper name, hyphenated term, or distinctive query tokens. bravehtml is opt-in keyless HTML; brave needs OCCAM_SEARCH_API_KEY. Pass handle/url to probe/transcode/digest. S1 latest-search only; H… survives. Returns {id, handle, title, url, snippet}.")]
+    [McpServerTool(Name = "occam_search"), Description("Open-web search → result URLs. Default local SearXNG 127.0.0.1:8888 if JSON answers, else fan-out duckduckgo+mojeek+bing. Full keyless: OCCAM_SEARCH_PROVIDERS=keyless. Singular: OCCAM_SEARCH_PROVIDER=duckduckgo. Optional rerank=true. Empty or off-query SERP is search_error; one retry uses a proper name, hyphenated term, or distinctive query tokens. bravehtml is opt-in keyless HTML; brave needs OCCAM_SEARCH_API_KEY. Pass result URL to occam, or handle/url to occam_digest. S1 latest-search only; H… survives. Returns {id, handle, title, url, snippet}.")]
     public async Task<string> Search(
         [Description("Search query.")] string query,
         [Description("Max results to return (1-20). Default 8.")] int max_results = DefaultMaxResults,
@@ -61,13 +61,7 @@ public sealed class OccamSearchTool(ISearchService searchService, ProbeService p
             results[i] = results[i] with { Handle = remembered[i].Handle };
         }
 
-        var suggested = results.Length > 0
-            ? "Pass result.handle or url to occam_transcode (one page) or occam_digest (several). S1 is the latest search only; H… survives later searches until TTL."
-            : "refine query or try another provider";
-        if (rerank && results.Length > 0)
-        {
-            suggested = "Results reranked by extractability — prefer top handle/url for transcode. S1 is latest-search only.";
-        }
+        var suggested = SuggestedNext(results.Length > 0, rerank);
 
         string[]? providersUsed = null;
         if (outcome.ProvidersUsed is { Count: > 0 })
@@ -145,6 +139,31 @@ public sealed class OccamSearchTool(ISearchService searchService, ProbeService p
             .OrderByDescending(s => s.Score)
             .ThenBy(s => s.Rank)
             .Select(s => s.Result)];
+    }
+
+    /// <summary>
+    /// Next-step hint for the active profile. Reader exposes <c>occam</c>, which accepts a URL
+    /// and not a search handle. Handles stay valid on <c>occam_digest</c> and, when exposed,
+    /// on <c>occam_transcode</c>.
+    /// </summary>
+    internal static string SuggestedNext(bool hasResults, bool rerank, string? profile = null)
+    {
+        if (!hasResults)
+        {
+            return "refine query or try another provider";
+        }
+
+        var transcodeOpen = OccamMcp.Core.Transport.OccamToolProfile.IsExposed("occam_transcode", profile);
+        if (rerank)
+        {
+            return transcodeOpen
+                ? "Results reranked by extractability — prefer top handle/url for transcode. S1 is latest-search only."
+                : "Results reranked by extractability — prefer the top URL with occam, or a handle/url with occam_digest. occam does not accept search handles. S1 is latest-search only.";
+        }
+
+        return transcodeOpen
+            ? "Pass result.handle or url to occam_transcode (one page) or occam_digest (several). S1 is the latest search only; H… survives later searches until TTL."
+            : "Pass the result URL to occam (one page) or a handle/url to occam_digest (several). occam does not accept search handles. S1 is the latest search only; H… survives later searches until TTL.";
     }
 
     /// <summary>Latest-search shorthand <c>S1</c>… after ranking. Durable identity is <c>handle</c>.</summary>

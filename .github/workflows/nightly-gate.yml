@@ -19,7 +19,7 @@ env:
 
 jobs:
   full-gate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       OCCAM_HOME: ${{ github.workspace }}

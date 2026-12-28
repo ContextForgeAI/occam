@@ -14,6 +14,9 @@
 
 - **Node.js 20.18.1+** (installer also checks Homebrew locations `/opt/homebrew/bin` and `/usr/local/bin` when `node` is not already on `PATH`). No .NET SDK on the install machine.
 - **Cosign** ([install guide](https://docs.sigstore.dev/cosign/system_config/installation/)) — required when the release manifest declares `signaturePolicy=required-cosign-v1` (published `v1.0.0-rc.3`+). Install Cosign before bootstrap if it is not already on `PATH`. Authenticity ≠ page-content truth.
+  - Windows: `winget install --id Sigstore.Cosign -e`
+  - macOS: `brew install cosign`
+  - Linux: `brew install cosign`, or the binary steps on the Cosign install page.
 
 **Published release:** `1.4.3` (GitHub Release tag `v1.4.3`).
 **Public install default** (unset `OCCAM_VERSION`): **`1.4.3`**.

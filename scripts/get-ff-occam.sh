@@ -551,6 +551,7 @@ ensure_cosign_cli() {
 error: signaturePolicy=required-cosign-v1 requires the cosign CLI on PATH
 
 Install Cosign, then re-run the Occam bootstrap:
+  brew install cosign
   https://docs.sigstore.dev/cosign/system_config/installation/
 
 Authenticity checks prove release signer identity — not page-content truth.

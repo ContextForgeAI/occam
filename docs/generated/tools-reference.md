@@ -37,7 +37,7 @@ Declared in `src/FFOccamMcp.Core/Tools/OccamCascadeTool.cs`.
 
 Profiles: basic, reader, researcher, auditor, full.
 
-Open-web search → result URLs. Default local SearXNG 127.0.0.1:8888 if JSON answers, else fan-out duckduckgo+mojeek+bing. Full keyless: OCCAM_SEARCH_PROVIDERS=keyless. Singular: OCCAM_SEARCH_PROVIDER=duckduckgo. Optional rerank=true. Empty or off-query SERP is search_error; one retry uses a proper name, hyphenated term, or distinctive query tokens. bravehtml is opt-in keyless HTML; brave needs OCCAM_SEARCH_API_KEY. Pass handle/url to probe/transcode/digest. S1 latest-search only; H… survives. Returns {id, handle, title, url, snippet}.
+Open-web search → result URLs. Default local SearXNG 127.0.0.1:8888 if JSON answers, else fan-out duckduckgo+mojeek+bing. Full keyless: OCCAM_SEARCH_PROVIDERS=keyless. Singular: OCCAM_SEARCH_PROVIDER=duckduckgo. Optional rerank=true. Empty or off-query SERP is search_error; one retry uses a proper name, hyphenated term, or distinctive query tokens. bravehtml is opt-in keyless HTML; brave needs OCCAM_SEARCH_API_KEY. Pass result URL to occam, or handle/url to occam_digest. S1 latest-search only; H… survives. Returns {id, handle, title, url, snippet}.
 
 Declared in `src/FFOccamMcp.Core/Tools/OccamSearchTool.cs`.
 
@@ -51,7 +51,7 @@ Declared in `src/FFOccamMcp.Core/Tools/OccamSearchTool.cs`.
 
 Profiles: basic, reader, researcher, auditor, full.
 
-Research several pages at once: digests up to 8 URLs into per-page excerpts plus optional combined Markdown (per-URL merge, not LLM cross-page synthesis). Prefer ONE digest over N× occam_transcode. Supply urls and/or source_url (at least one). When source_url is set, urls is ignored and links are auto-discovered. Use focus_query to keep only relevant parts.
+Research several pages at once: digests up to 8 URLs into per-page excerpts plus optional combined Markdown (per-URL merge, not LLM cross-page synthesis). Prefer ONE digest over N separate reads. Supply urls and/or source_url (at least one). When source_url is set, urls is ignored and links are auto-discovered. Use focus_query to keep only relevant parts.
 
 Declared in `src/FFOccamMcp.Core/Tools/OccamDigestTool.cs`.
 

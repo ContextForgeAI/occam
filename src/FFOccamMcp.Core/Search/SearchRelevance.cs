@@ -13,6 +13,11 @@ internal static class SearchRelevance
         "year", "out", "movie", "sport", "time", "first", "long", "deep", "known", "normal", "old", "keys", "most",
     };
 
+    private static readonly HashSet<string> Superlatives = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "largest", "longest", "smallest", "highest", "deepest", "oldest", "rarest", "biggest", "shortest",
+    };
+
     private static readonly HashSet<string> LeadingSkip = new(StringComparer.OrdinalIgnoreCase)
     {
         "a", "an", "is", "of", "in", "on", "to", "did", "do",
@@ -35,7 +40,13 @@ internal static class SearchRelevance
     public static IReadOnlyList<SearchResultItem> Filter(string query, IReadOnlyList<SearchResultItem> results)
     {
         var terms = DistinctiveTerms(query);
-        if (terms.Count == 0 || results.Count == 0)
+        if (results.Count == 0)
+        {
+            return results;
+        }
+
+        var dropDictionary = !IsDefinitionQuery(query);
+        if (terms.Count == 0 && !dropDictionary)
         {
             return results;
         }
@@ -43,7 +54,12 @@ internal static class SearchRelevance
         var kept = new List<SearchResultItem>(results.Count);
         foreach (var item in results)
         {
-            if (HitMatches(query, item, terms))
+            if (dropDictionary && LooksLikeDictionary(item))
+            {
+                continue;
+            }
+
+            if (terms.Count == 0 || HitMatches(query, item, terms))
             {
                 kept.Add(item);
             }
@@ -482,7 +498,7 @@ internal static class SearchRelevance
 
     private static bool HitMatches(string query, SearchResultItem item, IReadOnlyList<string> terms)
     {
-        var blob = Tokenize($"{item.Title} {item.Snippet} {item.Url}");
+        var blob = Tokenize(MatchText(item));
         var required = terms.Where(term => IsRequiredShortTerm(query, term)).ToArray();
         foreach (var term in required)
         {
@@ -515,6 +531,17 @@ internal static class SearchRelevance
         if (required.Length > 0)
         {
             return true;
+        }
+
+        // A superlative such as "highest" is not the subject. A mountains page
+        // is not a hit for "highest grossing", while a desert page can still
+        // omit "largest".
+        var subjectTerms = terms.Where(term => !Superlatives.Contains(term)).ToArray();
+        if (subjectTerms.Length > 0
+            && subjectTerms.Length < terms.Count
+            && !subjectTerms.Any(blob.Contains))
+        {
+            return false;
         }
 
         var longTerms = 0;
@@ -581,13 +608,17 @@ internal static class SearchRelevance
     {
         var url = item.Url;
         if (url.Contains("merriam-webster.com/dictionary", StringComparison.OrdinalIgnoreCase)
+            || url.Contains("merriam-webster.com/thesaurus", StringComparison.OrdinalIgnoreCase)
             || url.Contains("dictionary.cambridge.org", StringComparison.OrdinalIgnoreCase)
             || url.Contains("wiktionary.org", StringComparison.OrdinalIgnoreCase)
             || url.Contains("dictionary.com/", StringComparison.OrdinalIgnoreCase)
             || url.Contains("thefreedictionary.com", StringComparison.OrdinalIgnoreCase)
             || url.Contains("collinsdictionary.com", StringComparison.OrdinalIgnoreCase)
             || url.Contains("oxfordlearnersdictionaries.com", StringComparison.OrdinalIgnoreCase)
-            || url.Contains("iciba.com/word", StringComparison.OrdinalIgnoreCase))
+            || url.Contains("iciba.com/word", StringComparison.OrdinalIgnoreCase)
+            || url.Contains("thesaurus.com/", StringComparison.OrdinalIgnoreCase)
+            || url.Contains("wordreference.com/", StringComparison.OrdinalIgnoreCase)
+            || url.Contains("definitions.net/", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -708,7 +739,7 @@ internal static class SearchRelevance
         var blob = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in results)
         {
-            foreach (var token in Tokenize($"{item.Title} {item.Snippet} {item.Url}"))
+            foreach (var token in Tokenize(MatchText(item)))
             {
                 blob.Add(token);
             }
@@ -731,6 +762,28 @@ internal static class SearchRelevance
 
         var parts = term.Split('.', StringSplitOptions.RemoveEmptyEntries);
         return parts.Length > 1 && parts.All(blob.Contains);
+    }
+
+    private static string MatchText(SearchResultItem item)
+    {
+        // The URL scheme is not query evidence. Tokenizing https:// would make
+        // every HTTPS result match a query that contains HTTPS.
+        return $"{item.Title} {item.Snippet} {UrlWithoutScheme(item.Url)}";
+    }
+
+    private static string UrlWithoutScheme(string url)
+    {
+        if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return url[8..];
+        }
+
+        if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        {
+            return url[7..];
+        }
+
+        return url;
     }
 
     private static HashSet<string> Tokenize(string text)

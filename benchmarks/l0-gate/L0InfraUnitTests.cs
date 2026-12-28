@@ -380,6 +380,34 @@ internal static class L0InfraUnitTests
         assert(
             "reader instructions thin ≠ short",
             reader.Contains("short_quality", System.StringComparison.Ordinal));
+        assert(
+            "reader instructions send search URLs to occam",
+            reader.Contains("pass the result URL to `occam`", StringComparison.OrdinalIgnoreCase)
+                && reader.Contains("does not accept search handles", StringComparison.Ordinal));
+        assert(
+            "reader search hint names occam, not transcode",
+            OccamMcp.Core.Tools.OccamSearchTool.SuggestedNext(true, false, "reader")
+                .Contains("occam", StringComparison.Ordinal)
+            && !OccamMcp.Core.Tools.OccamSearchTool.SuggestedNext(true, false, "reader")
+                .Contains("occam_transcode", StringComparison.Ordinal));
+        assert(
+            "full search hint still names transcode",
+            OccamMcp.Core.Tools.OccamSearchTool.SuggestedNext(true, false, "full")
+                .Contains("occam_transcode", StringComparison.Ordinal));
+        var priorProfile = Environment.GetEnvironmentVariable("OCCAM_PROFILE");
+        try
+        {
+            Environment.SetEnvironmentVariable("OCCAM_PROFILE", "reader");
+            var readerRetry = OccamMcp.Core.Agent.TranscodeAgentDecisions.ForFailure("http_403");
+            assert(
+                "reader 403 retry names occam",
+                readerRetry.Any(d => d.Tool == "occam")
+                    && readerRetry.All(d => d.Tool != "occam_transcode"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("OCCAM_PROFILE", priorProfile);
+        }
     }
 
     private static void RunClientCapabilityBudget(Action<string, bool> assert)
@@ -3873,6 +3901,34 @@ internal static class L0InfraUnitTests
         assert(
             "search empty success is search_error",
             !emptyOk.Ok && emptyOk.FailureCode == "search_error" && emptyOk.Results.Count == 0);
+        var gatsbyMixed = SearchService.GateRelevance(
+            SearchOutcome.Success(
+                "searxng",
+                [
+                    new("GREAT Definition & Meaning - Merriam-Webster", "https://www.merriam-webster.com/dictionary/great", "notably large in size"),
+                    new("The Great Gatsby - Wikipedia", "https://en.wikipedia.org/wiki/The_Great_Gatsby", "The Great Gatsby is a 1925 novel by F. Scott Fitzgerald."),
+                    new("GREAT Synonyms - Merriam-Webster", "https://www.merriam-webster.com/thesaurus/great", "Synonyms for GREAT"),
+                    new("GREAT | English meaning - Cambridge Dictionary", "https://dictionary.cambridge.org/dictionary/english/great", "large in amount, size, or degree"),
+                ],
+                8),
+            "Great Gatsby");
+        assert(
+            "search keeps on-query hits under a dictionary head",
+            gatsbyMixed.Ok
+            && gatsbyMixed.Results.Count == 1
+            && gatsbyMixed.Results[0].Url.Contains("/wiki/The_Great_Gatsby", StringComparison.Ordinal));
+        var gatsbyJunk = SearchService.GateRelevance(
+            SearchOutcome.Success(
+                "searxng",
+                [
+                    new("GREAT Definition & Meaning - Merriam-Webster", "https://www.merriam-webster.com/dictionary/great", "notably large in size"),
+                    new("GREAT Synonyms - Merriam-Webster", "https://www.merriam-webster.com/thesaurus/great", "Synonyms for GREAT"),
+                ],
+                8),
+            "Great Gatsby");
+        assert(
+            "search dictionary-only SERP stays search_error",
+            !gatsbyJunk.Ok && gatsbyJunk.FailureCode == "search_error");
 
         RunLocalSearxngProbeContract(assert);
 
@@ -4168,6 +4224,25 @@ internal static class L0InfraUnitTests
         assert(
             "search relevance keeps HTTP and HTTPS hit",
             SearchRelevance.CoversQuery("what is the difference between HTTP and HTTPS", httpsHits));
+        var httpsSchemeJunk = new SearchResultItem[]
+        {
+            new("DIFFERENCE Definition & Meaning - Merriam-Webster", "https://www.merriam-webster.com/dictionary/difference", "the quality or state of being dissimilar"),
+            new("Percentage Difference Calculator", "https://www.calculatorsoup.com/calculators/algebra/percent-difference-calculator.php", "Percentage difference between two numbers."),
+        };
+        assert(
+            "search relevance ignores the URL scheme when matching HTTPS",
+            !SearchRelevance.CoversQuery("what is the difference between HTTP and HTTPS", httpsSchemeJunk)
+            && SearchRelevance.Filter("what is the difference between HTTP and HTTPS", httpsSchemeJunk).Count == 0);
+        var httpsMixed = new SearchResultItem[]
+        {
+            httpsSchemeJunk[0],
+            new("HTTPS - Wikipedia", "https://en.wikipedia.org/wiki/HTTPS", "HTTP Secure encrypts HTTP with TLS."),
+            new("DIFFERENCE Synonyms - Merriam-Webster", "https://www.merriam-webster.com/thesaurus/difference", "Synonyms for DIFFERENCE"),
+        };
+        assert(
+            "search relevance drops dictionary and thesaurus hits from an HTTPS SERP",
+            SearchRelevance.Filter("what is the difference between HTTP and HTTPS", httpsMixed).Count == 1
+            && SearchRelevance.Filter("what is the difference between HTTP and HTTPS", httpsMixed)[0].Url.Contains("/wiki/HTTPS", StringComparison.Ordinal));
         var pythonOnly = new SearchResultItem[]
         {
             new("Welcome to Python.org", "https://www.python.org/", "Python is a programming language."),
@@ -4293,6 +4368,17 @@ internal static class L0InfraUnitTests
         assert(
             "search relevance keeps a desert hit that omits largest",
             SearchRelevance.Filter("what is the largest desert in the world", desertHits).Count == 1);
+        var grossingHits = new SearchResultItem[]
+        {
+            new("List of highest mountains on Earth - Wikipedia", "https://en.wikipedia.org/wiki/List_of_highest_mountains_on_Earth", "Mauna Kea is the tallest mountain."),
+            new("HIGHEST Synonyms - Thesaurus.com", "https://www.thesaurus.com/browse/highest", "Synonyms for highest"),
+            new("What does highest mean? - Definitions.net", "https://www.definitions.net/definition/highest", "Highest means being the greatest in height."),
+            new("List of highest-grossing films - Wikipedia", "https://en.wikipedia.org/wiki/List_of_highest-grossing_films", "The highest-grossing film is the one with the largest box office."),
+        };
+        assert(
+            "search relevance drops a superlative-only hit and leftover definition pages",
+            SearchRelevance.Filter("what is the highest grossing movie of all time", grossingHits).Count == 1
+            && SearchRelevance.Filter("what is the highest grossing movie of all time", grossingHits)[0].Url.Contains("highest-grossing_films", StringComparison.Ordinal));
         var ceoHits = new SearchResultItem[]
         {
             new("Tim Cook - Wikipedia", "https://en.wikipedia.org/wiki/Tim_Cook", "Timothy Donald Cook is an American business executive who served as the chief executive officer (CEO)."),

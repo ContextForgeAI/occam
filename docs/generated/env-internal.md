@@ -20,7 +20,7 @@
 | `OCCAM_HOST_RELEASE_VERSION` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `packages/occam-mcp/lib/host-release-version.mjs:12` |
 | `OCCAM_HTTP_DAEMON_SCRIPT` | network | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/HttpDaemonHost.cs:375` |
 | `OCCAM_HTTP_EXTRACT_SCRIPT` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/WorkerPaths.cs:12` |
-| `OCCAM_INSTALL_QUIET` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:896` |
+| `OCCAM_INSTALL_QUIET` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:897` |
 | `OCCAM_LATEST_VERSION` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/update-check.mjs:156` |
 | `OCCAM_MCP_SERVER_NAME` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/connect/orchestrator.mjs:236` |
 | `OCCAM_NPX_ON_CLONE` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `packages/occam-mcp/bin/occam-mcp.js:173` |
@@ -46,8 +46,8 @@
 | `OCCAM_SETUP` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:15` |
 | `OCCAM_TIER_B` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/browser-session.mjs:421` |
 | `OCCAM_UNINSTALL_REEXEC` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/lib/operator/install-user-cli.mjs:299` |
-| `OCCAM_VERIFY_RELEASE_SIGNATURE_PATH` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:647` |
-| `OCCAM_VERIFY_RELEASE_SIGNATURE_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:654` |
+| `OCCAM_VERIFY_RELEASE_SIGNATURE_PATH` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:648` |
+| `OCCAM_VERIFY_RELEASE_SIGNATURE_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:655` |
 | `OCCAM_VISUAL_MATRIX_SKIP` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/run-visual-matrix.ps1:13` |
 | `OCCAM_WRB_REF` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/bench/run-wrb.mjs:28` |
 | `WT_BROWSER_EXTRACT_VARIANT` | browser | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/browser-extract-run.mjs:39` |

@@ -266,8 +266,13 @@ public sealed class CascadeService(ICascadeExtractBackend backend)
                 var sw = Stopwatch.StartNew();
                 try
                 {
+                    var forbiddenRetry = string.Equals(httpFailureDetail, "http_403", StringComparison.OrdinalIgnoreCase);
+                    var browserBudgetMs = forbiddenRetry ? Math.Min(timeouts.BrowserMs, 8_000) : timeouts.BrowserMs;
                     using var stepCts = CancellationTokenSource.CreateLinkedTokenSource(totalToken);
-                    stepCts.CancelAfter(Math.Max(1, timeouts.BrowserMs));
+                    stepCts.CancelAfter(Math.Max(1, browserBudgetMs));
+                    using var forbiddenCap = forbiddenRetry
+                        ? OccamMcp.Core.Workers.BrowserExtractTimeoutScope.Push(8_000)
+                        : null;
                     var attempt = await backend.ExtractAsync(url, OccamBackendPolicy.Browser, options, stepCts.Token)
                         .ConfigureAwait(false);
                     sw.Stop();
@@ -379,9 +384,15 @@ public sealed class CascadeService(ICascadeExtractBackend backend)
             s.Kind == CascadeStepKind.BrowserFallback
             && s.Status is CascadeStepStatus.Failed or CascadeStepStatus.Omitted);
 
+        var failureCode = BrowserEscalationPolicy.ChooseFailureCode(httpFail?.Detail, browserFail?.Detail);
+        if (httpFail?.Detail is "http_401" or "http_403")
+        {
+            failureCode = httpFail.Detail;
+        }
+
         return Fail(
             url,
-            BrowserEscalationPolicy.ChooseFailureCode(httpFail?.Detail, browserFail?.Detail),
+            failureCode,
             "cascade produced no usable extract.",
             mode,
             steps,

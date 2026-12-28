@@ -97,15 +97,15 @@
 | `OCCAM_SEARCH_403_COOLDOWN_S` | search | Seconds a search arm stays paused after HTTP 403. Default 20. | `src/FFOccamMcp.Core/Search/SearchProviderHealth.cs:43` |
 | `OCCAM_SEARCH_API_KEY` | search | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Services/SearchService.cs:72` |
 | `OCCAM_SEARCH_DEGRADE_MINUTES` | search | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Search/SearchProviderHealth.cs:40` |
-| `OCCAM_SEARCH_FANOUT_TIMEOUT_MS` | search | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Services/SearchService.cs:120` |
-| `OCCAM_SEARCH_PROVIDER` | search | Singular search arm. Unset uses local SearXNG on 127.0.0.1:8888 when JSON answers, otherwise duckduckgo+mojeek+bing fan-out. | `src/FFOccamMcp.Core/Services/SearchService.cs:329` |
-| `OCCAM_SEARCH_PROVIDERS` | search | keyless selects the six built-in HTML search engines. | `src/FFOccamMcp.Core/Services/SearchService.cs:322` |
+| `OCCAM_SEARCH_FANOUT_TIMEOUT_MS` | search | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Services/SearchService.cs:129` |
+| `OCCAM_SEARCH_PROVIDER` | search | Singular search arm. Unset uses local SearXNG on 127.0.0.1:8888 when JSON answers, otherwise duckduckgo+mojeek+bing fan-out. | `src/FFOccamMcp.Core/Services/SearchService.cs:345` |
+| `OCCAM_SEARCH_PROVIDERS` | search | keyless selects the six built-in HTML search engines. | `src/FFOccamMcp.Core/Services/SearchService.cs:338` |
 | `OCCAM_SEARCH_PROVIDER_GAP_MS` | search | Minimum gap between calls to the same search arm. Default 300. 0 disables the gap. | `src/FFOccamMcp.Core/Search/SearchProviderHealth.cs:46` |
-| `OCCAM_SEARCH_PROVIDER_TIMEOUT_MS` | search | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Services/SearchService.cs:118` |
+| `OCCAM_SEARCH_PROVIDER_TIMEOUT_MS` | search | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Services/SearchService.cs:127` |
 | `OCCAM_SEARCH_RATE_MAX` | search | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Search/SearchProviderHealth.cs:35` |
 | `OCCAM_SEARCH_RATE_WINDOW_S` | search | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Search/SearchProviderHealth.cs:37` |
 | `OCCAM_SEARCH_TIMEOUT_MS` | search | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Composition/OccamServiceCollectionExtensions.cs:84` |
-| `OCCAM_SEARCH_URL` | search | SearXNG base URL. Unset uses 127.0.0.1:8888 when that local JSON instance answers. | `src/FFOccamMcp.Core/Services/SearchService.cs:405` |
+| `OCCAM_SEARCH_URL` | search | SearXNG base URL. Unset uses 127.0.0.1:8888 when that local JSON instance answers. | `src/FFOccamMcp.Core/Services/SearchService.cs:421` |
 | `OCCAM_SESSIONS_ROOT` | runtime | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Session/SessionProfileHeaders.cs:122` |
 | `OCCAM_SITE_GENOME_FETCH` | runtime | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Playbooks/PlaybookResolveOptions.cs:16` |
 | `OCCAM_TIME_ANCHOR` | evidence | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Receipts/TimeAnchorService.cs:18` |

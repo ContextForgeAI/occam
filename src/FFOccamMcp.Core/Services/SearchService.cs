@@ -72,15 +72,24 @@ public sealed class SearchService(
         var apiKey = Environment.GetEnvironmentVariable("OCCAM_SEARCH_API_KEY");
         var client = httpClientFactory.CreateClient(HttpClientName);
 
+        // Ask for extra hits so a later relevance filter can drop dictionary
+        // pages without shrinking the caller's window below maxResults.
+        var fetchCount = Math.Min(20, Math.Max(maxResults, maxResults * 2));
+
+        SearchOutcome outcome;
         if (!IsFanoutMode())
         {
-            return await CallOneAsync(
-                selected[0], client, query, maxResults, baseUrl, apiKey, cancellationToken)
+            outcome = await CallOneAsync(
+                selected[0], client, query, fetchCount, baseUrl, apiKey, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            outcome = await FanoutAsync(selected, client, query, fetchCount, baseUrl, apiKey, cancellationToken)
                 .ConfigureAwait(false);
         }
 
-        return await FanoutAsync(selected, client, query, maxResults, baseUrl, apiKey, cancellationToken)
-            .ConfigureAwait(false);
+        return TrimResults(outcome, maxResults);
     }
 
     private async Task<SearchOutcome> CallOneAsync(
@@ -189,7 +198,7 @@ public sealed class SearchService(
         var gated = GateRelevance(first, query);
         if (gated.Ok || !CanRetryOffQuery(first))
         {
-            return first;
+            return gated.Ok ? gated : first;
         }
 
         var rewritten = SearchRelevance.DistinctiveQuery(query);
@@ -201,7 +210,18 @@ public sealed class SearchService(
         await _health.WaitTurnAsync(provider.Name, cancellationToken).ConfigureAwait(false);
         var retry = await provider.SearchAsync(
             client, rewritten, maxResults, baseUrl, apiKey, cancellationToken).ConfigureAwait(false);
-        return GateRelevance(retry, query).Ok ? retry : first;
+        var retryGated = GateRelevance(retry, query);
+        return retryGated.Ok ? retryGated : first;
+    }
+
+    private static SearchOutcome TrimResults(SearchOutcome outcome, int maxResults)
+    {
+        if (!outcome.Ok || outcome.Results.Count <= maxResults)
+        {
+            return outcome;
+        }
+
+        return outcome with { Results = outcome.Results.Take(maxResults).ToArray() };
     }
 
     private static bool CanRetryOffQuery(SearchOutcome outcome)
@@ -227,13 +247,9 @@ public sealed class SearchService(
             return SearchOutcome.Failure(outcome.Provider, "search_error", outcome.LatencyMs);
         }
 
-        // Judge the raw SERP first: a dictionary-heavy head can still hide one
-        // later on-query hit, and filtering that junk would otherwise skip retry.
-        if (!SearchRelevance.CoversQuery(query, outcome.Results))
-        {
-            return SearchOutcome.Failure(outcome.Provider, "search_error", outcome.LatencyMs);
-        }
-
+        // Drop dictionary and off-query hits first. A dictionary-heavy head
+        // must not discard a later on-query page, and a leftover dictionary
+        // list still fails so the distinctive retry can run.
         var kept = SearchRelevance.Filter(query, outcome.Results);
         if (kept.Count == 0 || !SearchRelevance.CoversQuery(query, kept))
         {

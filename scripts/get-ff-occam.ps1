@@ -810,6 +810,7 @@ try {
 signaturePolicy=required-cosign-v1 requires the cosign CLI on PATH.
 
 Install Cosign, then re-run the Occam bootstrap:
+  winget install --id Sigstore.Cosign -e
   https://docs.sigstore.dev/cosign/system_config/installation/
 
 Authenticity checks prove release signer identity — not page-content truth.

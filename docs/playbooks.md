@@ -17,7 +17,7 @@ occam_search({ "query": "occam mcp" })
 occam_digest({ "urls": "[\"https://example.com\"]" })
 ```
 
-Search returns handles. On the default profile, pass the result URL into `occam` or `occam_digest`. Digest merges per URL. `combined` is not a cross-page summary written by a model.
+Search returns handles. On the default profile, pass the result URL into `occam` or a handle/url into `occam_digest`. `occam` does not accept search handles. Digest merges per URL. `combined` is not a cross-page summary written by a model.
 
 ## Links on a site
 
@@ -34,6 +34,14 @@ occam_crawl({ "url": "https://example.com", "max_pages": 4 })
 ```
 
 Crawl stays on the same site and can resume. It is a reader tool. It is not behind an extra flag.
+
+When a host recipe exposes listing records, crawl can return flat rows instead of markdown. Prices in that response are already in the stated unit.
+
+```text
+occam_crawl({ "url": "https://www.kufar.by/l/videokarty", "follow": "pagination", "output": "records", "max_pages": 2, "filters": "{\"price\":{\"lte\":2000}}" })
+```
+
+Use `resume_token` to continue. Do not convert those prices again.
 
 ## When the extract is wrong
 

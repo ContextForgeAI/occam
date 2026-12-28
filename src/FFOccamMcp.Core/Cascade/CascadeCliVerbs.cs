@@ -129,6 +129,20 @@ public static class CascadeCliVerbs
             Check(failures, "double fail has steps", result.Steps.Count >= 4);
         }
 
+        // HTTP 403 stays http_403 when the browser retry does not recover the page.
+        {
+            var backend = new FakeCascadeBackend(
+                playbook: MissPlaybook(),
+                http: new CascadeExtractAttempt(false, null, "http", "http_403", "forbidden"),
+                browser: new CascadeExtractAttempt(false, null, "browser", "timeout", "browser timeout"),
+                receiptsEnabled: false);
+            var result = new CascadeService(backend).RunAsync(new CascadeRequest(
+                "https://example.com/walled",
+                Timeouts: CascadeTimeouts.Fast)).GetAwaiter().GetResult();
+
+            Check(failures, "403 stays http_403", !result.Ok && result.FailureCode == "http_403");
+        }
+
         // Invalid URL / budget.
         {
             var backend = new FakeCascadeBackend(MissPlaybook(),

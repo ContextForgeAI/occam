@@ -28,7 +28,9 @@ public static class ProbeAgentHints
     {
         var signals = analysis.Classification?.Signals;
         var warnings = new List<string>();
-        var next = "occam_transcode";
+        var next = OccamMcp.Core.Transport.OccamToolProfile.IsExposed("occam_transcode")
+            ? "occam_transcode"
+            : "occam";
         var challenge = analysis.Challenge;
         var hardStop = IsHardStop(challenge);
 
@@ -118,7 +120,9 @@ public static class ProbeAgentHints
         var decisions = TranscodeAgentDecisions.ForFailure(failureCode);
         var next = failureCode.StartsWith("http_404", StringComparison.Ordinal) || failureCode == "http_410"
             ? "none"
-            : "occam_transcode";
+            : OccamMcp.Core.Transport.OccamToolProfile.IsExposed("occam_transcode")
+                ? "occam_transcode"
+                : "occam";
         if (failureCode is "workers_unavailable" or "invalid_url" or "invalid_arguments"
             or "stale_handle" or "unknown_handle")
         {

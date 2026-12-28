@@ -41,8 +41,8 @@ public static class TranscodeAgentDecisions
                     Parameter: "session_profile"),
                 new ProbeDecision(
                     "retry_transcode",
-                    "If cookies alone are not enough, retry once with backend_policy=browser (local Playwright) using the same session_profile when available. Do not escalate to third-party scrape APIs.",
-                    Tool: "occam_transcode",
+                    RetryReadHint("If cookies alone are not enough, retry once with backend_policy=browser (local Playwright) using the same session_profile when available. Do not escalate to third-party scrape APIs."),
+                    Tool: RetryReadTool(),
                     Parameter: "backend_policy=browser"),
                 new ProbeDecision(
                     "stop",
@@ -78,8 +78,8 @@ public static class TranscodeAgentDecisions
             [
                 new ProbeDecision(
                     "continue",
-                    "No playbook for host — use occam_transcode with default backend_policy.",
-                    Tool: "occam_transcode"),
+                    RetryReadHint("No playbook for host — use occam_transcode with default backend_policy."),
+                    Tool: RetryReadTool()),
             ];
         }
 
@@ -89,8 +89,8 @@ public static class TranscodeAgentDecisions
             [
                 new ProbeDecision(
                     "stop",
-                    "No matching knowledge_schema — use occam_transcode for markdown instead of extract.",
-                    Tool: "occam_transcode"),
+                    RetryReadHint("No matching knowledge_schema — use occam_transcode for markdown instead of extract."),
+                    Tool: RetryReadTool()),
             ];
         }
 
@@ -163,8 +163,8 @@ public static class TranscodeAgentDecisions
             [
                 new ProbeDecision(
                     "retry_transcode",
-                    "All digest URLs failed — retry singles with occam_transcode.",
-                    Tool: "occam_transcode"),
+                    RetryReadHint("All digest URLs failed — retry singles with occam_transcode."),
+                    Tool: RetryReadTool()),
             ];
         }
 
@@ -178,8 +178,8 @@ public static class TranscodeAgentDecisions
                     Parameter: "session_profile"),
                 new ProbeDecision(
                     "retry_transcode",
-                    "Retry once with backend_policy=browser on the local Playwright path (with session_profile when available). Do not call third-party scrape APIs.",
-                    Tool: "occam_transcode",
+                    RetryReadHint("Retry once with backend_policy=browser on the local Playwright path (with session_profile when available). Do not call third-party scrape APIs."),
+                    Tool: RetryReadTool(),
                     Parameter: "backend_policy=browser"),
                 new ProbeDecision(
                     "inform_user",
@@ -196,8 +196,8 @@ public static class TranscodeAgentDecisions
             [
                 new ProbeDecision(
                     "retry_transcode",
-                    "Content too thin over HTTP — retry with backend_policy=browser or http_then_browser.",
-                    Tool: "occam_transcode",
+                    RetryReadHint("Content too thin over HTTP — retry with backend_policy=browser or http_then_browser."),
+                    Tool: RetryReadTool(),
                     Parameter: "backend_policy=browser"),
             ];
         }
@@ -208,8 +208,8 @@ public static class TranscodeAgentDecisions
             [
                 new ProbeDecision(
                     "retry_transcode",
-                    "HTTP extract was a browser/client render error shell — retry once with backend_policy=browser if the browser has not already been tried.",
-                    Tool: "occam_transcode",
+                    RetryReadHint("HTTP extract was a browser/client render error shell — retry once with backend_policy=browser if the browser has not already been tried."),
+                    Tool: RetryReadTool(),
                     Parameter: "backend_policy=browser"),
             ];
         }
@@ -240,8 +240,8 @@ public static class TranscodeAgentDecisions
             [
                 new ProbeDecision(
                     "retry_transcode",
-                    "Transient fetch failure — retry once, then skip or escalate.",
-                    Tool: "occam_transcode"),
+                    RetryReadHint("Transient fetch failure — retry once, then skip or escalate."),
+                    Tool: RetryReadTool()),
             ];
         }
 
@@ -261,11 +261,21 @@ public static class TranscodeAgentDecisions
             [
                 new ProbeDecision(
                     "retry_transcode",
-                    "Server or rate-limit error — retry once after a short wait, then stop.",
-                    Tool: "occam_transcode"),
+                    RetryReadHint("Server or rate-limit error — retry once after a short wait, then stop."),
+                    Tool: RetryReadTool()),
             ];
         }
 
         return [];
     }
+
+    private static string RetryReadTool() =>
+        OccamMcp.Core.Transport.OccamToolProfile.IsExposed("occam_transcode")
+            ? "occam_transcode"
+            : "occam";
+
+    private static string RetryReadHint(string transcodeHint) =>
+        OccamMcp.Core.Transport.OccamToolProfile.IsExposed("occam_transcode")
+            ? transcodeHint
+            : "Retry once with occam and the same URL. The default reader already tries HTTP, then a local browser. Do not call a tool that is not on this profile.";
 }

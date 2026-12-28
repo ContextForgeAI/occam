@@ -27,7 +27,7 @@ env:
 jobs:
   validate:
     name: Validate Playbook
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
       # Auto-merge must require an explicit L4 pass — skipped/empty is NOT success (EF-052).
@@ -151,7 +151,7 @@ jobs:
       needs.validate.result == 'success'
       && needs.validate.outputs.l4_result == 'passed'
       && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Enable auto-merge
         run: |
@@ -163,7 +163,7 @@ jobs:
     name: Notify on failure
     needs: validate
     if: needs.validate.result == 'failure'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Comment on PR with failure
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
