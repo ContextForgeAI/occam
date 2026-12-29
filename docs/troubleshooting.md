@@ -8,7 +8,7 @@ Windows: `winget install --id Sigstore.Cosign -e`. macOS: `brew install cosign`.
 
 ## `occam` is not a command
 
-The experimental npm package `ff-occam@1.4.5` does not install the operator CLI. Use the tarball bootstrap in [install](install.md). A global `npm install` of `ff-occam` followed by `occam connect` is the wrong pair.
+The experimental npm package `ff-occam@1.4.6` does not install the operator CLI. Use the tarball bootstrap in [install](install.md). A global `npm install` of `ff-occam` followed by `occam connect` is the wrong pair.
 
 ## Connect did nothing
 

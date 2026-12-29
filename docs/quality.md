@@ -19,7 +19,7 @@ Retrieval here means the run returned usable text for the URL. It is not a globa
 
 ## Token budget on 18 documentation pages
 
-On 2026-12-29 UTC, Windows, this local tree after the focused-budget return-window work, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer.
+On 2026-12-29 UTC, Windows, this 1.4.6 tree after the focused-budget return-window work, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. Until the GitHub Release is tagged, the published install default remains `1.4.5`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer.
 
 18/18 full reads returned `ok:true`. 17 pages carried the labeled marker. The ConfigMap page did not contain `minAvailable`, and the no-answer task did not invent that marker.
 
