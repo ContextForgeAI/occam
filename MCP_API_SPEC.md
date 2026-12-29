@@ -197,6 +197,17 @@ Record `CrawlOutcome` in `src/FFOccamMcp.Core/Crawl/CrawlModels.cs`. Wire names 
 | `warnings` | string[]? |
 <!-- /gen:spec-responses -->
 
+### Focused reads under a budget
+
+When a read has both a focus query and a token budget, the page exceeds the budget, and passage selection finds a match, `markdown` holds the selected passages in page order with their headings, labels, and table headers. Omitted content is reported in the omitted manifest and is not marked inline. This applies to every caller of the compile pipeline, including crawl and batch. Selection rules and exceptions: [docs/concepts.md](docs/concepts.md#focused-reads).
+
+| Field | Value |
+|---|---|
+| `compile` | `truncated:true`, `truncationStrategy:"focus_window"`. `omitted` has reason `focus_window` and region `unchosen`. |
+| `completeness`, best passage kept whole | `status:"partial"`, `incompleteReason:"context_truncated"`. |
+| `completeness`, best passage shortened | `status:"incomplete"`, `incompleteReason:"focus_body_truncated"`, with `suggestedMinTokens`. |
+| `focus.status` | `hit` when the best passage covers at least 80% of the query weight or the section ranker reports a hit; otherwise `weak`. |
+
 ### Focus fallback
 
 When a read has both a focus query and a token budget and focus selection keeps almost nothing, `markdown` is the opening of the page within that budget. This applies to `occam`, `occam_transcode`, and `occam_digest`. Crawl and batch keep the focused selection. Selection rules: [docs/concepts.md](docs/concepts.md#focus-fallback).

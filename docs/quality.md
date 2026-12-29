@@ -17,9 +17,25 @@ An earlier WRB note from 2026-12-12 remains a dated baseline: Occam HTTP-path me
 
 Retrieval here means the run returned usable text for the URL. It is not a global success rate, and a smaller token count is not a quality score.
 
+## Passage selection on 28 held-out documentation pages
+
+On 2026-12-29 UTC, Windows, default profile `occam(url, task, budget)`. The 28 questions and their answer patterns were frozen before passage selection was implemented, and none of these pages was used to tune it. The set has 25 English and 3 Russian documentation pages, mostly about defaults, limits, and options. A hit means every answer pattern for the question matches the returned text.
+
+"Before" is 1.4.6 with the focus fallback. DonSeTch 5.9.1 ran `fetch --focus --max-chars`, with characters converted from the token budget using the page's own ratio, a floor of 200 characters, and one smaller retry when the result was more than 10% over. "Prefix" is the start of Occam's full extract.
+
+| Budget | Occam before | Occam after | DonSeTch 5.9.1 | Prefix |
+|---|---|---|---|---|
+| 128 | 6/28 | 17/28 | 9/28 | 0/28 |
+| 512 | 14/28 | 25/28 | 22/28 | 2/28 |
+| 1500 | 19/28 | 27/28 | 24/28 | 11/28 |
+
+All fetches succeeded. One miss for both Occam columns at every budget is a Spring Boot properties page whose answer was absent from Occam's full extract. At 128, DonSeTch's output averaged 134 `o200k_base` tokens and Occam's 101. Pattern matching is imperfect: at 128 it rejected a correct `Default: 4.` from both Occam after and DonSeTch. The questions favor lookups of a single fact, and 28 pages cannot separate close scores.
+
+The 20 pages used during development went from 4, 11, and 14 hits to 15, 19, and 20 in an offline replay. On the 17 labeled pages below, the same replay kept 16, 17, and 17 when matching ignores case and Markdown formatting. The miss is MDN `Promise.then` at 128, where the opening definition is cut before it states the return.
+
 ## Token budget on 18 documentation pages
 
-On 2026-12-29 UTC, Windows, this 1.4.6 tree after the focused-budget return-window work, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer.
+This is a dated baseline from before passage selection. On 2026-12-29 UTC, Windows, the 1.4.6 tree after the focused-budget return-window work, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer.
 
 18/18 full reads returned `ok:true`. 17 pages carried the labeled marker. The ConfigMap page did not contain `minAvailable`, and the no-answer task did not invent that marker.
 
@@ -29,11 +45,11 @@ On 2026-12-29 UTC, Windows, this 1.4.6 tree after the focused-budget return-wind
 | 512 | 17/17 | 10/17 | 7 | 0 | 0 |
 | 1500 | 17/17 | 14/17 | 3 | 0 | 0 |
 
-This tree kept the ConfigMap `1 MiB` limit, the Russian and Chinese MDN `map` openings, `proxy_pass`, `--amend`, Node `path.basename`, Python `json.dumps`, the Python `del` definition, and MDN `Promise.then`. The `then` query asks what the method returns. The window keeps the later Description sentence that names `then()` and states the return. At 128 that sentence is the whole focused read. Larger windows also keep the Markdown-linked Return value paragraph. This sample is documentation pages with answers near the top more often than not. It is not a web-wide score.
+That tree kept the ConfigMap `1 MiB` limit, the Russian and Chinese MDN `map` openings, `proxy_pass`, `--amend`, Node `path.basename`, Python `json.dumps`, the Python `del` definition, and MDN `Promise.then`. The `then` query asks what the method returns. The window kept the later Description sentence that names `then()` and states the return. At 128 that sentence was the whole focused read. Larger windows also kept the Markdown-linked Return value paragraph. This sample is documentation pages with answers near the top more often than not. It is not a web-wide score.
 
 The public budget stayed inside `heuristic-unicode-v1` on every focused read in this run. Seven focused reads still exceeded the same number under `o200k_base`: Node `path.basename` at 128 (133), Python `del` at 512 (527) and 1500 (1681), `json.dumps` at 128 (157), nginx `proxy_pass` at 128 (130), MDN 204 at 128 (131), and Chinese MDN `map` at 1500 (1636).
 
-The earlier 2026-12-28 published `1.4.5` run on the same corpus scored 16/17 at 128, 512, and 1500. The remaining miss on that tree was the exact MDN `Promise.then` marker. The published `1.4.4` run scored 6/17, 8/17, and 9/17. Those older tables are dated baselines, not this tree.
+The earlier 2026-12-28 published `1.4.5` run on the same corpus scored 16/17 at 128, 512, and 1500. The remaining miss on that tree was the exact MDN `Promise.then` marker. The published `1.4.4` run scored 6/17, 8/17, and 9/17.
 
 ## Token estimator versus tiktoken
 

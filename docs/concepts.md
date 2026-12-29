@@ -37,7 +37,7 @@ HTTP daemon recycle: RSS default 768 MB (non-numeric or below 32 falls back to 5
 
 Default markdown keeps a large data table when Readability drops it. A `wikitable`, or a table with at least 8 rows and 3 columns, is restored into the markdown. Navigation tables stay out. `json_tables` remains a separate structured opt-in.
 
-`fit_markdown` keeps the parent headings of a retained section. A later `max_tokens` focus window keeps those parent headings with the selected section. The window also keeps the answering definition, including the paragraph after an option label such as `--amend` or a directive `Syntax` table when that paragraph does not repeat the identifier. Dotted identifiers such as `path.basename` and `json.dumps` stay one term. A REPL line, fenced example, or signature line does not outrank a later definition. A heading that names the identifier keeps the following definition paragraph, including after a child heading. When the budget cannot hold both a general introduction and a later paragraph that covers more of the focus terms, the window keeps that later answer. A return question keeps a Return value paragraph, and when that paragraph does not name the method it keeps a later paragraph that does name the method and state the return. A method name such as `then` remains a focus term even when it is also an English stopword. If the answering paragraph itself exceeds the budget, the window keeps its opening rather than a later mention of the same term. If another heading covers more of the focus terms, a general definitional introduction does not outrank that heading. Focus ranking keeps technical tokens such as `C++`, `C#`, `.NET`, and `HTTP/2`, and a term matches as a whole token, so `API` does not select `Capital` and a short term does not select a longer word that merely contains it. A prefix match is used only for terms of four or more characters, and it does not count as full heading coverage. The ranker reads the whole section body, not only its opening window. Headings inside fenced code blocks are not sections. An explicit `{#id}` is reserved before automatic anchors are assigned. Internal focus confidence follows the match tier: exact heading, whole-token coverage, or a weaker body/prefix hit. It is not a measured probability.
+`fit_markdown` keeps the parent headings of a retained section. When a read has both a focus query and a token budget and the page is larger than that budget, Occam selects passages across the whole page. See [focused reads](#focused-reads).
 
 Links-mode `occam_crawl` transcodes discovered pages in parallel: up to 4 HTTP pages at once, or the browser pool cap. `OCCAM_CRAWL_PARALLEL=0` restores one-at-a-time fetches. Pagination crawl stays serial.
 
@@ -50,6 +50,21 @@ Default `occam_search` uses a local SearXNG JSON instance on `127.0.0.1:8888` wh
 ## Playbooks
 
 A playbook is a local recipe for a site: selectors and, on wider profiles, a field schema. The default reader still applies an automatic recipe when one matches. Authoring tools are on the `full` profile. See [playbooks](playbooks.md).
+
+## Focused reads {#focused-reads}
+
+When a read has both a focus query and a token budget and the page is larger than the budget, Occam splits the page into passages: paragraphs, list items, table rows, and code. It ranks them against the query and returns the best ones that fit, in page order.
+
+- Each passage is scored together with its context: the headings above it, a term label such as `--amend`, a function signature, a `Syntax` table, the sentence that introduces a list or code block, and the table header. A row or paragraph can therefore match without repeating the query.
+- Returned passages keep that context. Rows from one table share one header, and shortened code stays inside a fence.
+- Identifiers such as `proxy_pass`, `path.basename`, and `readTimeout` match exactly first. Their parts and a few common synonyms count for less. `source maps` also finds `sourcemap`.
+- The entry that defines an identifier outranks passing mentions. Questions about a default, a limit, or a quantity favor passages with figures. A "what is" question about the subject of the page favors its opening explanation.
+- If the best passage alone exceeds the budget, Occam returns its most relevant sentences. For a table row it shortens the longest cell and keeps the others.
+- Leftover budget goes to nearby context and weaker matches.
+
+Matching is lexical. A question phrased in words the page never uses can miss the answer, so name the option, method, or term when you know it. The result is a selection and can leave out related conditions elsewhere on the page.
+
+Section-based selection still handles pages that fit in the budget, reads without a budget, browse queries such as `top stories`, queries with no matching terms, and a numbered procedure too large for the budget.
 
 ## Focus fallback {#focus-fallback}
 

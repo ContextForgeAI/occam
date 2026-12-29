@@ -97,6 +97,9 @@ internal static partial class FocusFallback
             : null;
     }
 
+    public static bool IsListing(string source, string focusQuery) =>
+        IsListingQuery(focusQuery, FocusRetention.DistinctiveTerms(focusQuery), source);
+
     private static bool IsListingQuery(string query, IReadOnlyList<string> terms, string source)
     {
         if (terms.Count == 0

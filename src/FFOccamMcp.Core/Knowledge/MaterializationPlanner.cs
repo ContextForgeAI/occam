@@ -62,7 +62,11 @@ public sealed class MaterializationPlanner
             request.FocusFragment,
             compiled.Truncated,
             request.MaxTokens);
-        if (compiled.FocusFallback)
+        if (compiled.Passages is { } picked)
+        {
+            assessment = MaterializationAssessmentEvaluator.ForPassages(assessment, picked, request.MaxTokens ?? 0);
+        }
+        else if (compiled.FocusFallback)
         {
             assessment = new MaterializationAssessment(
                 assessment.Focus == FocusMatchStatus.Miss ? FocusMatchStatus.Miss : FocusMatchStatus.Weak,

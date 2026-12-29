@@ -57,6 +57,11 @@ Core builds a compact `SectionIndex` over the Markdown surface. Ranking priority
 Index/TOC-like entries are strongly penalized. Exact fragments are stripped from the
 network request and retained as local intent. No embeddings or host allowlists.
 
+When a focus query comes with a budget smaller than the page, `PassageFocus` ranks
+individual passages (BM25 over body and structural context) and packs them into the
+budget. `SectionIndex` ranking remains for the other cases listed in
+[focused reads](../concepts.md#focused-reads).
+
 ---
 
 ## Projection-first budget (ADR-0007)

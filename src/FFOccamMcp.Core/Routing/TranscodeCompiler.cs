@@ -9,7 +9,10 @@ public sealed record TranscodeCompileResult(
     int TokensEstimated,
     string? TruncationStrategy = null,
     OmittedManifest? Omitted = null,
-    bool FocusFallback = false);
+    bool FocusFallback = false)
+{
+    internal PassageSelection? Passages { get; init; }
+}
 
 public static class TranscodeCompiler
 {
@@ -26,6 +29,25 @@ public static class TranscodeCompiler
         }
 
         var source = text;
+        if (options.MaxTokens is int limit
+            && !string.IsNullOrWhiteSpace(options.FocusQuery)
+            && TokenEstimator.Estimate(source) is var fullTokens && fullTokens > limit
+            && !FocusFallback.IsListing(source, options.FocusQuery)
+            && PassageFocus.Select(source, options.FocusQuery, options.FocusFragment, limit) is { } picked)
+        {
+            var pickedTokens = TokenEstimator.Estimate(picked.Markdown);
+            return new TranscodeCompileResult(
+                picked.Markdown,
+                selectorsMatched,
+                true,
+                pickedTokens,
+                "focus_window",
+                OmittedManifestBuilder.Build(source, picked.Markdown, true, "focus_window", fullTokens, pickedTokens))
+            {
+                Passages = picked,
+            };
+        }
+
         if (options.FitMarkdown)
         {
             text = FitMarkdown.Apply(text, options.FocusQuery ?? options.FocusFragment);

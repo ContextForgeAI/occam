@@ -64,6 +64,29 @@ public static class MaterializationAssessmentEvaluator
             SelectedAnswerUnitTokens: unit?.Tokens);
     }
 
+    /// <summary>Judges a passage selection by the passage it ranked first.</summary>
+    internal static MaterializationAssessment ForPassages(
+        MaterializationAssessment sectionView,
+        PassageSelection picked,
+        int maxTokens)
+    {
+        var focus = sectionView.Focus == FocusMatchStatus.Hit || picked.Coverage >= 0.8
+            ? FocusMatchStatus.Hit
+            : FocusMatchStatus.Weak;
+        return picked.AnswerClipped
+            ? new MaterializationAssessment(
+                focus,
+                MaterializationCompleteness.Incomplete,
+                "focus_body_truncated",
+                Math.Max(maxTokens + 1, Math.Max(ResponseBudgetPlanner.MinMarkdownTokens, picked.AnswerTokens + 32)),
+                picked.AnswerTokens)
+            : new MaterializationAssessment(
+                focus,
+                MaterializationCompleteness.Partial,
+                "context_truncated",
+                SelectedAnswerUnitTokens: picked.AnswerTokens);
+    }
+
     private static bool ContainsUnit(string compiled, string unit) =>
         AnswerUnitSelector.SplitBlocks(unit)
             .Where(block => !block.StartsWith('#'))
