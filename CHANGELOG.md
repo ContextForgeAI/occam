@@ -10,12 +10,24 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ### Changed
 
+- **Minimum Node.js 24.15:** Occam and its npm packages now require Node.js 24.15 or newer. Node.js 20 is out of support, and the updated dependencies need a newer runtime. Upgrade Node.js before updating Occam.
+- **Updated dependencies:** the host uses MCP C# SDK 2.5. The workers use jsdom 31, undici 8, unpdf 3, and Playwright 1.66, which brings a newer Chromium. Worker HTTP requests stay on HTTP/1.1. PDF text extraction can space punctuation differently.
+- **Cosign 3 release signatures:** release archives are signed with Cosign 3 in the Sigstore bundle format. The installer verifies these bundles with Cosign 3 or Cosign 2.4–2.x and asks for an upgrade on older versions. Bundles of earlier releases still verify.
+- **Agent SDK dependencies:** `@ff-occam/agent-sdk` no longer depends on the unused `@modelcontextprotocol/sdk`.
+
 - **Focused reads under a budget:** when a page is larger than the budget, Occam now ranks individual passages across the whole page. It can return single rows of a large table under their header, the relevant part of a long code block, and a term together with the description below it. Leftover budget is filled with nearby context. `completeness` is judged by the top-ranked passage. Pages that fit in the budget, browse queries, and oversized numbered procedures keep the previous selection.
 
 - **Duplicate pages in crawl:** links-mode `occam_crawl` returns one copy when several URLs in the same call lead to the same document, including another format of that document. Dropped URLs are listed in the new `duplicates` field. `succeeded` still counts every successful fetch.
 
+### Security
+
+- **Archive extraction in `@ff-occam/mcp`:** the launcher unpacks the host archive with `tar` 8, which fixes path and symlink escapes present in `tar` 7.
+
 ### Fixed
 
+- **Dockerfile:** the image builds again. The build stage receives the central package versions and `VERSION`, and the runtime image includes `profiles/`, `VERSION`, and the public MCP contract fingerprint.
+- **Return values on multi-method pages:** when several methods on one page each have a `Return value` section, a focused question about what one of them returns now selects the section that belongs to that method. Identifiers such as `returnValue` and `returnCode` no longer count as the verb "return".
+- **Agent SDK `research` on restricted profiles:** `research` requires only `occam_probe`, `occam_digest`, and `occam_map`. When playbook tools are unavailable, as on a locked `researcher` profile, it keeps the digest and reports the skipped stage in `warnings`.
 - **Crawl titles:** `occam_crawl` now fills `pages[].title`, which was always empty.
 - **Empty focused reads:** when a budgeted read with a focus query keeps almost nothing, as `top stories` could on a news front page, `occam`, `occam_transcode`, and `occam_digest` return the opening of the page within the budget. `occam` reports this in `hint` and marks the `focus_budget` step `degraded`. The other two set `completeness.incompleteReason` to `focus_fallback`. `occam read` prints the hint on stderr.
 

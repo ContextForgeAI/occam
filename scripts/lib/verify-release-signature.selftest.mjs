@@ -172,10 +172,65 @@ function testPositiveAndNegatives() {
   }
 }
 
+function testBundleFormats() {
+  const root = tempRoot();
+  try {
+    const { archivePath, bundlePath } = writePair(root);
+    const run = (gitVersion, verifyStatus = 0) => {
+      const calls = [];
+      const runner = (args) => {
+        calls.push(args);
+        if (args[0] === "version") {
+          return { status: 0, stdout: `GitVersion:    ${gitVersion}\n`, stderr: "" };
+        }
+        return { status: verifyStatus, stdout: "", stderr: verifyStatus ? "rejected" : "" };
+      };
+      return {
+        calls,
+        verify: () => verifyRequiredCosignBundle({ archivePath, bundlePath, version: "1.4.6", runner }),
+      };
+    };
+
+    // Legacy bundle: no version probe and no extra flag.
+    fs.writeFileSync(bundlePath, JSON.stringify({ base64Signature: "x", cert: "y" }));
+    const legacy = run("v2.2.0");
+    legacy.verify();
+    assert.equal(legacy.calls.length, 1);
+    assert.ok(!legacy.calls[0].includes("--new-bundle-format"));
+
+    fs.writeFileSync(bundlePath, JSON.stringify({ mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json" }));
+    for (const [gitVersion, expectFlag] of [
+      ["v2.4.0", true],
+      ["v2.6.6", true],
+      ["2.5.3", true],
+      ["v3.1.7", false],
+      ["(devel)", false],
+    ]) {
+      const attempt = run(gitVersion);
+      attempt.verify();
+      const args = attempt.calls[1];
+      assert.equal(args.includes("--new-bundle-format"), expectFlag, gitVersion);
+      assert.equal(args[args.indexOf("--certificate-identity") + 1], expectedReleaseCertificateIdentity("1.4.6"));
+      assert.equal(args[args.indexOf("--certificate-oidc-issuer") + 1], GITHUB_ACTIONS_OIDC_ISSUER);
+    }
+
+    for (const gitVersion of ["v2.2.4", "v1.13.0"]) {
+      const old = run(gitVersion);
+      assert.throws(old.verify, /Upgrade to Cosign 3/);
+      assert.equal(old.calls.length, 1);
+    }
+    assert.throws(run("v2.4.1", 1).verify, /cosign verify-blob failed[\s\S]*Upgrade to Cosign 3/);
+    assert.throws(run("v3.1.7", 1).verify, /cosign verify-blob failed/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 function main() {
   testPolicyResolution();
   testIdentityStrings();
   testPositiveAndNegatives();
+  testBundleFormats();
   console.log("verify-release-signature.selftest: OK (local contract)");
 }
 

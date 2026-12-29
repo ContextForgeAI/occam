@@ -140,6 +140,14 @@ for (const rid of ["linux-x64", "osx-arm64", "win-x64"]) {
   assert.match(publish, new RegExp(`ff-occam-\\$\\{VERSION\\}-${rid}\\.tar\\.gz\\.bundle`));
 }
 
+// Cosign 3 signs in the Sigstore bundle format; the legacy format stays off.
+for (const workflow of [publish, verifier]) {
+  assert.match(workflow, /cosign-release: v3\.\d+\.\d+/);
+}
+assert.doesNotMatch(publish, /--new-bundle-format=false/);
+assert.match(publish, /application\/vnd\.dev\.sigstore\.bundle/);
+assert.match(publish, /verify-release-signature\.mjs/);
+
 assert.match(verifier, /^permissions:\n  contents: read$/m);
 assert.doesNotMatch(verifier, /contents: write|id-token: write|cosign sign-blob|gh release upload|--method PATCH/);
 assert.match(verifier, /gh release download/);

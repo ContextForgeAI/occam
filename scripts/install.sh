@@ -26,7 +26,7 @@ Usage: install.sh [options]
 
 Level A (clone + SDK): clone the repo first, then run this script (avoid curl|bash in prod).
 
-Level B (release tarball): pass --from-url or set OCCAM_RELEASE_URL — Node 20+ only, no .NET SDK.
+Level B (release tarball): pass --from-url or set OCCAM_RELEASE_URL — Node 24+ only, no .NET SDK.
 
 Options:
   --install-dir PATH       Default: ~/.local/share/ff-occam

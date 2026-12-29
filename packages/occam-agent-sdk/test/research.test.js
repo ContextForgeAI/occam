@@ -1,8 +1,52 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { research } from "../dist/research.js";
+import { OccamAgentClient } from "../dist/client.js";
 
 describe("research partial results", () => {
+  it("keeps digest and warns once on a locked researcher profile", async () => {
+    const tools = ["occam_client_capabilities", "occam_probe", "occam_digest", "occam_map", "occam_extract_knowledge"];
+    const called = [];
+    const client = Object.create(OccamAgentClient.prototype);
+    Object.assign(client, {
+      async listTools() {
+        return { tools: tools.map((name) => ({ name })) };
+      },
+      async callTool(name) {
+        called.push(name);
+        return { ok: true, profileLocked: true, activeProfile: "researcher" };
+      },
+      async probe() {
+        return { ok: true };
+      },
+      async digest() {
+        return {
+          ok: true,
+          combined: "# locked",
+          items: [
+            { url: "https://example.com/a", ok: true },
+            { url: "https://example.com/b", ok: true },
+            { url: "https://example.com/c", ok: false, failure: { code: "thin_extract" } },
+          ],
+        };
+      },
+    });
+
+    const result = await research(
+      { urls: "https://example.com", autoHeal: true, playbookJson: "{}" },
+      client,
+    );
+
+    assert.equal(result.ok, true);
+    assert.equal(result.combinedMarkdown, "# locked");
+    assert.equal(result.probes.length, 1);
+    assert.equal(result.knowledge, undefined);
+    assert.equal(result.warnings.length, 2);
+    assert.match(result.warnings[0], /occam_playbook_resolve.*OCCAM_PROFILE_LOCK/);
+    assert.match(result.warnings[1], /occam_playbook_heal.*OCCAM_PROFILE_LOCK/);
+    assert.ok(called.every((name) => name === "occam_client_capabilities"));
+  });
+
   it("keeps digest markdown when a later optional stage throws", async () => {
     const markdown = "# kept after digest";
     const client = {

@@ -5,8 +5,8 @@
  */
 import { execSync } from "node:child_process";
 
-const MIN_NODE_VERSION = "20.18.1";
-const MIN_NODE_PARTS = [20, 18, 1];
+const MIN_NODE_VERSION = "24.15.0";
+const MIN_NODE_PARTS = [24, 15, 0];
 const MIN_DOTNET_MAJOR = 10;
 
 function fail(message) {

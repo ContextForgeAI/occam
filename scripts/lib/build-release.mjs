@@ -12,7 +12,7 @@ import { parseSemanticVersion } from "./release-version.mjs";
 import { validateReleaseRoot } from "./operator/install-user-cli.mjs";
 import { PUBLISHED_RELEASE_RIDS, isPublishedReleaseRid } from "./resolve-rid.mjs";
 
-const MIN_NODE_MAJOR = 20;
+const MIN_NODE_MAJOR = 24;
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../..");

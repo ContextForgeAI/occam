@@ -24,10 +24,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: "24"
       - name: Clean-install regression selftest
         run: node scripts/lib/clean-install-regression.selftest.mjs
 
@@ -44,7 +44,7 @@ jobs:
           apt-get install -y -qq curl ca-certificates tar
           command -v node && exit 1 || true
           command -v dotnet && exit 1 || true
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Bootstrap must fail with actionable Node message
         run: |
           set +e
@@ -54,7 +54,7 @@ jobs:
           echo "exit=$code"
           cat /tmp/err.txt
           test "$code" -ne 0
-          grep -qi 'Node.js 20+ is required to install Occam' /tmp/err.txt
+          grep -qi 'Node.js 24+ is required to install Occam' /tmp/err.txt
           grep -qi 'No .NET SDK is required' /tmp/err.txt
 
   release-install-no-dotnet:
@@ -66,11 +66,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: "24"
 
       # Intentional: do NOT setup-dotnet — Level B must not need the SDK.
 
@@ -84,7 +84,10 @@ jobs:
           fi
 
       - name: Install Cosign (required-cosign-v1 releases)
-        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          # Cosign 3 writes Sigstore bundles; the installer adapts verification for Cosign 2.4+.
+          cosign-release: v3.1.7
 
       - name: Bootstrap into isolated install dir (Linux/macOS)
         if: runner.os != 'Windows'

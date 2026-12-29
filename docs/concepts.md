@@ -67,6 +67,7 @@ When a read has both a focus query and a token budget and the page is larger tha
 - Returned passages keep that context. Rows from one table share one header, and shortened code stays inside a fence.
 - Identifiers such as `proxy_pass`, `path.basename`, and `readTimeout` match exactly first. Their parts and a few common synonyms count for less. `source maps` also finds `sourcemap`.
 - The entry that defines an identifier outranks passing mentions. Questions about a default, a limit, or a quantity favor passages with figures. A "what is" question about the subject of the page favors its opening explanation.
+- On a reference page where several methods each have a `Return value` section, a question such as `What does Array.push() return` keeps the section under the heading of that method and leaves out the others. Name the method in the query. Without a name that matches one of those headings, Occam ranks the sections like any other passage.
 - If the best passage alone exceeds the budget, Occam returns its most relevant sentences. For a table row it shortens the longest cell and keeps the others.
 - Leftover budget goes to nearby context and weaker matches.
 

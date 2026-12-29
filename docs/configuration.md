@@ -127,7 +127,7 @@ HTTP daemon recycle: RSS default 768 MB (non-numeric or below 32 falls back to 5
 | `OCCAM_PROXY_LIST_FILE` | network | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Services/ProxyListParser.cs:10` |
 | `OCCAM_RECEIPTS` | evidence | Receipt v1. When unset, follows OCCAM_EVIDENCE_MCP. Off unless that flag or this variable turns receipts on. | `src/FFOccamMcp.Core/Consensus/ConsensusService.cs:117` |
 | `OCCAM_RELEASE_BASE` | install | Operator setting. Unset uses the code default at the reader. | `scripts/get-ff-occam.ps1:69` |
-| `OCCAM_RELEASE_BASE_URL` | install | Operator setting. Unset uses the code default at the reader. | `packages/occam-mcp/bin/occam-mcp.js:50` |
+| `OCCAM_RELEASE_BASE_URL` | install | Operator setting. Unset uses the code default at the reader. | `packages/occam-mcp/bin/occam-mcp.js:48` |
 | `OCCAM_REMOTE_MAX_SESSIONS` | remote | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Transport/RemoteMcpAuthOptions.cs:43` |
 | `OCCAM_REPO_URL` | runtime | Operator setting. Unset uses the code default at the reader. | `scripts/install.ps1:12` |
 | `OCCAM_REQUEST_HEADERS_FILE` | runtime | Operator setting. Unset uses the code default at the reader. | `src/FFOccamMcp.Core/Session/RequestHeadersMerger.cs:37` |

@@ -5,7 +5,7 @@
 
 .DESCRIPTION
   Level A: clone the repo, then run with -Ref pinned to a release tag (requires .NET SDK).
-  Level B: -FromUrl / OCCAM_RELEASE_URL — pre-built tarball, Node 20+ only, no SDK on target.
+  Level B: -FromUrl / OCCAM_RELEASE_URL — pre-built tarball, Node 24+ only, no SDK on target.
   Avoid irm | iex in production (supply-chain risk).
 
 .EXAMPLE

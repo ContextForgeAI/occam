@@ -45,7 +45,7 @@ function main() {
   const result = ensureWorkersDeps(root, { force: args.force, quiet: args.quiet });
   if (!result.ok) {
     console.error(`[occam install-workers] FAIL ${result.detail}`);
-    console.error("Hint: need Node 20+ and network access to the npm registry.");
+    console.error("Hint: need Node 24+ and network access to the npm registry.");
     process.exit(1);
   }
 

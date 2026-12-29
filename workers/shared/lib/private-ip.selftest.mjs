@@ -1,6 +1,7 @@
 // Self-test for the SSRF / private-IP guard. Run: node workers/shared/lib/private-ip.selftest.mjs
 // Wired (non-fatal) into occam-doctor. Focus: the both-families + pinning hardening.
 import http from "node:http";
+import { fetch } from "undici";
 import {
   isPrivateIp,
   resolveAndValidateHost,

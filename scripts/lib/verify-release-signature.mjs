@@ -16,7 +16,11 @@
  *     (compatible with published Level B / rc.2 installers)
  *   - signaturePolicy=sha256-only → integrity only
  *   - signaturePolicy=required-cosign-v1 → Cosign bundle required + identity match
- *     (for future signed releases; not required by current public bootstrap)
+ *
+ * Bundle formats:
+ *   - legacy Cosign JSON bundle (releases signed with Cosign 2) → plain verify-blob
+ *   - Sigstore bundle (releases signed with Cosign 3) → plain verify-blob on Cosign 3+,
+ *     --new-bundle-format on Cosign 2.4–2.x, upgrade error on older Cosign
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -65,6 +69,36 @@ export function expectedReleaseCertificateIdentity(version) {
   return `https://github.com/${OCCAM_RELEASE_WORKFLOW_PATH}@refs/tags/v${cleaned}`;
 }
 
+const SIGSTORE_BUNDLE_MEDIA_TYPE = "application/vnd.dev.sigstore.bundle";
+const COSIGN_UPGRADE_HINT =
+  "Upgrade to Cosign 3 (https://docs.sigstore.dev/cosign/system_config/installation/) and re-run the installer.";
+
+/**
+ * Extra verify-blob flags needed for this bundle and the installed Cosign.
+ * @param {any} bundle parsed bundle JSON
+ * @param {(args: string[]) => { status: number|null, stdout: string, stderr: string }} runner
+ * @returns {string[]}
+ */
+function cosignBundleFormatArgs(bundle, runner) {
+  const mediaType = bundle && typeof bundle === "object" ? bundle.mediaType : undefined;
+  if (typeof mediaType !== "string" || !mediaType.startsWith(SIGSTORE_BUNDLE_MEDIA_TYPE)) {
+    return [];
+  }
+  const probe = runner(["version"]);
+  if (probe.status === null) {
+    throw new Error(`cosign verify-blob failed to start: ${probe.stderr || "status=null"}`);
+  }
+  const match = /GitVersion:\s*v?(\d+)\.(\d+)/.exec(`${probe.stdout || ""}\n${probe.stderr || ""}`);
+  if (!match) return [];
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  if (major >= 3) return [];
+  if (major === 2 && minor >= 4) return ["--new-bundle-format"];
+  throw new Error(
+    `cosign ${major}.${minor} cannot verify this release's Sigstore bundle. ${COSIGN_UPGRADE_HINT}`,
+  );
+}
+
 /**
  * @param {{
  *   archivePath: string,
@@ -84,10 +118,9 @@ export function verifyRequiredCosignBundle(options) {
   if (!fs.existsSync(bundlePath)) {
     throw new Error(`required Cosign bundle missing: ${bundlePath}`);
   }
-  let bundleRaw = "";
+  let bundle;
   try {
-    bundleRaw = fs.readFileSync(bundlePath, "utf8");
-    JSON.parse(bundleRaw);
+    bundle = JSON.parse(fs.readFileSync(bundlePath, "utf8"));
   } catch {
     throw new Error(`malformed Cosign bundle JSON: ${bundlePath}`);
   }
@@ -105,6 +138,7 @@ export function verifyRequiredCosignBundle(options) {
       };
     });
 
+  const formatArgs = cosignBundleFormatArgs(bundle, runner);
   const args = [
     "verify-blob",
     archivePath,
@@ -114,6 +148,7 @@ export function verifyRequiredCosignBundle(options) {
     identity,
     "--certificate-oidc-issuer",
     issuer,
+    ...formatArgs,
   ];
   const result = runner(args);
   if (result.status === null) {
@@ -124,7 +159,8 @@ export function verifyRequiredCosignBundle(options) {
       `cosign verify-blob failed for required signaturePolicy` +
         `\n  identity: ${identity}` +
         `\n  issuer: ${issuer}` +
-        `\n  ${result.stderr || result.stdout || `exit ${result.status}`}`,
+        `\n  ${result.stderr || result.stdout || `exit ${result.status}`}` +
+        (formatArgs.length > 0 ? `\n  If Cosign 2 cannot read this bundle: ${COSIGN_UPGRADE_HINT}` : ""),
     );
   }
   return { identity, issuer, ok: true };

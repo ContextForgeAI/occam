@@ -261,7 +261,7 @@ internal static partial class FocusRetention
         if (returnAnswer >= 0)
         {
             working = TryKeep(source, working, blocks[returnAnswer], scores, unitBlocks, maxTokens, focusQuery, focusFragment);
-            var returnFollow = FindReturnValueFollowIndex(blocks);
+            var returnFollow = FindReturnValueFollowIndex(blocks, focusQuery, focusFragment).Follow;
             if (returnFollow >= 0 && returnFollow != returnAnswer)
             {
                 var heading = PreviousHeading(blocks, returnFollow);
@@ -1118,7 +1118,7 @@ internal static partial class FocusRetention
             return -1;
         }
 
-        var returnFollow = FindReturnValueFollowIndex(blocks);
+        var (returnFollow, scopeEnd) = FindReturnValueFollowIndex(blocks, focusQuery, focusFragment);
         if (returnFollow < 0)
         {
             return -1;
@@ -1130,12 +1130,20 @@ internal static partial class FocusRetention
             return returnFollow;
         }
 
-        var later = FindLaterMethodReturnIndex(blocks, returnFollow, identifiers);
+        var later = FindLaterMethodReturnIndex(blocks, returnFollow, scopeEnd, identifiers);
         return later >= 0 ? later : returnFollow;
     }
 
-    private static int FindReturnValueFollowIndex(IReadOnlyList<string> blocks)
+    /// <summary>
+    /// The Return value answer for the asked method. On a page with several, only the section
+    /// whose enclosing headings name that method qualifies, and the scope ends with that owner.
+    /// </summary>
+    private static (int Follow, int ScopeEnd) FindReturnValueFollowIndex(
+        IReadOnlyList<string> blocks,
+        string? focusQuery,
+        string? focusFragment)
     {
+        var candidates = new List<(int Heading, int Follow, List<int> Owners)>();
         for (var i = 0; i < blocks.Count; i++)
         {
             if (!IsReturnValueHeading(blocks[i]))
@@ -1146,16 +1154,94 @@ internal static partial class FocusRetention
             var follow = NextAnswerIndex(blocks, i);
             if (follow > i && IsAnswerCandidate(blocks[follow]))
             {
-                return follow;
+                candidates.Add((i, follow, EnclosingHeadings(blocks, i)));
             }
         }
 
-        return -1;
+        if (candidates.Count == 0)
+        {
+            return (-1, blocks.Count);
+        }
+
+        if (candidates.Count == 1)
+        {
+            return (candidates[0].Follow, blocks.Count);
+        }
+
+        var terms = DistinctiveTerms(focusQuery, focusFragment)
+            .Where(term => !ContainsReturnVerb(term) && term is not ("value" or "method" or "function"))
+            .ToList();
+        var scores = new double[candidates.Count];
+        var owners = candidates.Select(c => c.Owners.Count > 0 ? c.Owners[0] : -1).ToArray();
+        var ownerDepth = Enumerable.Repeat(int.MaxValue, candidates.Count).ToArray();
+        foreach (var term in terms)
+        {
+            var depths = candidates
+                .Select(c => c.Owners.FindIndex(owner => HeadingNames(blocks[owner], term)))
+                .ToArray();
+            var hits = depths.Count(depth => depth >= 0);
+            if (hits == 0 || hits == candidates.Count)
+            {
+                continue;
+            }
+
+            for (var c = 0; c < candidates.Count; c++)
+            {
+                if (depths[c] < 0)
+                {
+                    continue;
+                }
+
+                scores[c] += 1.0 / hits;
+                if (depths[c] < ownerDepth[c])
+                {
+                    ownerDepth[c] = depths[c];
+                    owners[c] = candidates[c].Owners[depths[c]];
+                }
+            }
+        }
+
+        var best = Array.IndexOf(scores, scores.Max());
+        if (scores[best] <= 0)
+        {
+            return (-1, blocks.Count);
+        }
+
+        var level = HeadingLevel(blocks[owners[best]]);
+        var end = candidates[best].Follow + 1;
+        while (end < blocks.Count && (HeadingLevel(blocks[end]) is var next && (next == 0 || next > level)))
+        {
+            end++;
+        }
+
+        return (candidates[best].Follow, end);
     }
+
+    /// <summary>Headings above <paramref name="index"/>, nearest first.</summary>
+    private static List<int> EnclosingHeadings(IReadOnlyList<string> blocks, int index)
+    {
+        var owners = new List<int>();
+        var level = HeadingLevel(blocks[index]);
+        for (var i = index - 1; i >= 0 && level > 1; i--)
+        {
+            var outer = HeadingLevel(blocks[i]);
+            if (outer > 0 && outer < level)
+            {
+                owners.Add(i);
+                level = outer;
+            }
+        }
+
+        return owners;
+    }
+
+    private static bool HeadingNames(string heading, string term) =>
+        ContainsIdentifier(MarkdownLinkRegex().Replace(heading, "$1"), term);
 
     private static int FindLaterMethodReturnIndex(
         IReadOnlyList<string> blocks,
         int returnFollow,
+        int scopeEnd,
         IReadOnlyList<string> identifiers)
     {
         if (identifiers.Count == 0)
@@ -1163,7 +1249,7 @@ internal static partial class FocusRetention
             return -1;
         }
 
-        for (var i = returnFollow + 1; i < blocks.Count; i++)
+        for (var i = returnFollow + 1; i < scopeEnd; i++)
         {
             if (!IsAnswerCandidate(blocks[i]))
             {
@@ -1227,9 +1313,11 @@ internal static partial class FocusRetention
             || visible.StartsWith("the " + identifier + "()", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool ContainsReturnVerb(string text) =>
-        text.Contains("return", StringComparison.OrdinalIgnoreCase)
-        || text.Contains("возвраща", StringComparison.OrdinalIgnoreCase);
+    internal static bool ContainsReturnVerb(string text) => ReturnVerbRegex().IsMatch(text);
+
+    // Whole words only: returnValue, return_code, and nonreturning are not the verb.
+    [GeneratedRegex(@"(?<![\p{L}\p{N}_])(?:return(?:s|ed|ing)?|возвраща(?:ет|ют|ется|ются|ть|я)|возвращаем(?:ое|ый|ая|ого)|возврат(?:ит|ят))(?![\p{L}\p{N}_])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ReturnVerbRegex();
 
     [GeneratedRegex(@"\[([^\]]+)\]\([^)]+\)")]
     private static partial Regex MarkdownLinkRegex();

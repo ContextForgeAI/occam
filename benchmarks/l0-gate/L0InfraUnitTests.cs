@@ -115,19 +115,19 @@ internal static class L0InfraUnitTests
         assert("node version parse invalid null", !NodeRuntime.TryParseNodeVersion(null, out _));
 
         assert("node version 18.19.1 unsupported", !NodeRuntime.IsVersionSupported(new Version(18, 19, 1)));
-        assert("node version 20.18.0 unsupported", !NodeRuntime.IsVersionSupported(new Version(20, 18, 0)));
-        assert("node version 20.18.1 supported", NodeRuntime.IsVersionSupported(new Version(20, 18, 1)));
-        assert("node version 20.19.0 supported", NodeRuntime.IsVersionSupported(new Version(20, 19, 0)));
-        assert("node version 22.0.0 supported", NodeRuntime.IsVersionSupported(new Version(22, 0, 0)));
+        assert("node version 24.14.1 unsupported", !NodeRuntime.IsVersionSupported(new Version(24, 14, 1)));
+        assert("node version 24.15.0 supported", NodeRuntime.IsVersionSupported(new Version(24, 15, 0)));
+        assert("node version 24.16.0 supported", NodeRuntime.IsVersionSupported(new Version(24, 16, 0)));
+        assert("node version 26.0.0 supported", NodeRuntime.IsVersionSupported(new Version(26, 0, 0)));
 
         var versions = new Dictionary<string, Version?>(StringComparer.Ordinal)
         {
             ["/usr/bin/node"] = new(18, 19, 1),
-            ["/opt/old/node"] = new(20, 18, 0),
-            ["/usr/local/bin/node"] = new(20, 20, 2),
+            ["/opt/old/node"] = new(24, 14, 1),
+            ["/usr/local/bin/node"] = new(24, 16, 0),
             ["/opt/missing/node"] = null,
         };
-        assert("node candidate skips 18 and 20.18.0 to pick 20.20.2",
+        assert("node candidate skips 18 and 24.14.1 to pick 24.16.0",
             NodeRuntime.SelectBestCandidate(
                 ["/usr/bin/node", "/opt/old/node", "/usr/local/bin/node"],
                 p => versions.GetValueOrDefault(p)) == "/usr/local/bin/node");

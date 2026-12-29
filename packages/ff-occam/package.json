@@ -35,7 +35,7 @@
     "prepublishOnly": "npm test"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=24.15.0"
   },
   "dependencies": {
     "@ff-occam/mcp": "1.4.6"

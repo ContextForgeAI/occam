@@ -107,6 +107,7 @@ internal static partial class PassageFocus
         public bool Definition;
         public bool Quantity;
         public bool HowTo;
+        public bool AsksReturn;
     }
 
     /// <summary>Returns null when the page gives this selector nothing solid to work with.</summary>
@@ -137,6 +138,11 @@ internal static partial class PassageFocus
             return null;
         }
 
+        if (query.AsksReturn)
+        {
+            ScopeReturnSections(passages, headings, query);
+        }
+
         BoostFragment(source, focusQuery, focusFragment, passages);
         return Pack(passages, query, maxTokens);
     }
@@ -153,6 +159,7 @@ internal static partial class PassageFocus
         };
 
         var bounded = focusQuery[..Utf16Boundary.PrefixLength(focusQuery, 600)];
+        query.AsksReturn = FocusRetention.ContainsReturnVerb(bounded);
         var words = FocusLexicon.Words(FocusLexicon.Visible(bounded.Replace('’', '\'').Replace("'s", string.Empty, StringComparison.Ordinal)));
         var seen = new HashSet<string>(StringComparer.Ordinal);
         string? previous = null;
@@ -1369,6 +1376,105 @@ internal static partial class PassageFocus
         return keys.Contains(key);
     }
 
+    /// <summary>
+    /// On a reference page with one "Return value" section per method, keeps only the sections
+    /// that belong to the methods named in the query.
+    /// </summary>
+    private static void ScopeReturnSections(List<Passage> passages, List<Heading> headings, Query query)
+    {
+        var sections = headings
+            .Where(h => h.Path.Length > 1 && h.Covered > 0
+                && ReturnHeading().IsMatch(FocusLexicon.Visible(h.Line).TrimStart('#', ' ')))
+            .ToList();
+        if (sections.Count < 2)
+        {
+            return;
+        }
+
+        var affinity = new double[sections.Count];
+        var matched = sections.Select(_ => new List<int>()).ToArray();
+        for (var t = 0; t < query.Terms.Count; t++)
+        {
+            var term = query.Terms[t];
+            // Weak words such as "get" or "create" still name methods; the question's own words do not.
+            if (term.Mass <= 0 || term.Key is "return" or "valu" or "value" or "method" or "function" or "type"
+                || term.Key.StartsWith("возвра", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var index = t;
+            var strength = sections
+                .Select(s => s.Path.Take(s.Path.Length - 1).Max(h => h.Tf[index]))
+                .ToArray();
+            // A synonym or a shared prefix counts only when no heading has the name itself.
+            var need = strength.Any(s => s >= 1) ? 1.0 : term.Identifier ? 0.6 : 0.5;
+            var hits = strength.Select(s => s >= need).ToArray();
+            var count = hits.Count(hit => hit);
+            if (count == 0 || count == sections.Count)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < sections.Count; i++)
+            {
+                if (hits[i])
+                {
+                    affinity[i] += term.Mass / count;
+                    matched[i].Add(t);
+                }
+            }
+        }
+
+        var top = affinity.Max();
+        // When the named identifier owns none of these sections, other words would pick a stranger.
+        if (top <= 0 || (query.Terms.Any(term => term.Identifier && term.Mass > 0)
+            && !Enumerable.Range(0, query.Terms.Count).Any(t => query.Terms[t].Identifier
+                && sections.Any(s => s.Path.Take(s.Path.Length - 1).Any(h => h.Tf[t] >= 0.6)))))
+        {
+            return;
+        }
+
+        var owned = new HashSet<Heading>();
+        Heading? first = null;
+        var foreign = new HashSet<Heading>();
+        var explained = new HashSet<int>();
+        foreach (var i in Enumerable.Range(0, sections.Count).OrderByDescending(i => affinity[i]))
+        {
+            // A second method in the same question keeps its own section.
+            if (affinity[i] >= top * 0.99 || matched[i].Any(t => !explained.Contains(t) && !query.Terms[t].Hint))
+            {
+                first ??= sections[i];
+                owned.Add(sections[i]);
+                explained.UnionWith(matched[i]);
+            }
+            else
+            {
+                foreign.Add(sections[i]);
+            }
+        }
+
+        var best = passages.MaxBy(p => p.Score)!;
+        var (bestScore, bestCoverage) = (best.Score, best.Coverage);
+        foreach (var p in passages)
+        {
+            if (p.Section is null)
+            {
+                continue;
+            }
+
+            if (p.Section.Path.Any(foreign.Contains))
+            {
+                p.Score = 0;
+            }
+            else if (owned.Contains(p.Section) && p.Depth == 0 && !p.Navigation)
+            {
+                p.Score = Math.Max(p.Score, bestScore * (p.Section == first ? 1.05 : 0.8));
+                p.Coverage = Math.Max(p.Coverage, bestCoverage);
+            }
+        }
+    }
+
     private static void BoostFragment(string source, string? focusQuery, string? fragment, List<Passage> passages)
     {
         if (string.IsNullOrWhiteSpace(fragment))
@@ -1972,6 +2078,9 @@ internal static partial class PassageFocus
 
     [GeneratedRegex(@"^\s*(?:what(?:'s|’s| is| are| does| do)\b|define\b|explain\b|meaning of\b|что\s|чем\s+является|was ist\b|qu'est)|什么|是啥|とは|何|\b(?:definition|meaning|overview|summary|purpose)\b", Ci)]
     private static partial Regex DefinitionQuery();
+
+    [GeneratedRegex(@"^[*_`\s]*(?:return(?:s| value| values| type)?|возвращаемое значение|возвращаемые значения)[*_`\s:#¶]*$", Ci)]
+    private static partial Regex ReturnHeading();
 
     [GeneratedRegex(@"\bhow (?:many|much|long|often|big|large|far)\b|\b(?:limit|limits|maximum|minimum|max|min|size|quota|default|port|timeout|duration|length)\b|сколько|максимальн|минимальн|лимит|ограничени|по умолчанию|размер|порт", Ci)]
     private static partial Regex QuantityQuery();

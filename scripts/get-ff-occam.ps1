@@ -4,7 +4,7 @@
   Occam — one-liner bootstrap for Windows (irm | iex).
 
 .DESCRIPTION
-  Node 20+ only — NO git, NO .NET SDK on the install machine.
+  Node 24+ only — NO git, NO .NET SDK on the install machine.
   Mirrors scripts/get-ff-occam.sh.
   Quiet by default. Set OCCAM_VERBOSE=1 for doctor/smoke internals.
 
@@ -82,7 +82,7 @@ $ManifestUrl = if ($env:OCCAM_RELEASE_MANIFEST_URL) {
   "$ReleaseBase/ff-occam-$Version-$Rid-manifest.json"
 }
 
-$MinNodeMajor = 20
+$MinNodeMajor = 24
 $script:InstallTransactionTarget = $null
 $script:InstallTransactionBackup = $null
 $script:InstallTransactionActive = $false
@@ -106,7 +106,7 @@ function Test-NodeVersion {
     throw @"
 Node.js $MinNodeMajor+ is required to install Occam (node not found on PATH).
 
-Install Node 20+ from https://nodejs.org/, then re-run:
+Install Node 24+ from https://nodejs.org/, then re-run:
   irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.6/scripts/get-ff-occam.ps1 | iex
 
 No .NET SDK is required for this release install path.
@@ -319,7 +319,7 @@ function Download-File([string]$Url, [string]$Dest) {
 download failed $($script:OccamEmDash) release tarball not available.
   url: $Url
   Do NOT build from source (no dotnet build / publish / run).
-  STOP and tell the user, or retry after Node 20+ / network / publishing the release.
+  STOP and tell the user, or retry after Node 24+ / network / publishing the release.
   maintainer: tag v$Version and ensure GitHub Release assets exist
   see: INSTALL.md
 "@
@@ -818,11 +818,47 @@ See INSTALL.md (Cosign / signaturePolicy).
 "@
         }
         $expectedIdentity = "https://github.com/ContextForgeAI/occam/.github/workflows/occam-release.yml@refs/tags/v$Version"
+        # Mirrors verify-release-signature.mjs: Cosign 2.4+ needs a flag for Sigstore bundles.
+        $formatArgs = @()
+        $upgradeHint = "Upgrade to Cosign 3 (https://docs.sigstore.dev/cosign/system_config/installation/) and re-run the installer."
+        $bundleMediaType = ""
+        try {
+          $bundleJson = Get-Content -LiteralPath $bundlePath -Raw | ConvertFrom-Json
+          if ($bundleJson -and $bundleJson.PSObject.Properties["mediaType"]) {
+            $bundleMediaType = [string]$bundleJson.mediaType
+          }
+        } catch {
+          # Cosign reports malformed bundles itself.
+        }
+        if ($bundleMediaType.StartsWith("application/vnd.dev.sigstore.bundle")) {
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = "Continue"
+          try {
+            $cosignVersion = (& cosign version 2>&1 | ForEach-Object { "$_" }) -join "`n"
+          } finally {
+            $ErrorActionPreference = $prevEap
+          }
+          if ($cosignVersion -match 'GitVersion:\s*v?(\d+)\.(\d+)') {
+            $cosignMajor = [int]$Matches[1]
+            $cosignMinor = [int]$Matches[2]
+            if ($cosignMajor -eq 2 -and $cosignMinor -ge 4) {
+              $formatArgs = @("--new-bundle-format")
+            } elseif ($cosignMajor -lt 3) {
+              throw "cosign $cosignMajor.$cosignMinor cannot verify this release's Sigstore bundle. $upgradeHint"
+            }
+          }
+        }
         & cosign verify-blob $tarballPath `
           --bundle $bundlePath `
           --certificate-identity $expectedIdentity `
-          --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
-        if ($LASTEXITCODE -ne 0) { throw "cosign verify-blob failed" }
+          --certificate-oidc-issuer "https://token.actions.githubusercontent.com" `
+          @formatArgs
+        if ($LASTEXITCODE -ne 0) {
+          if ($formatArgs.Count -gt 0) {
+            throw "cosign verify-blob failed. If Cosign 2 cannot read this bundle: $upgradeHint"
+          }
+          throw "cosign verify-blob failed"
+        }
       }
     }
     default { throw "unsupported release signaturePolicy: $signaturePolicy" }

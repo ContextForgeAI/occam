@@ -32,7 +32,7 @@ they refuse with a pointer to the guarded installer. Use `get-ff-occam`, then `o
 
 ## Installation
 
-**Prerequisites:** Node.js 20+ and [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) on PATH.
+**Prerequisites:** Node.js 24+ and [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) on PATH.
 
 ```bash
 # One-liner from GitHub Releases (no git, no .NET SDK)
@@ -205,7 +205,7 @@ available through `handshakeTimeoutMs`, `requestTimeoutMs`, and `shutdownTimeout
 - Linux x64
 - macOS ARM64 (Apple Silicon)
 
-Requires Node.js 20+.
+Requires Node.js 24+.
 
 ## Links
 

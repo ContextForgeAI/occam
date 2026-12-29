@@ -27,17 +27,15 @@ import {
   readFileSync,
   rmSync,
   chmodSync,
-  createReadStream,
   createWriteStream,
 } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { platform, arch } from "node:os";
 import { createHash } from "node:crypto";
-import { createGunzip } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
-import { extract as createExtract } from "tar";
+import { extract } from "tar";
 import { refuseOperatorCliVerbOrContinue } from "../lib/operator-cli-guard.mjs";
 import { ensureWorkersInstalled } from "../lib/ensure-workers-installed.mjs";
 import { resolveHostReleaseVersion } from "../lib/host-release-version.mjs";
@@ -113,11 +111,7 @@ async function downloadFile(url, destPath) {
 }
 
 async function extractTarball(tarballPath, destDir) {
-  await pipeline(
-    createReadStream(tarballPath),
-    createGunzip(),
-    createExtract({ cwd: destDir, strip: 1 }),
-  );
+  await extract({ file: tarballPath, cwd: resolve(destDir), strip: 1 });
 }
 
 function sha256OfFile(filePath) {

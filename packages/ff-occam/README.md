@@ -19,7 +19,7 @@ npm install -g ff-occam@1.4.6
 ff-occam --help
 ```
 
-Full install (recommended). **Prerequisites:** Node.js 20+ and [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) on PATH.
+Full install (recommended). **Prerequisites:** Node.js 24+ and [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) on PATH.
 
 ```powershell
 # Windows

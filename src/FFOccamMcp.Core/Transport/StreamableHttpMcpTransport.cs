@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace OccamMcp.Core.Transport;
 
 /// <summary>
-/// Standard MCP Streamable HTTP transport at <c>/mcp</c> (SDK 2.2 / protocol 2026-07-28).
+/// Standard MCP Streamable HTTP transport at <c>/mcp</c> (SDK 2.x / protocol 2026-07-28).
 /// Local-first: defaults to loopback. Custom WSS (<c>--remote</c>) remains a separate advanced path.
 /// </summary>
 public sealed class StreamableHttpMcpTransport : IMcpTransport
@@ -44,7 +44,7 @@ public sealed class StreamableHttpMcpTransport : IMcpTransport
             .AddOccamMcpServer()
             .WithHttpTransport(options =>
             {
-                // Stateless is the 2.2 default and matches 2026-07-28 Streamable HTTP.
+                // Stateless is the 2.x default and matches 2026-07-28 Streamable HTTP.
                 options.Stateless = true;
             });
 

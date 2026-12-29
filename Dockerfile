@@ -1,5 +1,5 @@
 # FF-Occam MCP — Multi-stage build
-# Runtime: .NET 10 AOT + Node.js 20 + Playwright Chromium
+# Runtime: .NET 10 AOT + Node.js 24 + Playwright Chromium
 
 # ---- Stage 1: Build AOT binary ----
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -10,7 +10,8 @@ RUN apt-get update && \
 WORKDIR /src
 
 # Copy project files first (layer caching). RID-specific restore for AOT.
-COPY Directory.Build.props .
+# Package versions are central, and the product version comes from VERSION.
+COPY Directory.Build.props Directory.Build.targets Directory.Packages.props global.json VERSION ./
 COPY src/FFOccamMcp.Core/FFOccamMcp.Core.csproj src/FFOccamMcp.Core/
 RUN dotnet restore src/FFOccamMcp.Core -r linux-x64
 
@@ -26,7 +27,7 @@ RUN dotnet publish src/FFOccamMcp.Core \
 # ---- Stage 2: Node.js workers ----
 # workers/ is a single npm workspace (members: http-extract, browser-extract,
 # css-extract). Install from the one root lockfile, not per-package.
-FROM node:20-slim AS workers
+FROM node:24-slim AS workers
 WORKDIR /app/workers
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 COPY workers/ ./
@@ -35,10 +36,10 @@ RUN npm ci --omit=dev
 # ---- Stage 3: Runtime ----
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS runtime
 
-# Install Node.js 20
+# Install Node.js 24
 RUN apt-get update && \
     apt-get install -y curl gnupg && \
-    curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
+    curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
     apt-get install -y nodejs && \
     rm -rf /var/lib/apt/lists/*
 
@@ -50,14 +51,18 @@ ENV PATH="/app:${PATH}"
 # Shared, world-readable browser path so the non-root user can use Chromium.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
-# Copy AOT binary
-COPY --from=build /app/publish/OccamMcp.Core /app/occam
+# Copy AOT binary under the name the scripts look for.
+COPY --from=build /app/publish/OccamMcp.Core /app/OccamMcp.Core
+RUN ln -s OccamMcp.Core /app/occam
 
 # Copy workers
 COPY --from=workers /app/workers /app/workers
 
-# Copy scripts
+# Copy scripts and the data files shipped in release archives.
 COPY scripts/ /app/scripts/
+COPY profiles/ /app/profiles/
+COPY corpora/public-mcp-schema-fingerprint.txt /app/corpora/
+COPY VERSION /app/VERSION
 
 # Playwright installs its own OS dependencies (distro-aware, avoids hand-maintaining
 # apt package names across base-image changes) plus Chromium, as root.

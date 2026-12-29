@@ -3,17 +3,17 @@ import { SsrfBlockedError } from "../../shared/lib/private-ip.mjs";
 import { MIN_NODE_VERSION, parseNodeVersion, isNodeVersionSupported } from "../../shared/lib/node-version.mjs";
 import { classifyPinSetupError } from "./pin-error-classifier.mjs";
 
-// 1. Version parsing and >= 20.18.1 comparison
+// 1. Version parsing and >= 24.15.0 comparison
 assert.deepEqual(parseNodeVersion("v20.18.1"), { major: 20, minor: 18, patch: 1 });
 assert.deepEqual(parseNodeVersion("20.18.1"), { major: 20, minor: 18, patch: 1 });
 assert.deepEqual(parseNodeVersion("v22.0.0-nightly.1"), { major: 22, minor: 0, patch: 0 });
 assert.equal(parseNodeVersion("not-a-version"), null);
 assert.equal(parseNodeVersion(""), null);
 assert.equal(isNodeVersionSupported("18.19.1"), false);
-assert.equal(isNodeVersionSupported("20.18.0"), false);
-assert.equal(isNodeVersionSupported("20.18.1"), true);
-assert.equal(isNodeVersionSupported("20.19.0"), true);
-assert.equal(isNodeVersionSupported("22.1.0"), true);
+assert.equal(isNodeVersionSupported("24.14.1"), false);
+assert.equal(isNodeVersionSupported("24.15.0"), true);
+assert.equal(isNodeVersionSupported("24.16.0"), true);
+assert.equal(isNodeVersionSupported("26.0.0"), true);
 
 // 2. SSRF errors pass through untouched
 assert.deepEqual(classifyPinSetupError(new SsrfBlockedError("private_ip_blocked")), {

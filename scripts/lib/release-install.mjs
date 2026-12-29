@@ -173,7 +173,7 @@ async function main() {
   console.log(`release-install: sha256 OK (${actualSha})`);
 
   const nodeMajor = Number.parseInt(process.versions.node.split(".")[0], 10);
-  const minNode = manifest.nodeMajorMin ?? 20;
+  const minNode = manifest.nodeMajorMin ?? 24;
   if (!Number.isFinite(nodeMajor) || nodeMajor < minNode) {
     fail(`Node.js ${minNode}+ required for install (found ${process.versions.node})`);
   }

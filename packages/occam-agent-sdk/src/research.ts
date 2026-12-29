@@ -51,6 +51,22 @@ function warn(warnings: string[], stage: string, error: unknown): void {
   warnings.push(`${stage}: ${message}`);
 }
 
+/** Optional stages are skipped with one warning when their tools are unavailable. */
+async function optionalTools(
+  client: OccamAgentClient,
+  tools: string[],
+  warnings: string[],
+  stage: string,
+): Promise<boolean> {
+  try {
+    await client.ensureTools(tools, "full");
+    return true;
+  } catch (error) {
+    warn(warnings, stage, error);
+    return false;
+  }
+}
+
 /**
  * Full research workflow: probe → map → digest → extract
  * 
@@ -76,10 +92,8 @@ export async function research(
   let digest: ResearchResult["digest"];
   
   try {
-    await client.ensureTools(
-      ["occam_probe", "occam_digest", "occam_map", "occam_playbook_resolve", "occam_extract_knowledge"],
-      "full",
-    );
+    // Widen straight to full so an unlocked profile switches once.
+    await client.ensureTools(["occam_probe", "occam_digest", "occam_map"], "full");
 
     // Step 1: Probe first URL for classification
     const firstUrl = urls[0];
@@ -150,7 +164,15 @@ export async function research(
     
     // Step 4: Extract knowledge from successful items with playbook schema
     const knowledgeResults = [];
-    for (const item of digest.items || []) {
+    const items = digest.items || [];
+    const canEnrich = items.some((item) => item.ok && item.url)
+      && await optionalTools(
+        client,
+        ["occam_playbook_resolve", "occam_extract_knowledge"],
+        warnings,
+        "playbookResolve/extractKnowledge",
+      );
+    for (const item of canEnrich ? items : []) {
       if (item.ok && item.url) {
         try {
           const resolve = await client.playbookResolve({ url: item.url });
@@ -174,12 +196,8 @@ export async function research(
     
     // Step 5: Auto-heal on failures (optional)
     const healSaveResults = [];
-    if (options.autoHeal && options.playbookJson) {
-      try {
-        await client.ensureTools(["occam_playbook_heal", "occam_playbook_save"], "full");
-      } catch (error) {
-        warn(warnings, "playbookHeal", error);
-      }
+    if (options.autoHeal && options.playbookJson
+      && await optionalTools(client, ["occam_playbook_heal", "occam_playbook_save"], warnings, "playbookHeal")) {
       for (const item of digest.items || []) {
         if (!item.ok && item.failure) {
           try {

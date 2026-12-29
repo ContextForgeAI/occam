@@ -143,7 +143,7 @@ export function formatMissingNodeMessage(nodeBin, meta = {}) {
     `Occam's Node runtime is no longer available at:${source}`,
     `  ${path}`,
     "",
-    "Reinstall Occam, or set OCCAM_NODE_BIN to a working Node 20+ executable.",
+    "Reinstall Occam, or set OCCAM_NODE_BIN to a working Node 24+ executable.",
   ].join("\n");
 }
 
@@ -154,7 +154,7 @@ export function formatMissingNodeMessage(nodeBin, meta = {}) {
  * @returns {{ ok: true, version: string } | { ok: false, error: string }}
  */
 export function validateNodeExecutable(nodeBin, opts = {}) {
-  const minMajor = opts.minMajor ?? 20;
+  const minMajor = opts.minMajor ?? 24;
   const bin = String(nodeBin || "").trim();
   if (!bin) {
     return { ok: false, error: formatMissingNodeMessage("(empty)") };

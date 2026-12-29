@@ -162,6 +162,8 @@ map({
 ### `research(options)`
 Full research pipeline: probe → map → digest → extract → heal/save.
 
+Only `occam_probe`, `occam_digest`, and `occam_map` are required. When the playbook tools are unavailable, as on a locked `researcher` profile, `research` skips that stage and reports it in `warnings`.
+
 ```typescript
 research({
   urls: string | string[];

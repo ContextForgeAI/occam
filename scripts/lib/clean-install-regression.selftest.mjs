@@ -169,7 +169,7 @@ function read(rel) {
     });
     const err = `${result.stderr || ""}\n${result.stdout || ""}\n${result.error?.message || ""}`;
     assert.notEqual(result.status, 0, `bootstrap must fail without node; output:\n${err}`);
-    assert.match(err, /Node\.js 20\+ is required to install Occam/i, err);
+    assert.match(err, /Node\.js 24\+ is required to install Occam/i, err);
     assert.match(err, /No \.NET SDK is required/i, err);
     assert.doesNotMatch(err, /^error: required command not found: node$/m);
   }

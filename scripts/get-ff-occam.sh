@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Occam — one-liner bootstrap (curl | bash).
-# Target: Node 20+ only — NO git, NO .NET SDK on the install machine.
+# Target: Node 24+ only — NO git, NO .NET SDK on the install machine.
 #
 #   curl -fsSL "$OCCAM_GET_URL" | bash
 #
@@ -61,7 +61,7 @@ RELEASE_BASE="${OCCAM_RELEASE_BASE:-https://github.com/ContextForgeAI/occam/rele
 RELEASE_URL="${OCCAM_RELEASE_URL:-${RELEASE_BASE}/ff-occam-${VERSION}-${RID}.tar.gz}"
 MANIFEST_URL="${OCCAM_RELEASE_MANIFEST_URL:-${RELEASE_BASE}/ff-occam-${VERSION}-${RID}-manifest.json}"
 
-MIN_NODE_MAJOR=20
+MIN_NODE_MAJOR=24
 INSTALL_TRANSACTION_TARGET=""
 INSTALL_TRANSACTION_BACKUP=""
 INSTALL_TRANSACTION_ACTIVE=0
@@ -341,7 +341,7 @@ check_node() {
     cat >&2 <<EOF
 error: Node.js ${MIN_NODE_MAJOR}+ is required to install Occam (node not found on PATH).
 
-Install Node 20+ from https://nodejs.org/ (or your package manager), then re-run:
+Install Node 24+ from https://nodejs.org/ (or your package manager), then re-run:
   curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.6/scripts/get-ff-occam.sh | bash
 
 No .NET SDK is required for this release install path.
@@ -569,7 +569,7 @@ download() {
     echo "error: download failed — release tarball not available." >&2
     echo "  url: $url" >&2
     echo "  Do NOT build from source (no dotnet build / publish / run)." >&2
-    echo "  STOP and tell the user, or retry after Node 20+ / network / publishing the release." >&2
+    echo "  STOP and tell the user, or retry after Node 24+ / network / publishing the release." >&2
     echo "  maintainer: tag v${VERSION} and ensure GitHub Release assets exist" >&2
     echo "  see: INSTALL.md" >&2
     exit 1
@@ -671,10 +671,33 @@ install_release() {
         ensure_cosign_cli
         local expected_identity
         expected_identity="https://github.com/ContextForgeAI/occam/.github/workflows/occam-release.yml@refs/tags/v${VERSION}"
-        cosign verify-blob "$tarball_path" \
+        # Mirrors verify-release-signature.mjs: Cosign 2.4+ needs a flag for Sigstore bundles.
+        local format_flag="" cosign_version cosign_major cosign_minor
+        local upgrade_hint="Upgrade to Cosign 3 (https://docs.sigstore.dev/cosign/system_config/installation/) and re-run the installer."
+        if [[ "$(json_field_optional "$bundle_path" mediaType)" == application/vnd.dev.sigstore.bundle* ]]; then
+          cosign_version="$(cosign version 2>&1 || true)"
+          if [[ "$cosign_version" =~ GitVersion:[[:space:]]*v?([0-9]+)\.([0-9]+) ]]; then
+            cosign_major="${BASH_REMATCH[1]}"
+            cosign_minor="${BASH_REMATCH[2]}"
+            if (( cosign_major == 2 && cosign_minor >= 4 )); then
+              format_flag="--new-bundle-format"
+            elif (( cosign_major < 3 )); then
+              echo "error: cosign ${cosign_major}.${cosign_minor} cannot verify this release's Sigstore bundle. ${upgrade_hint}" >&2
+              exit 1
+            fi
+          fi
+        fi
+        if ! cosign verify-blob "$tarball_path" \
           --bundle "$bundle_path" \
           --certificate-identity "$expected_identity" \
-          --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+          --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+          ${format_flag:+"$format_flag"}; then
+          echo "error: cosign verify-blob failed" >&2
+          if [[ -n "$format_flag" ]]; then
+            echo "If Cosign 2 cannot read this bundle: ${upgrade_hint}" >&2
+          fi
+          exit 1
+        fi
       fi
       ;;
     *)

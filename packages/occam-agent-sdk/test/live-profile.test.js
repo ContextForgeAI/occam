@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAgentClient } from "../dist/client.js";
+import { research } from "../dist/research.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const hostCandidates = [
@@ -70,6 +71,23 @@ describe("live MCP profiles", { skip: !host }, () => {
       );
       const listed = await client.listTools();
       assert.equal(listed.tools.some((tool) => tool.name === "occam_probe"), false);
+    });
+  });
+
+  it("finishes research with a warning on a locked researcher profile", async () => {
+    await withClient({ OCCAM_PROFILE: "researcher", OCCAM_PROFILE_LOCK: "1" }, async (client) => {
+      // Real tool list and lock; stubbed fetches keep the test offline.
+      client.probe = async () => ({ ok: true });
+      client.digest = async () => ({
+        ok: true,
+        combined: "# kept",
+        items: [{ url: "https://example.com/", ok: true }],
+      });
+      const result = await research({ urls: "https://example.com/" }, client);
+      assert.equal(result.ok, true, result.error);
+      assert.equal(result.combinedMarkdown, "# kept");
+      assert.equal(result.warnings.length, 1);
+      assert.match(result.warnings[0], /occam_playbook_resolve.*OCCAM_PROFILE_LOCK/);
     });
   });
 });

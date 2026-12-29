@@ -6,13 +6,13 @@ namespace OccamMcp.Core.Workers;
 /// <summary>
 /// Canonical Node executable resolution for worker/daemon spawns.
 /// Precedence: OCCAM_NODE_BIN → {OCCAM_HOME}/runtime/node-bin → {OCCAM_HOME}/bin/node →
-/// well-known platform paths (filtered to >= 20.18.1) → bare "node" on PATH.
+/// well-known platform paths (filtered to >= 24.15.0) → bare "node" on PATH.
 /// </summary>
 public static class NodeRuntime
 {
     public const string RuntimeNodeBinRelativePath = "runtime/node-bin";
-    public const string MinSupportedVersionString = "20.18.1";
-    public static readonly Version MinSupportedVersion = new(20, 18, 1);
+    public const string MinSupportedVersionString = "24.15.0";
+    public static readonly Version MinSupportedVersion = new(24, 15, 0);
 
     private static readonly ConcurrentDictionary<string, Version?> VersionCache = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -55,7 +55,7 @@ public static class NodeRuntime
 
         // GUI MCP hosts often inherit PATH=/usr/bin:/bin (no Homebrew). Prefer well-known
         // absolute locations before falling back to a bare "node" PATH lookup, skipping any
-        // binary older than MinSupportedVersion (undici 7.x requires Node >= 20.18.1).
+        // binary older than MinSupportedVersion (jsdom 31 requires Node >= 24.15.0).
         var candidates = new List<string>();
         foreach (var candidate in WellKnownNodePaths())
         {

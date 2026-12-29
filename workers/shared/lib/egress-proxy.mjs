@@ -189,6 +189,12 @@ export function redactProxyUrl(proxyUrl) {
 export async function egressFetch(url, init = {}) {
   const proxyUrl = resolveProxyForUrl(url);
   if (!proxyUrl) {
+    if (init.dispatcher) {
+      // The built-in fetch of Node 24 speaks the older dispatcher protocol, so a pinned
+      // dispatcher has to go through the fetch of the same undici package.
+      const { fetch: undiciFetch } = await import("undici");
+      return undiciFetch(url, init);
+    }
     return fetch(url, init);
   }
 
@@ -200,7 +206,12 @@ export async function egressFetch(url, init = {}) {
   syncStandardProxyEnv();
 
   const { ProxyAgent, fetch: undiciFetch } = await import("undici");
-  const agent = new ProxyAgent(validated.server);
+  const agent = new ProxyAgent({
+    uri: validated.server,
+    allowH2: false,
+    proxyTls: { allowH2: false },
+    requestTls: { allowH2: false },
+  });
   try {
     const response = await undiciFetch(url, { ...init, dispatcher: agent });
     return response;

@@ -12,8 +12,8 @@
 
 **Prerequisites** (must be on PATH before running install):
 
-- **Node.js 20.18.1+** (installer also checks Homebrew locations `/opt/homebrew/bin` and `/usr/local/bin` when `node` is not already on `PATH`). No .NET SDK on the install machine.
-- **Cosign** ([install guide](https://docs.sigstore.dev/cosign/system_config/installation/)) — required when the release manifest declares `signaturePolicy=required-cosign-v1` (published `v1.0.0-rc.3`+). Install Cosign before bootstrap if it is not already on `PATH`. Authenticity ≠ page-content truth.
+- **Node.js 24.15+** (installer also checks Homebrew locations `/opt/homebrew/bin` and `/usr/local/bin` when `node` is not already on `PATH`). No .NET SDK on the install machine.
+- **Cosign** ([install guide](https://docs.sigstore.dev/cosign/system_config/installation/)) — required when the release manifest declares `signaturePolicy=required-cosign-v1` (published `v1.0.0-rc.3`+). Install Cosign before bootstrap if it is not already on `PATH`. Use Cosign 3. Releases after `1.4.6` ship Sigstore-format bundles: the installer also accepts Cosign 2.4–2.x and stops with an upgrade message on older versions. Authenticity ≠ page-content truth.
   - Windows: `winget install --id Sigstore.Cosign -e`
   - macOS: `brew install cosign`
   - Linux: `brew install cosign`, or the binary steps on the Cosign install page.
@@ -255,7 +255,7 @@ protected publish job after all three builds pass.
 
 The publish job downloads the exact six archive/manifest workflow artifacts,
 revalidates every manifest SHA-256 binding, signs exactly three archives with
-keyless Cosign, verifies the expected workflow identity and tamper rejection,
+keyless Cosign 3 (Sigstore bundle format), verifies the expected workflow identity and tamper rejection,
 and creates one **draft** containing exactly nine assets. It verifies that draft
 before changing `draft` to `false` once. It never uploads assets after
 publication, so the flow is compatible with immutable Releases.

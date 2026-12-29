@@ -10,8 +10,8 @@ The line above is the reader profile (6 tools). The full catalog is 16, and the 
 
 ## Before you run it
 
-- Node.js 20 or newer, on `PATH`.
-- The `cosign` CLI, when the release manifest declares `signaturePolicy=required-cosign-v1`. The bootstrap then checks the Cosign bundle and fails closed if `cosign` is missing. SHA-256 is always checked. A later check of the host binary can skip Cosign and print a warning. Signature checks do not make page text true.
+- Node.js 24.15 or newer, on `PATH`.
+- The `cosign` CLI, when the release manifest declares `signaturePolicy=required-cosign-v1`. The bootstrap then checks the Cosign bundle and fails closed if `cosign` is missing. Use Cosign 3. Releases after `1.4.6` need Cosign 2.4 or newer. SHA-256 is always checked. A later check of the host binary can skip Cosign and print a warning. Signature checks do not make page text true.
   - Windows: `winget install --id Sigstore.Cosign -e`
   - macOS: `brew install cosign`
   - Linux: `brew install cosign`, or the binary steps on the [Cosign install page](https://docs.sigstore.dev/cosign/system_config/installation/)

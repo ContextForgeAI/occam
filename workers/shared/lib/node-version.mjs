@@ -1,8 +1,8 @@
 /**
  * Minimal Node.js SemVer helper for worker self-checks (zero external deps, safe on Node 18).
- * Minimum 20.18.1 matches undici 7.30.1 engines requirement.
+ * Minimum 24.15.0 matches the jsdom 31 engines requirement.
  */
-export const MIN_NODE_VERSION = "20.18.1";
+export const MIN_NODE_VERSION = "24.15.0";
 
 /**
  * @param {string | null | undefined} raw

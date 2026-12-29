@@ -3,7 +3,7 @@ import { MIN_NODE_VERSION } from "../../shared/lib/node-version.mjs";
 
 /**
  * Node/c-ares/getaddrinfo error codes that genuinely indicate DNS failure.
- * Non-DNS runtime crashes (e.g. ReferenceError: File is not defined when loading undici on Node < 20.18.1)
+ * Non-DNS runtime crashes (e.g. ReferenceError: File is not defined when loading undici on Node < 20)
  * must NOT be mislabelled as dns_resolution_failed.
  */
 export const DNS_ERROR_CODES = new Set([

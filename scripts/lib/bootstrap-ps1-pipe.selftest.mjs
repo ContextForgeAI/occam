@@ -360,7 +360,7 @@ Write-Output 'UNICODE_PROGRESS_OK'
  * Product path for signaturePolicy=required-cosign-v1: irm|iex must reach cosign
  * when $PSScriptRoot is empty. Stops at archive preflight so nothing is installed.
  */
-async function testCosignBranchUnderIrmIex() {
+async function testCosignBranchUnderIrmIex({ sigstore = false } = {}) {
   const fixture = mkdtempSync(join(tmpdir(), "occam-cosign-pipe-"));
   const installDir = join(fixture, "install-target");
   const marker = join(fixture, "cosign-marker.txt");
@@ -371,7 +371,8 @@ async function testCosignBranchUnderIrmIex() {
   writeFileSync(
     join(bin, "cosign.ps1"),
     [
-      "Set-Content -LiteralPath $env:OCCAM_TEST_COSIGN_MARKER -Value 'COSIGN_INVOKED' -Encoding ascii",
+      "if ($args[0] -eq 'version') { 'GitVersion:    v2.4.1' }",
+      "Set-Content -LiteralPath $env:OCCAM_TEST_COSIGN_MARKER -Value \"COSIGN_INVOKED $args\" -Encoding ascii",
       "$global:LASTEXITCODE = 0",
       "",
     ].join("\r\n"),
@@ -399,7 +400,12 @@ async function testCosignBranchUnderIrmIex() {
       signaturePolicy: "required-cosign-v1",
     })}\n`,
   );
-  writeFileSync(join(fixture, "release.tar.gz.bundle"), "not-a-real-bundle\n");
+  writeFileSync(
+    join(fixture, "release.tar.gz.bundle"),
+    sigstore
+      ? `${JSON.stringify({ mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json" })}\n`
+      : "not-a-real-bundle\n",
+  );
   copyFileSync(join(repoRoot, "scripts", "get-ff-occam.ps1"), join(fixture, "get-ff-occam.ps1"));
 
   let srv;
@@ -439,7 +445,9 @@ irm '${srv.base}/get-ff-occam.ps1' | iex
     }
     assert.doesNotMatch(out, /Cannot bind argument to parameter 'Path'/);
     assert.equal(existsSync(marker), true, `fake cosign was not invoked:\n${out}`);
-    assert.match(readFileSync(marker, "utf8"), /COSIGN_INVOKED/);
+    const invoked = readFileSync(marker, "utf8");
+    assert.match(invoked, /COSIGN_INVOKED verify-blob .*--certificate-oidc-issuer/);
+    assert.equal(invoked.includes("--new-bundle-format"), sigstore, invoked);
     assert.match(out, /archive preflight failed|missing expected archive root directory/);
     assert.notEqual(r.status, 0);
     assert.equal(existsSync(installDir), false);
@@ -467,6 +475,7 @@ async function main() {
   await testUnicodeProgressUnderIrmIex();
   console.log("  unicode progress OK");
   await testCosignBranchUnderIrmIex();
+  await testCosignBranchUnderIrmIex({ sigstore: true });
   console.log("  irm|iex cosign branch OK");
   console.log("bootstrap-ps1-pipe.selftest: OK");
 }

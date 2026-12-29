@@ -42,6 +42,39 @@ internal static class PassageFocusUnitTests
         var wide = Compile(table.Replace("| limits.idleTimeout | How long an idle connection stays open. | 90s |", longCell), "idleTimeout", 128);
         assert("passage focus shortens a wide row and keeps its value", wide.Markdown.Contains("90s") && wide.TokensEstimated <= 128);
 
+        foreach (var prefix in new[] { "Array.", string.Empty })
+        {
+            const string tail = " This holds for every ordinary object upon which the method was called in strict mode.";
+            var reference = "# Array methods\n\n"
+                + $"## `{prefix}pop()`\n\nRemoves the last element from an array.\n\n### Return value\n\nThe removed element from the array.{tail}\n\n### Description\n\n{Filler}\n\n"
+                + $"## `{prefix}push()`\n\nAdds the specified elements to the end of an array.\n\n### Return value\n\nThe new length property of the object.{tail}\n\n### Description\n\n{Filler}";
+            foreach (var query in new[] { "What does Array.push() return", "What does Array push return", "What does push() return" })
+            {
+                foreach (var budget in new[] { 128, 300 })
+                {
+                    var scoped = Compile(reference, query, budget).Markdown;
+                    assert($"passage focus binds return value to its method ({prefix}push, {query}, {budget})",
+                        scoped.Contains("new length") && !scoped.Contains("removed element"));
+                }
+
+                // Room for one answer only, so the choice shows which section was bound.
+                var legacy = FocusRetention.PreferBestAnswer(reference, FocusRetention.Fill(reference, string.Empty, 48, query), 48, query);
+                assert($"legacy focus binds return value to its method ({prefix}push, {query})",
+                    legacy.Contains("new length") && !legacy.Contains("removed element"));
+                var shrunk = FocusRetention.Shrink(reference, 48, query);
+                assert($"legacy shrink binds return value to its method ({prefix}push, {query})",
+                    shrunk.Contains("new length") && !shrunk.Contains("removed element"));
+            }
+
+            var both = Compile(reference, "What do pop() and push() return", 300).Markdown;
+            assert($"passage focus keeps return values of both methods ({prefix})", both.Contains("new length") && both.Contains("removed element"));
+        }
+
+        assert("return verb matches whole words",
+            new[] { "returns a value", "`push()` Returned it", "returning", "Метод возвращает число", "возвращаемое значение" }.All(FocusRetention.ContainsReturnVerb));
+        assert("return verb ignores identifiers and longer words",
+            new[] { "returnValue", "return_code", "nonreturning", "returnCode", "returnable" }.All(text => !FocusRetention.ContainsReturnVerb(text)));
+
         var emoji = $"# Emoji\n\n{Filler}\n\n{string.Concat(Enumerable.Repeat("😀rocket😀", 400))}\n\n{string.Concat(Enumerable.Repeat("😀", 300))} rocket {string.Concat(Enumerable.Repeat("🚀", 300))}";
         foreach (var budget in new[] { 64, 100, 128, 300 })
         {

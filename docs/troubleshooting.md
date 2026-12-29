@@ -6,6 +6,8 @@ The RID is not `win-x64`, `linux-x64`, or `osx-arm64`, or `cosign` is not on `PA
 
 Windows: `winget install --id Sigstore.Cosign -e`. macOS: `brew install cosign`. Linux: `brew install cosign`, or the binaries on the [Cosign install page](https://docs.sigstore.dev/cosign/system_config/installation/).
 
+If the installer says your Cosign cannot verify the release's Sigstore bundle, upgrade to Cosign 3 and run the installer again. `cosign version` shows the installed version. Windows: `winget upgrade --id Sigstore.Cosign -e`. Homebrew: `brew upgrade cosign`.
+
 ## `occam` is not a command
 
 The experimental npm package `ff-occam@1.4.6` does not install the operator CLI. Use the tarball bootstrap in [install](install.md). A global `npm install` of `ff-occam` followed by `occam connect` is the wrong pair.

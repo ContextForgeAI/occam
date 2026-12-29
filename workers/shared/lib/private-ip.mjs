@@ -187,7 +187,8 @@ export async function resolveAndValidateHost(hostname, { allowPrivate = false } 
  */
 export async function createPinnedDispatcher(hostname, records, { allowPrivate = false } = {}) {
   const { Agent } = await import("undici");
-  return new Agent({ connect: { lookup: createPinnedLookup(hostname, records, { allowPrivate }) } });
+  // HTTP/1.1 only: undici 8 enables HTTP/2 by default, which changes how requests look to servers.
+  return new Agent({ allowH2: false, connect: { lookup: createPinnedLookup(hostname, records, { allowPrivate }) } });
 }
 
 /**
@@ -349,7 +350,7 @@ function createIdleReuseDispatcher(Client, origin, opts, limit) {
           if (typeof value !== "function") {
             return value;
           }
-          if (prop === "onComplete" || prop === "onError" || prop === "onUpgrade") {
+          if (prop === "onResponseEnd" || prop === "onResponseError" || prop === "onRequestUpgrade") {
             return (...args) => {
               done();
               return value.apply(target, args);
@@ -414,6 +415,7 @@ async function ensurePoolAgent(bucket, allowPrivate, ttlMs) {
     // after the previous response releases the socket, instead of opening another while one is idle.
     connections: 4,
     pipelining: 1,
+    allowH2: false,
     connect: { lookup: pooledLookup },
     factory: (origin, opts) => createIdleReuseDispatcher(Client, origin, opts, 4),
   });
