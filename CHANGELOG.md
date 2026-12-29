@@ -8,6 +8,14 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ## [Unreleased]
 
+### Fixed
+
+- **Focused token budget:** a return question such as `What does Promise then return` keeps a later paragraph that names the method and states the return when the Return value sentence does not repeat that method name. A method name such as `then` stays a focus term even though it is an ordinary English stopword.
+
+### Changed
+
+- **Quality notes:** `docs/quality.md` records a 2026-12-29 UTC token-budget comparison on 18 documentation pages for this tree: Occam marker hits 17/17 at 128, 512, and 1500. The published `1.4.5` 16/17 table stays as a dated baseline.
+
 ## [1.4.5] — 2026-12-29
 
 ### Fixed

@@ -44,6 +44,15 @@ internal static partial class FocusRetention
         foreach (var identifier in Identifiers(focusQuery, focusFragment))
         {
             Add(identifier.Replace('_', ' ').Replace('-', ' '));
+            foreach (var term in FocusMatcher.Tokenize(identifier.Replace('_', ' ').Replace('-', ' ').Replace('.', ' ')))
+            {
+                // A method name such as `then` is a stopword in ordinary English and still
+                // the subject of "What does Promise then return".
+                if (!terms.Contains(term, StringComparer.Ordinal))
+                {
+                    terms.Add(term);
+                }
+            }
         }
 
         return terms;
@@ -65,6 +74,17 @@ internal static partial class FocusRetention
                 if (value.Length >= 3 && !found.Contains(value, StringComparer.Ordinal))
                 {
                     found.Add(value);
+                }
+            }
+
+            foreach (Match match in TypeMethodRegex().Matches(raw))
+            {
+                var method = match.Groups[2].Value.ToLowerInvariant();
+                if (method.Length >= 3
+                    && Stopwords.Contains(method)
+                    && !found.Contains(method, StringComparer.Ordinal))
+                {
+                    found.Add(method);
                 }
             }
         }
@@ -231,8 +251,29 @@ internal static partial class FocusRetention
         var unitBlocks = unit is null
             ? new HashSet<string>(StringComparer.Ordinal)
             : new HashSet<string>(AnswerUnitSelector.SplitBlocks(unit.Text), StringComparer.Ordinal);
+        var returnAnswer = FindPreferredReturnAnswerIndex(blocks, focusQuery, focusFragment);
+        if (returnAnswer >= 0)
+        {
+            unitBlocks.Add(blocks[returnAnswer]);
+        }
 
         var working = kept;
+        if (returnAnswer >= 0)
+        {
+            working = TryKeep(source, working, blocks[returnAnswer], scores, unitBlocks, maxTokens, focusQuery, focusFragment);
+            var returnFollow = FindReturnValueFollowIndex(blocks);
+            if (returnFollow >= 0 && returnFollow != returnAnswer)
+            {
+                var heading = PreviousHeading(blocks, returnFollow);
+                if (!string.IsNullOrWhiteSpace(heading))
+                {
+                    working = TryKeep(source, working, heading, scores, unitBlocks, maxTokens, focusQuery, focusFragment);
+                }
+
+                working = TryKeep(source, working, blocks[returnFollow], scores, unitBlocks, maxTokens, focusQuery, focusFragment);
+            }
+        }
+
         if (unit is not null)
         {
             foreach (var part in AnswerUnitSelector.SplitBlocks(unit.Text))
@@ -319,6 +360,22 @@ internal static partial class FocusRetention
         var unitBlocks = unit is null
             ? new HashSet<string>(StringComparer.Ordinal)
             : new HashSet<string>(AnswerUnitSelector.SplitBlocks(unit.Text), StringComparer.Ordinal);
+        var returnAnswer = FindPreferredReturnAnswerIndex(blocks, focusQuery, focusFragment);
+        if (returnAnswer >= 0)
+        {
+            unitBlocks.Add(blocks[returnAnswer]);
+        }
+        else if (QueryAsksWhatIsReturned(focusQuery) || QueryAsksWhatIsReturned(focusFragment))
+        {
+            var identifiers = Identifiers(focusQuery, focusFragment);
+            foreach (var block in blocks)
+            {
+                if (IsAnswerCandidate(block) && identifiers.Any(identifier => StatesMethodReturn(block, identifier)))
+                {
+                    unitBlocks.Add(block);
+                }
+            }
+        }
 
         var ranked = blocks
             .Select((block, ordinal) => new
@@ -541,14 +598,24 @@ internal static partial class FocusRetention
             kept = string.Empty;
         }
 
-        if (ContainsDefinitionUnit(kept, focusQuery, focusFragment)
+        var blocks = AnswerUnitSelector.SplitBlocks(source);
+        var preferredReturn = FindPreferredReturnAnswerIndex(blocks, focusQuery, focusFragment);
+        if (preferredReturn < 0
+            && ContainsDefinitionUnit(kept, focusQuery, focusFragment)
             && TokenEstimator.Estimate(kept) <= maxTokens)
         {
             return kept;
         }
 
-        var blocks = AnswerUnitSelector.SplitBlocks(source);
         if (blocks.Count == 0)
+        {
+            return kept;
+        }
+
+        if (preferredReturn >= 0
+            && !string.IsNullOrWhiteSpace(kept)
+            && kept.Contains(blocks[preferredReturn], StringComparison.Ordinal)
+            && TokenEstimator.Estimate(kept) <= maxTokens)
         {
             return kept;
         }
@@ -557,7 +624,9 @@ internal static partial class FocusRetention
         var terms = DistinctiveTerms(focusQuery, focusFragment);
         var primary = ChoosePrimaryTerm(focusQuery, terms);
         var unit = FindDefinitionUnit(blocks, string.Empty, focusQuery, focusFragment);
-        var best = FindPreferredAnswerIndex(blocks, scores, primary, unit);
+        var best = preferredReturn >= 0
+            ? preferredReturn
+            : FindPreferredAnswerIndex(blocks, scores, primary, unit);
         if (best < 0)
         {
             var bestPrimary = false;
@@ -1038,6 +1107,135 @@ internal static partial class FocusRetention
 
         return false;
     }
+
+    private static int FindPreferredReturnAnswerIndex(
+        IReadOnlyList<string> blocks,
+        string? focusQuery,
+        string? focusFragment)
+    {
+        if (!QueryAsksWhatIsReturned(focusQuery) && !QueryAsksWhatIsReturned(focusFragment))
+        {
+            return -1;
+        }
+
+        var returnFollow = FindReturnValueFollowIndex(blocks);
+        if (returnFollow < 0)
+        {
+            return -1;
+        }
+
+        var identifiers = Identifiers(focusQuery, focusFragment);
+        if (identifiers.Any(identifier => StatesMethodReturn(blocks[returnFollow], identifier)))
+        {
+            return returnFollow;
+        }
+
+        var later = FindLaterMethodReturnIndex(blocks, returnFollow, identifiers);
+        return later >= 0 ? later : returnFollow;
+    }
+
+    private static int FindReturnValueFollowIndex(IReadOnlyList<string> blocks)
+    {
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (!IsReturnValueHeading(blocks[i]))
+            {
+                continue;
+            }
+
+            var follow = NextAnswerIndex(blocks, i);
+            if (follow > i && IsAnswerCandidate(blocks[follow]))
+            {
+                return follow;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int FindLaterMethodReturnIndex(
+        IReadOnlyList<string> blocks,
+        int returnFollow,
+        IReadOnlyList<string> identifiers)
+    {
+        if (identifiers.Count == 0)
+        {
+            return -1;
+        }
+
+        for (var i = returnFollow + 1; i < blocks.Count; i++)
+        {
+            if (!IsAnswerCandidate(blocks[i]))
+            {
+                continue;
+            }
+
+            if (identifiers.Any(identifier => StatesMethodReturn(blocks[i], identifier)))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool QueryAsksWhatIsReturned(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return false;
+        }
+
+        foreach (var raw in query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var token = raw.Trim('`', '"', '\'', ',', '.', '?', '!').ToLowerInvariant();
+            if (token is "return" or "returns" or "возвращает")
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsReturnValueHeading(string block)
+    {
+        if (!block.StartsWith('#'))
+        {
+            return false;
+        }
+
+        var visible = MarkdownLinkRegex().Replace(block, "$1");
+        visible = visible.TrimStart('#').Trim().ToLowerInvariant();
+        return visible is "return value" or "returns" or "возвращаемое значение"
+            || visible.StartsWith("return value", StringComparison.Ordinal);
+    }
+
+    private static bool StatesMethodReturn(string block, string identifier)
+    {
+        var visible = block.Replace("`", string.Empty, StringComparison.Ordinal)
+            .Replace("*", string.Empty, StringComparison.Ordinal)
+            .TrimStart();
+        if (!ContainsIdentifier(visible, identifier) || !ContainsReturnVerb(visible))
+        {
+            return false;
+        }
+
+        return visible.StartsWith(identifier, StringComparison.OrdinalIgnoreCase)
+            || visible.StartsWith("the " + identifier, StringComparison.OrdinalIgnoreCase)
+            || visible.StartsWith(identifier + "()", StringComparison.OrdinalIgnoreCase)
+            || visible.StartsWith("the " + identifier + "()", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool ContainsReturnVerb(string text) =>
+        text.Contains("return", StringComparison.OrdinalIgnoreCase)
+        || text.Contains("возвраща", StringComparison.OrdinalIgnoreCase);
+
+    [GeneratedRegex(@"\[([^\]]+)\]\([^)]+\)")]
+    private static partial Regex MarkdownLinkRegex();
+
+    [GeneratedRegex(@"\b([A-Z][A-Za-z0-9_]*)\s+([a-z][a-z0-9_]{2,})\b", RegexOptions.CultureInvariant)]
+    private static partial Regex TypeMethodRegex();
 
     [GeneratedRegex(@"--[\p{L}\p{N}][\p{L}\p{N}-]*|[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)+|[\p{L}\p{N}_]+(?:\.[\p{L}\p{N}_]+)+", RegexOptions.CultureInvariant)]
     private static partial Regex IdentifierRegex();

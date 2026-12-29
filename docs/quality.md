@@ -19,25 +19,25 @@ Retrieval here means the run returned usable text for the URL. It is not a globa
 
 ## Token budget on 18 documentation pages
 
-On 2026-12-28 UTC, Windows, this 1.4.5 tree after the focused-budget retention work, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer.
+On 2026-12-29 UTC, Windows, this local tree after the focused-budget return-window work, default profile `occam` (`occam read`), corpus `corpora/token-budget-docs.jsonl`. Each page was read in full, then again with a task and budgets 128, 512, and 1500. The baseline arm is a prefix of that same full Markdown whose `o200k_base` count is at most the same budget. A hit means the labeled answer marker is present. A marker hit is not a complete answer.
 
 18/18 full reads returned `ok:true`. 17 pages carried the labeled marker. The ConfigMap page did not contain `minAvailable`, and the no-answer task did not invent that marker.
 
 | Budget | Occam marker hits | Prefix marker hits | Occam only | Prefix only | Both miss |
 |---|---|---|---|---|---|
-| 128 | 16/17 | 5/17 | 11 | 0 | 1 |
-| 512 | 16/17 | 10/17 | 6 | 0 | 1 |
-| 1500 | 16/17 | 14/17 | 3 | 1 | 0 |
+| 128 | 17/17 | 5/17 | 12 | 0 | 0 |
+| 512 | 17/17 | 10/17 | 7 | 0 | 0 |
+| 1500 | 17/17 | 14/17 | 3 | 0 | 0 |
 
-This tree kept the ConfigMap `1 MiB` limit, the Russian and Chinese MDN `map` openings, `proxy_pass`, `--amend`, Node `path.basename`, Python `json.dumps`, and the Python `del` definition. The remaining Occam marker miss is MDN `Promise.then` at 128, 512, and 1500. The live opening says the method returns another `Promise`. Later windows also keep a Markdown-linked Returns a new Promise sentence and, at 1500, a sentence that writes Promise in backticks. The corpus marker is the exact string `returns a new Promise`. The full-page hit comes from a later sentence that writes then() returns a new promise object. At 1500 the prefix kept that later sentence and Occam did not. This sample is documentation pages with answers near the top more often than not. It is not a web-wide score.
+This tree kept the ConfigMap `1 MiB` limit, the Russian and Chinese MDN `map` openings, `proxy_pass`, `--amend`, Node `path.basename`, Python `json.dumps`, the Python `del` definition, and MDN `Promise.then`. The `then` query asks what the method returns. The window keeps the later Description sentence that names `then()` and states the return. At 128 that sentence is the whole focused read. Larger windows also keep the Markdown-linked Return value paragraph. This sample is documentation pages with answers near the top more often than not. It is not a web-wide score.
 
-The public budget stayed inside `heuristic-unicode-v1` on every focused read in this run. Eight focused reads still exceeded the same number under `o200k_base`: Node `path.basename` at 128 (133), Python `del` at 512 (527) and 1500 (1681), `json.dumps` at 128 (157) and 1500 (1561), nginx `proxy_pass` at 128 (130), MDN 204 at 128 (131), and Chinese MDN `map` at 1500 (1636).
+The public budget stayed inside `heuristic-unicode-v1` on every focused read in this run. Seven focused reads still exceeded the same number under `o200k_base`: Node `path.basename` at 128 (133), Python `del` at 512 (527) and 1500 (1681), `json.dumps` at 128 (157), nginx `proxy_pass` at 128 (130), MDN 204 at 128 (131), and Chinese MDN `map` at 1500 (1636).
 
-The earlier 2026-12-28 published `1.4.4` run on the same corpus scored 6/17, 8/17, and 9/17. That older table is a dated baseline, not this tree.
+The earlier 2026-12-28 published `1.4.5` run on the same corpus scored 16/17 at 128, 512, and 1500. The remaining miss on that tree was the exact MDN `Promise.then` marker. The published `1.4.4` run scored 6/17, 8/17, and 9/17. Those older tables are dated baselines, not this tree.
 
 ## Token estimator versus tiktoken
 
-Same 2026-12-28 UTC run, full Markdown only, 18 pages. Estimator: `heuristic-unicode-v1`. Tokenizers: tiktoken `o200k_base` and `cl100k_base`. Mean error is estimator minus tokenizer count. Positive means the heuristic counted more tokens than the tokenizer.
+Same 2026-12-29 UTC run, full Markdown only, 18 pages. Estimator: `heuristic-unicode-v1`. Tokenizers: tiktoken `o200k_base` and `cl100k_base`. Mean error is estimator minus tokenizer count. Positive means the heuristic counted more tokens than the tokenizer.
 
 | Pages | n | Mean o200k | Mean heuristic | Mean error vs o200k | Mean error vs cl100k |
 |---|---|---|---|---|---|

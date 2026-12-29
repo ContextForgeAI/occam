@@ -960,6 +960,29 @@ internal static class L1aTokenEconomyTests
             assert($"l1a path.basename stays inside {budget}", compiled.TokensEstimated <= budget);
         }
 
+        var promiseThen = string.Join("\n\n", new[]
+        {
+            "# Promise.prototype.then()",
+            "The **`then()`** method of [`Promise`](/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) instances takes up to two arguments. It stores the callbacks and immediately returns another [`Promise`](/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) object.",
+            "### [Return value](#return_value)",
+            "Returns a new [`Promise`](/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) immediately. This returned promise is always pending when returned.",
+            "## [Description](#description)",
+            "The `then()` method schedules callback functions for the eventual completion of a Promise.",
+            "`then()` returns a new promise object but mutates the promise object it's called on.",
+            "The `then` method returns a new `Promise`, which allows for method chaining.",
+        });
+        foreach (var budget in new[] { 128, 512 })
+        {
+            var compiled = TranscodeCompiler.Apply(promiseThen, new OccamTranscodeOptions
+            {
+                MaxTokens = budget,
+                FitMarkdown = true,
+                FocusQuery = "What does Promise then return",
+            });
+            assert($"l1a promise.then keeps method return at {budget}", compiled.Markdown.Contains("returns a new promise", StringComparison.OrdinalIgnoreCase));
+            assert($"l1a promise.then stays inside {budget}", compiled.TokensEstimated <= budget);
+        }
+
         var lfGit = git.Replace("\r\n", "\n", StringComparison.Ordinal);
         var lfCompiled = TranscodeCompiler.Apply(lfGit, new OccamTranscodeOptions
         {
