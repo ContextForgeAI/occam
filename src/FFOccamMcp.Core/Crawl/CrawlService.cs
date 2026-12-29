@@ -153,7 +153,7 @@ public sealed class CrawlService(
 
         var batch = queue.Take(maxPages).ToList();
         var remaining = queue.Skip(maxPages).ToList();
-        var pages = await TranscodeBatchAsync(
+        var fetched = await TranscodeBatchAsync(
             batch,
             backendPolicy,
             focusQuery,
@@ -162,8 +162,9 @@ public sealed class CrawlService(
             sessionProfile,
             playbookPolicy,
             cancellationToken).ConfigureAwait(false);
-        var succeeded = pages.Count(page => page.Ok);
-        var failed = pages.Count - succeeded;
+        var succeeded = fetched.Count(item => item.Page.Ok);
+        var failed = fetched.Length - succeeded;
+        var pages = DropDuplicates(fetched, out var duplicates);
 
         string? nextResume = remaining.Count == 0
             ? null
@@ -190,10 +191,65 @@ public sealed class CrawlService(
             Failed: failed,
             ResumeToken: nextResume,
             Remaining: remaining.Count,
-            Jsonl: jsonl);
+            Jsonl: jsonl,
+            Duplicates: duplicates.Count > 0 ? [.. duplicates] : null);
     }
 
-    private async Task<List<CrawlPageResult>> TranscodeBatchAsync(
+    /// <summary>Keeps the earliest copy of each document in queue order.</summary>
+    internal static List<CrawlPageResult> DropDuplicates(
+        IReadOnlyList<(CrawlPageResult Page, CrawlPageIdentity? Identity)> fetched,
+        out List<CrawlDuplicate> duplicates)
+    {
+        duplicates = [];
+        var pages = new List<CrawlPageResult>(fetched.Count);
+        var kept = new List<(int Index, CrawlPageIdentity Identity)>();
+        foreach (var (page, identity) in fetched)
+        {
+            if (identity is null)
+            {
+                pages.Add(page);
+                continue;
+            }
+
+            var match = kept.FindIndex(entry => entry.Identity.Duplicates(identity));
+            if (match < 0)
+            {
+                kept.Add((pages.Count, identity));
+                pages.Add(page);
+                continue;
+            }
+
+            var index = kept[match].Index;
+            duplicates.Add(new CrawlDuplicate(page.Url, pages[index].Url));
+            if (pages[index].Title is null && page.Title is not null)
+            {
+                pages[index] = pages[index] with { Title = page.Title };
+            }
+        }
+
+        // Extraction can reduce every heading to the site name. The HTML <title> still tells
+        // those pages apart.
+        foreach (var group in kept.Where(entry => entry.Identity.Title is not null)
+                     .GroupBy(entry => entry.Identity.Title!, StringComparer.OrdinalIgnoreCase))
+        {
+            var members = group.ToList();
+            if (members.Count < 3
+                || members.Any(entry => entry.Identity.DocumentTitle is null)
+                || members.Select(entry => entry.Identity.DocumentTitle).Distinct(StringComparer.OrdinalIgnoreCase).Count() * 2 <= members.Count)
+            {
+                continue;
+            }
+
+            foreach (var (index, identity) in members)
+            {
+                pages[index] = pages[index] with { Title = identity.DocumentTitle };
+            }
+        }
+
+        return pages;
+    }
+
+    private async Task<(CrawlPageResult Page, CrawlPageIdentity? Identity)[]> TranscodeBatchAsync(
         IReadOnlyList<string> batch,
         OccamBackendPolicy backendPolicy,
         string? focusQuery,
@@ -208,12 +264,13 @@ public sealed class CrawlService(
             MaxTokens = perUrlMaxTokens,
             FitMarkdown = fitMarkdown,
             DisableFocusFallback = true,
+            KeepSourceMarkdown = true,
             FocusQuery = string.IsNullOrWhiteSpace(focusQuery) ? null : focusQuery.Trim(),
             SessionProfile = sessionProfile,
             PlaybookPolicy = playbookPolicy,
         };
         var maxParallel = CrawlParallelism.ResolveMaxParallel(backendPolicy, batch.Count);
-        var pages = new CrawlPageResult[batch.Count];
+        var pages = new (CrawlPageResult Page, CrawlPageIdentity? Identity)[batch.Count];
         if (maxParallel <= 1)
         {
             for (var i = 0; i < batch.Count; i++)
@@ -222,7 +279,7 @@ public sealed class CrawlService(
                     .ConfigureAwait(false);
             }
 
-            return [.. pages];
+            return pages;
         }
 
         using var gate = new SemaphoreSlim(maxParallel, maxParallel);
@@ -246,10 +303,10 @@ public sealed class CrawlService(
         }
 
         await Task.WhenAll(tasks).ConfigureAwait(false);
-        return [.. pages];
+        return pages;
     }
 
-    private async Task<CrawlPageResult> TranscodePageAsync(
+    private async Task<(CrawlPageResult Page, CrawlPageIdentity? Identity)> TranscodePageAsync(
         string url,
         OccamBackendPolicy backendPolicy,
         OccamTranscodeOptions options,
@@ -260,18 +317,21 @@ public sealed class CrawlService(
             .ConfigureAwait(false);
         if (outcome.Ok)
         {
-            return new CrawlPageResult(
+            var identity = CrawlPageIdentity.From(
+                outcome.FinalUrl ?? url, outcome.SourceMarkdown ?? outcome.Markdown, outcome.DocumentTitle);
+            var page = new CrawlPageResult(
                 url,
                 true,
-                Title: null,
+                identity.Title,
                 outcome.Markdown,
                 null,
                 outcome.Backend,
                 outcome.TokensEstimated ?? TokenEstimator.Estimate(outcome.Markdown ?? string.Empty),
                 outcome.LatencyMs);
+            return (page, identity);
         }
 
-        return new CrawlPageResult(
+        return (new CrawlPageResult(
             url,
             false,
             null,
@@ -279,7 +339,7 @@ public sealed class CrawlService(
             FailureCodeStrings.Normalize(outcome.FailureCode ?? "extraction_failed"),
             outcome.Backend,
             0,
-            outcome.LatencyMs);
+            outcome.LatencyMs), null);
     }
 
     private async Task<CrawlOutcome> CrawlPaginationAsync(
@@ -483,6 +543,7 @@ public sealed class CrawlService(
                     MaxTokens = perUrlMaxTokens,
                     FitMarkdown = fitMarkdown,
                     DisableFocusFallback = true,
+                    KeepSourceMarkdown = true,
                     FocusQuery = string.IsNullOrWhiteSpace(focusQuery) ? null : focusQuery.Trim(),
                     SessionProfile = sessionProfile,
                     PlaybookPolicy = playbookPolicy,
@@ -508,7 +569,7 @@ public sealed class CrawlService(
                 pages.Add(new CrawlPageResult(
                     currentUrl,
                     true,
-                    Title: null,
+                    CrawlPageIdentity.TitleOf(outcome.SourceMarkdown ?? outcome.Markdown, outcome.DocumentTitle),
                     outcome.Markdown,
                     null,
                     outcome.Backend,

@@ -33,7 +33,7 @@ occam_map({ "url": "https://nginx.org", "max_links": 8 })
 occam_crawl({ "url": "https://example.com", "max_pages": 4 })
 ```
 
-Crawl stays on the same site and can resume. It is a reader tool. It is not behind an extra flag.
+Crawl stays on the same site and can resume. It is a reader tool. It is not behind an extra flag. Each page has a `title` when one is known, and repeated copies of a document move to `duplicates` ([details](concepts.md#crawl-pages)).
 
 When a host recipe exposes listing records, crawl can return flat rows instead of markdown. Prices in that response are already in the stated unit.
 

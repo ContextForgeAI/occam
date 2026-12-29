@@ -13,6 +13,8 @@ On 2026-12-26, Windows, WRB pin `52025c304f6cdd242eb6d3fef2f0cb3700838fbd`, Occa
 
 Fetch misses on that Occam run were honest refusals: Crunchbase, Leboncoin, Indeed, Etsy, and Target. Live sites move. A later `occam` read of `https://www.etsy.com/` returned `http_403` after the capped browser retry. That is not a second scorecard. Crawl coverage stays below 100% where the WRB known URLs no longer match the live MDN and RFC paths. Occam does not rewrite those URLs.
 
+On 2026-12-29 UTC the same five crawl tasks were rerun after `occam_crawl` began filling titles and dropping duplicates. Coverage stayed at 52.0%, returned pages went from 89 to 84, and precision went from 52.7% to 63.7%. That gain comes from titles: WRB counts a page as relevant when the focus word appears in its title or URL, and crawl still selects the same pages.
+
 An earlier WRB note from 2026-12-12 remains a dated baseline: Occam HTTP-path median latency was on par with DonSeTch, and p90 was about 1.7× slower. That run also used `occam_transcode` with `OCCAM_PROFILE=full`. In the same 2026-12-12 run, default-profile `occam` matched `occam_transcode`: retrieval 111/111, false positives 0, median latency ratio 0.98.
 
 Retrieval here means the run returned usable text for the URL. It is not a global success rate, and a smaller token count is not a quality score.

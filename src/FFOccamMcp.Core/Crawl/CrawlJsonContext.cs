@@ -8,6 +8,7 @@ namespace OccamMcp.Core.Crawl;
 [JsonSerializable(typeof(CrawlOutcome))]
 [JsonSerializable(typeof(CrawlPageResult))]
 [JsonSerializable(typeof(CrawlStoppedAt))]
+[JsonSerializable(typeof(CrawlDuplicate))]
 [JsonSerializable(typeof(CrawlResumeState))]
 [JsonSerializable(typeof(CrawlErrorResponse))]
 [JsonSerializable(typeof(OccamRecordFieldSchemaInfo))]

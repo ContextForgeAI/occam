@@ -57,7 +57,14 @@ public sealed record TranscodeOutcome(
     Workers.WorkerPaginationInfo? Pagination = null,
     string[]? Warnings = null,
     Workers.WorkerStageTimingsInfo? WorkerStageTimings = null,
-    string? WorkerMode = null);
+    string? WorkerMode = null)
+{
+    /// <summary>Extract before pruning; set only when <see cref="OccamTranscodeOptions.KeepSourceMarkdown"/> asks.</summary>
+    internal string? SourceMarkdown { get; init; }
+
+    /// <summary>Raw HTML &lt;title&gt; reported by the worker.</summary>
+    internal string? DocumentTitle { get; init; }
+}
 
 /// <summary>
 /// One backend attempt inside the router's http→browser cascade (recovery log entry).
@@ -198,7 +205,10 @@ public static class TranscodeOutcomeMapper
             Pagination: result.Pagination,
             Warnings: result.Warnings,
             WorkerStageTimings: result.StageTimings,
-            WorkerMode: result.WorkerMode);
+            WorkerMode: result.WorkerMode)
+        {
+            DocumentTitle = result.DocumentTitle,
+        };
     }
 
     private static int ResolveStatusCode(ExtractRunResult result)

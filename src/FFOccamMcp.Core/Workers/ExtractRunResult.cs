@@ -31,4 +31,5 @@ public sealed record ExtractRunResult(
     WorkerPaginationInfo? Pagination = null,
     string[]? Warnings = null,
     WorkerStageTimingsInfo? StageTimings = null,
-    string? WorkerMode = null);
+    string? WorkerMode = null,
+    string? DocumentTitle = null);

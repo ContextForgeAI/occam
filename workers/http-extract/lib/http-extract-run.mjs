@@ -36,7 +36,7 @@ import { restoreMissingDataTables, snapshotDataTables } from "../../shared/lib/p
 import { collectFeedItems, collectJsonFeed, looksLikeFeed, looksLikeJsonFeed } from "../../shared/lib/feed-items.mjs";
 import { shouldTryPdf, extractPdfMarkdown } from "../../shared/lib/pdf-extract.mjs";
 import { tryPdfOcr } from "../../shared/lib/pdf-ocr.mjs";
-import { collectPageMetadata } from "../../shared/lib/page-metadata.mjs";
+import { collectDocumentTitle, collectPageMetadata } from "../../shared/lib/page-metadata.mjs";
 import { collectAccessEvidence } from "../../shared/lib/access-evidence.mjs";
 import { applyErrorShellAccess } from "../../shared/lib/error-shell.mjs";
 import { isFastlyClientChallengeHtml } from "../../shared/lib/fastly-challenge.mjs";
@@ -516,6 +516,7 @@ async function runHttpExtractCore(options) {
       blocks: extracted.payload.blocks,
       tables: extracted.payload.tables,
       meta: extracted.payload.meta,
+      document_title: extracted.payload.document_title,
       access: extracted.payload.access,
       pagination: extracted.payload.pagination,
       warnings: extracted.payload.warnings,
@@ -889,6 +890,7 @@ function extractHtmlToMarkdownFromDom(dom, html, finalUrl, requestedUrl, wantBlo
     },
     payload: {
       title,
+      document_title: collectDocumentTitle(doc),
       markdown,
       media_refs,
       blocks,

@@ -9,6 +9,8 @@ public sealed record OccamTranscodeOptions
     internal string? FocusFragment { get; init; }
     /// <summary>Set by bulk callers that have no way to report a focus fallback.</summary>
     internal bool DisableFocusFallback { get; init; }
+    /// <summary>Set by crawl, which identifies pages by the extract before pruning.</summary>
+    internal bool KeepSourceMarkdown { get; init; }
     public string[] ContentSelectors { get; init; } = [];
     public string? SessionProfile { get; init; }
     public string PlaybookPolicy { get; init; } = Playbooks.PlaybookPolicy.Off;

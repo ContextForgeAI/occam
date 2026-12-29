@@ -8,7 +8,7 @@ import { collectBlocks } from "../../shared/lib/dom-blocks.mjs";
 import { collectTables } from "../../shared/lib/dom-tables.mjs";
 import { addTableRule } from "../../shared/lib/turndown-table-rule.mjs";
 import { restoreMissingDataTables, snapshotDataTables } from "../../shared/lib/preserve-data-tables.mjs";
-import { collectPageMetadata } from "../../shared/lib/page-metadata.mjs";
+import { collectDocumentTitle, collectPageMetadata } from "../../shared/lib/page-metadata.mjs";
 import { collectAccessEvidence } from "../../shared/lib/access-evidence.mjs";
 import { applyErrorShellAccess } from "../../shared/lib/error-shell.mjs";
 import { preserveCodeWrappers } from "../../shared/lib/preserve-code-wrappers.mjs";
@@ -128,6 +128,7 @@ export function extractMarkdownFromHtml(html, url, options = {}) {
   markdown = appendIframeMarkdownBlocks(markdown, iframeBlocks);
   return {
     title,
+    document_title: collectDocumentTitle(parseDoc),
     markdown,
     text_length: markdown.length,
     media_refs,

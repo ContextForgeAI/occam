@@ -374,6 +374,17 @@ public static class ListingRecordsUnitTests
                     follow: "pagination", output: "records").GetAwaiter().GetResult();
                 assert("r3/output=records with playbook_policy=off is invalid_arguments",
                     !recordsOff.Ok && recordsOff.FailureCode == "invalid_arguments");
+
+                var repeated = CrawlService.EncodeResume(new CrawlResumeState(1, p1Url, [p1Url, p1Url]));
+                var deduped = realCrawl.CrawlAsync(
+                    null, repeated, 2, 32, "sitemap", OccamBackendPolicy.Http,
+                    null, true, 128, null, "off", false, CancellationToken.None).GetAwaiter().GetResult();
+                var expectedTitle = CrawlPageIdentity.TitleOf(offOutcome.Markdown, offOutcome.DocumentTitle);
+                assert($"crawl/pipeline keeps the source title under a budget and drops repeats (title={deduped.Pages.FirstOrDefault()?.Title})",
+                    deduped.Succeeded == 2 && deduped.Pages.Count == 1
+                    && deduped.Duplicates is [{ } repeat] && repeat.DuplicateOf == p1Url
+                    && offOutcome.DocumentTitle is not null
+                    && expectedTitle is not null && deduped.Pages[0].Title == expectedTitle);
             }
             finally
             {

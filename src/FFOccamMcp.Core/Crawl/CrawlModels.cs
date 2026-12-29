@@ -19,6 +19,10 @@ public sealed record CrawlStoppedAt(
     string Url,
     string FailureCode);
 
+public sealed record CrawlDuplicate(
+    string Url,
+    string DuplicateOf);
+
 public sealed record CrawlOutcome(
     bool Ok,
     string SeedUrl,
@@ -41,7 +45,8 @@ public sealed record CrawlOutcome(
     Dictionary<string, OccamRecordFieldSchemaInfo>? RecordSchema = null,
     int? DeclaredTotal = null,
     bool? Empty = null,
-    string[]? Warnings = null)
+    string[]? Warnings = null,
+    CrawlDuplicate[]? Duplicates = null)
 {
     public static CrawlOutcome Fail(string seed, string code, string message) =>
         new(false, seed, [], 0, 0, 0, null, 0, code, message);

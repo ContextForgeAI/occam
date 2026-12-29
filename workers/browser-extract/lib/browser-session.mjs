@@ -788,6 +788,7 @@ export async function renderAndExtract(context, url, options = {}) {
       cookies_injected: cookiesInjected,
       url: { requested: url, final: finalUrl },
       title: extracted.title,
+      document_title: extracted.document_title,
       markdown: extracted.markdown,
       media_refs: extracted.media_refs ?? [],
       blocks: extracted.blocks,

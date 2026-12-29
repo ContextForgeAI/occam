@@ -51,6 +51,14 @@ Default `occam_search` uses a local SearXNG JSON instance on `127.0.0.1:8888` wh
 
 A playbook is a local recipe for a site: selectors and, on wider profiles, a field schema. The default reader still applies an automatic recipe when one matches. Authoring tools are on the `full` profile. See [playbooks](playbooks.md).
 
+## Crawl titles and duplicates {#crawl-pages}
+
+`occam_crawl` gives each successfully read page a `title` when it can find one. The title comes from the top-level heading of the full extract, so it survives pruning, or from the HTML `<title>` when there is no such heading. When three or more pages in one links-mode call share a heading, usually the site name, and their HTML titles differ, those pages use the HTML titles. Plain-text files often have no title.
+
+Links-mode crawl returns one copy of each document. Two pages count as the same document when they redirect to the same URL, have identical text, or have nearly identical text in different formats, such as an HTML page and its `.txt` version. Comparison uses the full extract. Near copies stay separate when their titles disagree, when the text is short, or when the URLs differ only by numbers, as versioned documentation does.
+
+The copy that comes first in the crawl order stays. Dropped copies are listed in `duplicates` with the URL of the page kept in their place. They still use up `max_pages`, and crawl does not fetch replacements. Duplicates are compared within one call only, so a resumed crawl can return a copy of a page from an earlier call. Pagination crawl never drops pages.
+
 ## Focused reads {#focused-reads}
 
 When a read has both a focus query and a token budget and the page is larger than the budget, Occam splits the page into passages: paragraphs, list items, table rows, and code. It ranks them against the query and returns the best ones that fit, in page order.

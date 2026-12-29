@@ -42,6 +42,12 @@ export function collectPageMetadata(doc, baseUrl) {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/** The HTML <title>, which Readability can reduce to the site name. */
+export function collectDocumentTitle(doc) {
+  const title = normalize(doc?.title);
+  return title ? title.slice(0, 500) : undefined;
+}
+
 function attr(doc, selector, name) {
   try {
     return normalize(doc.querySelector(selector)?.getAttribute(name));

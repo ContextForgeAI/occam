@@ -71,6 +71,10 @@ public sealed class WorkerExtractResponse
     [JsonPropertyName("meta")]
     public WorkerExtractMetaInfo? Meta { get; init; }
 
+    // Raw HTML <title>. Internal: used to name crawled pages.
+    [JsonPropertyName("document_title")]
+    public string? DocumentTitle { get; init; }
+
     [JsonPropertyName("access")]
     public WorkerAccessEvidenceInfo? Access { get; init; }
 

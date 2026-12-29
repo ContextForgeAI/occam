@@ -570,6 +570,7 @@ internal static class L2MapUnitTests
             moduleOrdered[0].Path.Contains("urllib.error", StringComparison.Ordinal));
 
         AssertCrawlParallelism(assert);
+        CrawlIdentityUnitTests.Run(assert);
     }
 
     private static void AssertCrawlParallelism(Action<string, bool> assert)

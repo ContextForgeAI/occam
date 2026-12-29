@@ -195,7 +195,12 @@ Record `CrawlOutcome` in `src/FFOccamMcp.Core/Crawl/CrawlModels.cs`. Wire names 
 | `declaredTotal` | int? |
 | `empty` | bool? |
 | `warnings` | string[]? |
+| `duplicates` | CrawlDuplicate[]? |
 <!-- /gen:spec-responses -->
+
+### Crawl titles and duplicates
+
+`pages[].title` is the page title read before pruning. It is omitted on failed pages and when the page has no title. In links mode, `pages` and `jsonl` keep only the earliest copy of each document fetched in that call. Each dropped copy is listed in `duplicates[]` as `{url, duplicateOf}`, where `duplicateOf` is the URL of the kept page. `duplicates` is omitted when there are none. `requested`, `succeeded`, and `failed` count fetches, so `succeeded` equals the successful entries in `pages` plus the length of `duplicates`. Rules: [docs/concepts.md](docs/concepts.md#crawl-pages).
 
 ### Focused reads under a budget
 

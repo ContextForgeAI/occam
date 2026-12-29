@@ -150,3 +150,4 @@ Record `CrawlOutcome` in `src/FFOccamMcp.Core/Crawl/CrawlModels.cs`. Wire names 
 | `declaredTotal` | int? |
 | `empty` | bool? |
 | `warnings` | string[]? |
+| `duplicates` | CrawlDuplicate[]? |

@@ -59,7 +59,8 @@ internal static class WorkerExtractPayloadMapper
             HarvestedCookieHeader: payload.HarvestedCookieHeader,
             Pagination: payload.Pagination is { NextUrl.Length: > 0 } p ? p : null,
             Warnings: payload.Warnings is { Length: > 0 } w ? w : null,
-            StageTimings: payload.Timings);
+            StageTimings: payload.Timings,
+            DocumentTitle: payload.DocumentTitle);
     }
 
     private static bool IsTimeoutFailure(string? failure) =>

@@ -245,6 +245,8 @@ public sealed class TranscodePipeline(
                 AccessAssessment = outcome.AccessAssessment ?? compiled.AccessAssessment,
                 WorkerStageTimings = outcome.WorkerStageTimings,
                 WorkerMode = outcome.WorkerMode,
+                SourceMarkdown = options.KeepSourceMarkdown ? outcome.Markdown : null,
+                DocumentTitle = outcome.DocumentTitle,
             };
         }
     }
