@@ -123,7 +123,8 @@ public sealed record CascadeResult(
     string? ContentHash,
     string Mode,
     IReadOnlyList<CascadeStep> Steps,
-    IReadOnlyList<string> Omitted);
+    IReadOnlyList<string> Omitted,
+    bool FocusFallback = false);
 
 /// <summary>One extract attempt returned by <see cref="ICascadeExtractBackend"/>.</summary>
 public sealed record CascadeExtractAttempt(
@@ -133,4 +134,5 @@ public sealed record CascadeExtractAttempt(
     string? FailureCode,
     string? FailureMessage,
     string? PlaybookId = null,
-    string? ContentHash = null);
+    string? ContentHash = null,
+    bool FocusFallback = false);

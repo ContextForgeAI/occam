@@ -8,6 +8,10 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ## [Unreleased]
 
+### Fixed
+
+- **Empty focused reads:** when a budgeted read with a focus query keeps almost nothing, as `top stories` could on a news front page, `occam`, `occam_transcode`, and `occam_digest` return the opening of the page within the budget. `occam` reports this in `hint` and marks the `focus_budget` step `degraded`. The other two set `completeness.incompleteReason` to `focus_fallback`. `occam read` prints the hint on stderr.
+
 ## [1.4.6] — 2026-12-29
 
 ### Fixed

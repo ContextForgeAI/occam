@@ -62,6 +62,13 @@ public sealed class MaterializationPlanner
             request.FocusFragment,
             compiled.Truncated,
             request.MaxTokens);
+        if (compiled.FocusFallback)
+        {
+            assessment = new MaterializationAssessment(
+                assessment.Focus == FocusMatchStatus.Miss ? FocusMatchStatus.Miss : FocusMatchStatus.Weak,
+                MaterializationCompleteness.Partial,
+                FocusFallback.Reason);
+        }
 
         return new MaterializationResult(
             view,

@@ -8,7 +8,7 @@ Recipes you can run on the default profile are below. Saving a site recipe is a 
 occam({ "url": "https://example.com" })
 ```
 
-`task` focuses the extract. `budget` is a token cap (minimum 128). Omit both for a plain read.
+`task` focuses the extract. `budget` is a token cap (minimum 128). Omit both for a plain read. If you pass both and `task` selects almost nothing, `markdown` is the opening of the page and `hint` says so ([focus fallback](concepts.md#focus-fallback)).
 
 ## Find, then read
 

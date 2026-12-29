@@ -106,7 +106,9 @@ public static class SemanticOutcomeMapper
             status,
             Confidence: null,
             MatchedAnchor: matchedAnchor,
-            NextStep: FocusBudgetHints.NextStepForFocus(status));
+            NextStep: assessment.IncompleteReason == FocusBudgetHints.FallbackReason
+                ? null // completeness carries the explanation
+                : FocusBudgetHints.NextStepForFocus(status));
     }
 
     public static SemanticCompletenessInfo? MapCompleteness(MaterializationAssessment? assessment)

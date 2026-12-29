@@ -23,7 +23,8 @@ public sealed record MaterializationRequest(
     string? CapabilityProfile = null,
     string? ProvenancePolicy = null,
     string? DisclosurePolicy = null,
-    string? FocusFragment = null)
+    string? FocusFragment = null,
+    bool DisableFocusFallback = false)
 {
     public static readonly MaterializationRequest None = new();
 
@@ -42,7 +43,8 @@ public sealed record MaterializationRequest(
             ExposePublicScreenshot: options.CaptureScreenshot,
             CapabilityProfile: "default",
             ProvenancePolicy: "default",
-            DisclosurePolicy: "default");
+            DisclosurePolicy: "default",
+            DisableFocusFallback: options.DisableFocusFallback);
 
     public MaterializationPolicy ToPolicy() => new(MaxTokens, FocusQuery, ProvenancePolicy);
 
@@ -51,6 +53,7 @@ public sealed record MaterializationRequest(
         MaxTokens = MaxTokens,
         FocusQuery = FocusQuery,
         FocusFragment = FocusFragment,
+        DisableFocusFallback = DisableFocusFallback,
         FitMarkdown = FitMarkdown,
         ContentSelectors = ContentSelectors is { Count: > 0 } ? [.. ContentSelectors] : [],
     };

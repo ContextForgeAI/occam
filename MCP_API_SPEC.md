@@ -197,6 +197,15 @@ Record `CrawlOutcome` in `src/FFOccamMcp.Core/Crawl/CrawlModels.cs`. Wire names 
 | `warnings` | string[]? |
 <!-- /gen:spec-responses -->
 
+### Focus fallback
+
+When a read has both a focus query and a token budget and focus selection keeps almost nothing, `markdown` is the opening of the page within that budget. This applies to `occam`, `occam_transcode`, and `occam_digest`. Crawl and batch keep the focused selection. Selection rules: [docs/concepts.md](docs/concepts.md#focus-fallback).
+
+| Surface | Signal |
+|---|---|
+| `occam` | `ok:true`. `hint` explains the substitution. The `focus_budget` step has `status:"degraded"` and its `detail` ends with `;focus_fallback`. `partial` is unaffected. |
+| `occam_transcode`, `occam_digest` items | `completeness.status:"partial"`, `completeness.incompleteReason:"focus_fallback"`, no `suggestedMinTokens`. `focus.status` is `weak` or `miss`. The suggested action is `refine_focus`. |
+
 ## Tool input schemas
 
 <!-- gen:spec-tools -->

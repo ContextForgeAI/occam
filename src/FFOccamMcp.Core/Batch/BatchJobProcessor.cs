@@ -47,6 +47,7 @@ internal sealed class BatchJobProcessor(
             {
                 MaxTokens = item.Params.MaxTokens,
                 FitMarkdown = item.Params.FitMarkdown,
+                DisableFocusFallback = true,
                 FocusQuery = item.Params.FocusQuery,
                 SessionProfile = item.Params.SessionProfile,
                 PlaybookPolicy = item.Params.PlaybookPolicy,

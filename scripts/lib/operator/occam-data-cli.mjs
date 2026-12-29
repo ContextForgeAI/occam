@@ -232,6 +232,10 @@ export async function runDataCommand(command, argv, hooks = {}) {
     if (payload && typeof payload === "object" && /** @type {{ok?: unknown}} */ (payload).ok === false) {
       console.error(text);
     } else {
+      const hint = command === "read" && payload && typeof payload === "object"
+        ? /** @type {{hint?: unknown}} */ (payload).hint
+        : undefined;
+      if (typeof hint === "string" && hint) console.error(`note: ${hint}`);
       console.log(text);
     }
   }

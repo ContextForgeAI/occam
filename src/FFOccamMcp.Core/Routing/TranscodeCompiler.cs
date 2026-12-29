@@ -8,7 +8,8 @@ public sealed record TranscodeCompileResult(
     bool Truncated,
     int TokensEstimated,
     string? TruncationStrategy = null,
-    OmittedManifest? Omitted = null);
+    OmittedManifest? Omitted = null,
+    bool FocusFallback = false);
 
 public static class TranscodeCompiler
 {
@@ -58,6 +59,24 @@ public static class TranscodeCompiler
             if (TokenEstimator.Estimate(text) > cap)
             {
                 text = FocusRetention.Shrink(text, cap, options.FocusQuery, options.FocusFragment);
+            }
+
+            if (!options.DisableFocusFallback
+                && options.ContentSelectors.Length == 0
+                && FocusFallback.TryReplace(source, text, cap, options.FocusQuery, options.FocusFragment) is { } opening)
+            {
+                var openingTokens = TokenEstimator.Estimate(opening);
+                var sourceTokens = TokenEstimator.Estimate(source);
+                var cut = sourceTokens > cap;
+                var strategy = cut ? "head_safe" : null;
+                return new TranscodeCompileResult(
+                    opening,
+                    selectorsMatched,
+                    cut,
+                    openingTokens,
+                    strategy,
+                    OmittedManifestBuilder.Build(source, opening, cut, strategy, sourceTokens, openingTokens),
+                    FocusFallback: true);
             }
         }
         var tokens = TokenEstimator.Estimate(text);

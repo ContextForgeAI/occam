@@ -7,6 +7,8 @@ public sealed record OccamTranscodeOptions
     public string? FocusQuery { get; init; }
     /// <summary>Internal URL-fragment intent; never published as a separate MCP parameter.</summary>
     internal string? FocusFragment { get; init; }
+    /// <summary>Set by bulk callers that have no way to report a focus fallback.</summary>
+    internal bool DisableFocusFallback { get; init; }
     public string[] ContentSelectors { get; init; } = [];
     public string? SessionProfile { get; init; }
     public string PlaybookPolicy { get; init; } = Playbooks.PlaybookPolicy.Off;

@@ -50,3 +50,16 @@ Default `occam_search` uses a local SearXNG JSON instance on `127.0.0.1:8888` wh
 ## Playbooks
 
 A playbook is a local recipe for a site: selectors and, on wider profiles, a field schema. The default reader still applies an automatic recipe when one matches. Authoring tools are on the `full` profile. See [playbooks](playbooks.md).
+
+## Focus fallback {#focus-fallback}
+
+Listing pages such as news front pages, blog indexes, and documentation contents rarely repeat the words used to ask for them. Focus selection can then leave a heading or one stray entry. When a read has both a focus query and a token budget, `occam`, `occam_transcode`, and `occam_digest` replace that result with the opening of the page, cut to the budget.
+
+The size counted is the body text, without plain headings and omission markers. The available room is the smaller of the budget and the page size. The fallback applies when either condition holds:
+
+- The query only asks to browse the page, for example `top stories`, `latest posts`, `list of modules`, or `summarize this page`, and the body is under half the room (at most 600 tokens).
+- The selected text contains none of the query terms and the body is under a third of the room (at most 400 tokens). This second rule is skipped for queries in scripts such as Chinese, Japanese, Korean, and Thai.
+
+Outside browse queries, a short answer that mentions a query term stays as selected, and so does the omission notice for a procedure too large for the budget. Reads with `section`, `content_selectors`, or a URL fragment that resolves to a section never fall back, and neither do reads without a budget. Crawl and batch do not use the fallback.
+
+`occam` reports the fallback in `hint` and marks the `focus_budget` step `degraded`. `occam_transcode` and `occam_digest` set `completeness.incompleteReason` to `focus_fallback`. To get a focused answer, retry with words the page itself uses.

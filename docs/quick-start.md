@@ -63,7 +63,7 @@ occam read https://example.com
 occam read https://example.com --max-tokens 1500
 ```
 
-`--max-tokens` is sent as `budget` (minimum 128). `--focus` is sent as `task`.
+`--max-tokens` is sent as `budget` (minimum 128). `--focus` is sent as `task`. If both are set and the focus selects almost nothing, the command prints the opening of the page and a `note:` on stderr.
 
 ## Expectations
 

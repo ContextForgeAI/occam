@@ -54,7 +54,8 @@ public sealed class LiveCascadeExtractBackend(
             null,
             null,
             outcome.PlaybookId,
-            ContentHashToken.BareHex(markdown));
+            ContentHashToken.BareHex(markdown),
+            outcome.MaterializationAssessment?.IncompleteReason == FocusFallback.Reason);
     }
 
     public string? ComputeContentHash(string markdown) =>
@@ -360,6 +361,20 @@ public sealed class CascadeService(ICascadeExtractBackend backend)
         if (body is { Ok: true })
         {
             var partial = omitted.Count > 0;
+            if (body.FocusFallback)
+            {
+                var focusStep = steps.FindIndex(s => s.Kind == CascadeStepKind.FocusBudget);
+                if (focusStep >= 0)
+                {
+                    steps[focusStep] = steps[focusStep] with
+                    {
+                        Status = CascadeStepStatus.Degraded,
+                        Detail = $"{steps[focusStep].Detail};{FocusFallback.Reason}",
+                    };
+                }
+            }
+
+
             return new CascadeResult(
                 Ok: true,
                 Partial: partial,
@@ -374,7 +389,8 @@ public sealed class CascadeService(ICascadeExtractBackend backend)
                 ContentHash: contentHash ?? body.ContentHash,
                 Mode: mode,
                 Steps: steps,
-                Omitted: omitted);
+                Omitted: omitted,
+                FocusFallback: body.FocusFallback);
         }
 
         var httpFail = steps.LastOrDefault(s =>

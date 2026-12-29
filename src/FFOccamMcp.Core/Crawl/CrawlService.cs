@@ -207,6 +207,7 @@ public sealed class CrawlService(
         {
             MaxTokens = perUrlMaxTokens,
             FitMarkdown = fitMarkdown,
+            DisableFocusFallback = true,
             FocusQuery = string.IsNullOrWhiteSpace(focusQuery) ? null : focusQuery.Trim(),
             SessionProfile = sessionProfile,
             PlaybookPolicy = playbookPolicy,
@@ -481,6 +482,7 @@ public sealed class CrawlService(
                 {
                     MaxTokens = perUrlMaxTokens,
                     FitMarkdown = fitMarkdown,
+                    DisableFocusFallback = true,
                     FocusQuery = string.IsNullOrWhiteSpace(focusQuery) ? null : focusQuery.Trim(),
                     SessionProfile = sessionProfile,
                     PlaybookPolicy = playbookPolicy,

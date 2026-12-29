@@ -12,6 +12,11 @@ public static class FocusBudgetHints
     public const string RaiseMaxTokens = "raise_max_tokens";
     public const string RefineFocus = "refine_focus";
     public const string DisableFit = "disable_fit_markdown";
+    public const string FallbackReason = Compile.FocusFallback.Reason;
+
+    private const string FallbackNextStep =
+        "Focus selection kept almost nothing, so the opening of the page is returned instead. "
+        + "Refine focus_query with words the page uses, or pick a section.";
 
     public static string? NextStepForFocus(string status) =>
         status switch
@@ -26,6 +31,11 @@ public static class FocusBudgetHints
         string? incompleteReason,
         int? suggestedMinTokens)
     {
+        if (incompleteReason == FallbackReason)
+        {
+            return FallbackNextStep;
+        }
+
         if (status == "incomplete")
         {
             var reason = string.IsNullOrWhiteSpace(incompleteReason)
@@ -49,6 +59,11 @@ public static class FocusBudgetHints
         SemanticFocusInfo? focus,
         SemanticCompletenessInfo? completeness)
     {
+        if (completeness?.IncompleteReason == FallbackReason)
+        {
+            return RefineFocus;
+        }
+
         if (completeness?.Status == "incomplete" && completeness.SuggestedMinTokens is > 0)
         {
             return RaiseMaxTokens;
@@ -71,6 +86,12 @@ public static class FocusBudgetHints
         SemanticFocusInfo? focus,
         SemanticCompletenessInfo? completeness)
     {
+        if (completeness?.IncompleteReason == FallbackReason)
+        {
+            yield return new ProbeDecision(RefineFocus, FallbackNextStep, Parameter: "focus_query");
+            yield break;
+        }
+
         if (completeness?.Status == "incomplete")
         {
             var reason = completeness.SuggestedMinTokens is > 0

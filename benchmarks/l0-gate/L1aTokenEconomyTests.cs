@@ -12,6 +12,7 @@ internal static class L1aTokenEconomyTests
         TokenCutAcceptanceTests.Run(assert);
         SectionIndexUnitTests.Run(assert);
         FocusedInstructionUnitTests.Run(assert);
+        FocusFallbackUnitTests.Run(assert);
         SemanticMaterializationUnitTests.Run(assert);
         SchemaOverheadUnitTests.Run(assert);
         RunFitMarkdown(assert);

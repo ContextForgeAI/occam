@@ -59,6 +59,13 @@ public static class CascadeResponseMapper
             hint = "mode=advanced: specialised tools (occam_transcode opt-ins, playbook_heal, …) remain on wider OCCAM_PROFILE surfaces.";
         }
 
+        if (result.FocusFallback)
+        {
+            const string fallback = "Focus selection for this task kept almost nothing, so markdown is the opening of the page. "
+                + "Retry with words the page itself uses, or omit task to read the page unfiltered.";
+            hint = hint is null ? fallback : $"{fallback} {hint}";
+        }
+
         var steps = new CascadeStepDto[result.Steps.Count];
         for (var i = 0; i < result.Steps.Count; i++)
         {
