@@ -11,7 +11,7 @@ The line above is the reader profile (6 tools). The full catalog is 16, and the 
 ## Before you run it
 
 - Node.js 24.15 or newer, on `PATH`.
-- The `cosign` CLI, when the release manifest declares `signaturePolicy=required-cosign-v1`. The bootstrap then checks the Cosign bundle and fails closed if `cosign` is missing. Use Cosign 3. Releases after `1.4.6` need Cosign 2.4 or newer. SHA-256 is always checked. A later check of the host binary can skip Cosign and print a warning. Signature checks do not make page text true.
+- The `cosign` CLI, when the release manifest declares `signaturePolicy=required-cosign-v1`. The bootstrap then checks the Cosign bundle and fails closed if `cosign` is missing. Use Cosign 3. Release `1.4.7` needs Cosign 2.4 or newer. SHA-256 is always checked. A later check of the host binary can skip Cosign and print a warning. Signature checks do not make page text true.
   - Windows: `winget install --id Sigstore.Cosign -e`
   - macOS: `brew install cosign`
   - Linux: `brew install cosign`, or the binary steps on the [Cosign install page](https://docs.sigstore.dev/cosign/system_config/installation/)
@@ -24,20 +24,20 @@ Published RIDs are `win-x64`, `linux-x64`, and `osx-arm64`. Other architectures 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.6/scripts/get-ff-occam.ps1 | iex
+irm https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.7/scripts/get-ff-occam.ps1 | iex
 ```
 
 Linux x64 / macOS Apple Silicon:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.6/scripts/get-ff-occam.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.7/scripts/get-ff-occam.sh | bash
 ```
 
 The script downloads `ff-occam-<version>-<rid>.tar.gz`, checks the manifest, extracts to `~/.local/share/ff-occam`, runs doctor, and runs `occam connect`.
 
 ## npm
 
-`npx ff-occam@1.4.6` and `npm install -g ff-occam@1.4.6` are experimental. The command name is `ff-occam`, not `occam`. That package does not run `occam connect` or `occam doctor`.
+`npx ff-occam@1.4.7` and `npm install -g ff-occam@1.4.7` are experimental. The command name is `ff-occam`, not `occam`. That package does not run `occam connect` or `occam doctor`.
 
 ## What you should see
 
