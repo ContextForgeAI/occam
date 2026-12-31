@@ -2,20 +2,19 @@
 
 All notable changes to **FFOccamMCP** (L0 core) are documented here.
 
-Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer; `1.0.0-rc.1`…`1.0.0-rc.5` were release candidates; **`1.0.0` was first GA**; current public default is **`1.4.7`**.
+Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer; `1.0.0-rc.1`…`1.0.0-rc.5` were release candidates; **`1.0.0` was first GA**; current public default is **`1.4.8`**.
 
 Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git history keeps both files.
 
 ## [Unreleased]
 
+## [1.4.8] — 2026-12-31
+
+This is the first published release after 1.4.6. Version 1.4.7 was tagged but never published, so its changes ship here.
+
 ### Changed
 
 - **Quality notes:** `docs/quality.md` now covers Occam measurements on its own corpora, including misses and changes between releases.
-
-## [1.4.7] — 2026-12-30
-
-### Changed
-
 - **Minimum Node.js 24.15:** Occam and its npm packages now require Node.js 24.15 or newer. Node.js 20 is out of support, and the updated dependencies need a newer runtime. Upgrade Node.js before updating Occam.
 - **Updated dependencies:** the host uses MCP C# SDK 2.5. The workers use jsdom 31, undici 8, unpdf 3, and Playwright 1.66, which brings a newer Chromium. Worker HTTP requests stay on HTTP/1.1. PDF text extraction can space punctuation differently.
 - **Cosign 3 release signatures:** release archives are signed with Cosign 3 in the Sigstore bundle format. The installer verifies these bundles with Cosign 3 or Cosign 2.4–2.x and asks for an upgrade on older versions. Bundles of earlier releases still verify.

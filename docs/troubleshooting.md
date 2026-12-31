@@ -10,7 +10,7 @@ If the installer says your Cosign cannot verify the release's Sigstore bundle, u
 
 ## `occam` is not a command
 
-The experimental npm package `ff-occam@1.4.7` does not install the operator CLI. Use the tarball bootstrap in [install](install.md). A global `npm install` of `ff-occam` followed by `occam connect` is the wrong pair.
+The experimental npm package `ff-occam@1.4.8` does not install the operator CLI. Use the tarball bootstrap in [install](install.md). A global `npm install` of `ff-occam` followed by `occam connect` is the wrong pair.
 
 ## Connect did nothing
 
