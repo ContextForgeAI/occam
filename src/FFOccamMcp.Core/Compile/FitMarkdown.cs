@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace OccamMcp.Core.Compile;
 
-/// <summary>BM25-inspired paragraph prune (Wave 11, Crawl4AI Fit MD analogue).</summary>
+/// <summary>BM25-inspired paragraph prune (Wave 11).</summary>
 public static partial class FitMarkdown
 {
     private const int FocusedListLineCap = 30;

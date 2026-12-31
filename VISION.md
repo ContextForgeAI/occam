@@ -28,8 +28,7 @@ channel, not the paying pain.
 
 ## 2. The wedge — why this is different
 
-Most web-extraction tools (Firecrawl, Jina Reader, Crawl4AI) optimize for **coverage**: return
-*something* for every URL. Occam optimizes for **honesty**:
+Returning *something* for every URL maximizes **coverage**. Occam optimizes for **honesty**:
 
 - `ok:false` = **unknown content** — the host never infers page content from model memory on
   failure. Typed failure codes (`thin_extract`, `captcha_or_challenge`, `requires_login`, …), a

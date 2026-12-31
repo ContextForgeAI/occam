@@ -149,7 +149,7 @@ reporting.
 These are known and intentionally open:
 
 - **`tls_error` = WONTFIX** — the host is deliberately strict; sampled certs were genuinely broken.
-  Looser competitors "succeed" on shells. Correct behavior, not a bug.
+  Accepting those pages would report a shell as success. Correct behavior, not a bug.
 - **Hard anti-bot (`http_403` on Cloudflare/Akamai/PerimeterX) → managed tier.** The stock-browser
   fingerprint clears *soft* anti-bot honestly; solving CAPTCHA / rotating identity is opt-in
   escalation only. This is a positioning choice, not a coverage bug.

@@ -54,6 +54,47 @@ in-tree skill sponsor link to `https://github.com/sponsors/safishamsi`.
 
 ---
 
+## WRB search queries (test data)
+
+| Field | Value |
+|-------|-------|
+| Component | Selected search queries from the WRB benchmark |
+| Paths in this repo | `benchmarks/l0-gate/L0InfraUnitTests.cs` (search relevance unit tests) |
+| Upstream project | [https://github.com/dondai44423/wrb](https://github.com/dondai44423/wrb) |
+| Upstream revision | `52025c304f6cdd242eb6d3fef2f0cb3700838fbd` (`tasks/search.json`) |
+| License | MIT |
+| Copyright | Copyright (c) 2026 dondai44423 |
+
+The queries are used only as inputs for unit tests. They are not part of the shipped runtime.
+
+### MIT License text (upstream)
+
+```text
+MIT License
+
+Copyright (c) 2026 dondai44423
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+---
+
 ## Frozen documentation page captures (gate fixtures)
 
 These HTML snapshots are used only as deterministic test fixtures. They are not

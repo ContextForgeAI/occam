@@ -3,7 +3,6 @@
 // or processes leak. Answers "is there a stability problem?", not "how fast" — a long-running MCP
 // server that climbs in RSS or accumulates orphan workers/Chromium across calls is a P0 bug.
 //
-//   scripts/bench/crawl4ai-up.cmd   # not needed here; this probe is occam-only
 //   node scripts/bench/leak-probe.mjs [--iters=50] [--policy=http] [--warmup=5] [--settle=8]
 //
 // Verdict heuristics (after a warmup + a post-run idle settle):

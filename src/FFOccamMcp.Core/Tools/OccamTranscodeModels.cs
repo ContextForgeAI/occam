@@ -54,8 +54,7 @@ public sealed record OccamHostStageTimingsInfo(
 /// Per-stage wall-clock breakdown (ms) so an agent can see where a transcode spent its time:
 /// <c>networkMs</c> is the with-internet leg (DNS+connect+TLS+download), <c>parseMs</c> is the
 /// without-internet CPU leg (DOM+Readability+Turndown). The rest are host-side pipeline stages.
-/// Detailed <c>worker</c> and <c>host</c> stage objects are omitted unless <c>OCCAM_TIMINGS=1</c>
-/// (or <c>OCCAM_WRB_RETAIN_COMPILE=1</c>).
+/// Detailed <c>worker</c> and <c>host</c> stage objects are omitted unless <c>OCCAM_TIMINGS=1</c>.
 /// </summary>
 public sealed record OccamTranscodeTimingsInfo(
     int TotalMs,
@@ -379,7 +378,7 @@ internal static class OccamTranscodeResponseBuilder
 
     public static bool DetailedTimingsEnabled()
     {
-        return IsTruthyEnv("OCCAM_TIMINGS") || IsTruthyEnv("OCCAM_WRB_RETAIN_COMPILE");
+        return IsTruthyEnv("OCCAM_TIMINGS");
     }
 
     private static bool IsTruthyEnv(string name)

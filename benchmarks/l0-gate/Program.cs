@@ -202,7 +202,7 @@ if (!string.IsNullOrWhiteSpace(options.Watch))
     return 0;
 }
 
-// Parity "traps" tier (LT) — opt-in, third-party hosts; not part of fast/default gate.
+// "Traps" tier (LT) — opt-in, third-party hosts; not part of fast/default gate.
 if (options.Traps)
 {
     if (!paths.IsConfigured)

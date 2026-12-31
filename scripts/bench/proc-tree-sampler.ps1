@@ -1,7 +1,7 @@
 <#
   Samples a process tree's RAM (working set) and cumulative CPU time at a fixed interval,
-  appending one CSV line per sample until a stop-file appears. Used by resource-profile.mjs
-  to measure an engine's RSS/CPU cost from OUTSIDE the process (the honest way — no in-process
+  appending one CSV line per sample until a stop-file appears. Used by leak-probe.mjs
+  to measure the host's RSS/CPU cost from OUTSIDE the process (the honest way — no in-process
   instrumentation in the AOT product hot path).
 
   CSV columns: unixMs,rssBytes,cpu100ns,procCount

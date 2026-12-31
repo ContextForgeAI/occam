@@ -25,7 +25,7 @@ That call is on the default profile. One URL, no other arguments. Several URLs a
 
 ## What this is not
 
-Occam will not pretend to be Chrome's TLS stack, and it will not clear a CAPTCHA. Those refusals are deliberate. The dated latency comparison, including where Occam is slower, is on [quality](quality.md).
+Occam will not pretend to be Chrome's TLS stack, and it will not clear a CAPTCHA. Those refusals are deliberate. Dated measurements of budgeted reads, including misses, are on [quality](quality.md).
 
 ## Wider tools
 

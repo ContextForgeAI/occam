@@ -38,4 +38,4 @@ curl -fsSL https://raw.githubusercontent.com/ContextForgeAI/occam/v1.4.7/scripts
 | stdio, Streamable HTTP, WebSocket | [transports.md](transports.md) |
 | Receipts and experimental tools | [receipts.md](receipts.md) |
 | What Occam will not do | [security.md](security.md) |
-| Dated comparison | [quality.md](quality.md) |
+| Dated measurements | [quality.md](quality.md) |

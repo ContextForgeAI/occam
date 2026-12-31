@@ -230,7 +230,8 @@ L0 gate architecture fact: the L0 gate runner bench `benchmarks/l0-gate` provide
 4. **GENERATE DON'T GUESS** — Never write docs from memory. Read the source code. If a parameter exists in code but not in docs, that's a bug.
 5. **LEGACY CHECK** — Before adding new doc, grep existing docs. Check for outdated references (old namespace `FFOccamMCP`, old tool names `web_*`).
 6. **REVIEW GATE** — If you changed a tool signature, you MUST update `docs/tools-reference.md` and `MCP_API_SPEC.md`.
-7. **TESTING DOCS** — Self-use testing (Cursor uses Occam, compares with raw data) is the primary quality gate. Synthetic unit tests are necessary but not sufficient. Public comparison notes live in `docs/quality.md`.
+7. **TESTING DOCS** — Self-use testing (Cursor uses Occam, compares with raw data) is the primary quality gate. Synthetic unit tests are necessary but not sufficient. Public measurement notes live in `docs/quality.md`.
+8. **DESCRIBE OCCAM ONLY** — Public docs, ADRs, changelog, code comments, branch names, commit messages, and PR text explain Occam's own behavior. Never name or compare against other extraction, crawling, or search products there; keep those comparisons in local `docs-internal/`. Supported integrations and license attribution stay named.
 
 #### Doc change matrix
 

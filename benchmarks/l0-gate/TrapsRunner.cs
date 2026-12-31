@@ -8,7 +8,7 @@ using OccamMcp.Core.Workers;
 namespace OccamMcp.L0Gate;
 
 /// <summary>
-/// Parity "traps" tier (LT) — anti-bot / edge-case corpus ported from the v1 Crawl4AI parity
+/// "Traps" tier (LT) — anti-bot / edge-case corpus ported from the v1
 /// suite (T1–T9). Opt-in via <c>--traps</c>; not part of the fast or default full gate because
 /// it hits flaky third-party hosts (react.dev, kubernetes.io, HN, …). Each case asserts a
 /// robustness rubric: structural integrity (balanced code fences, heading count), forbidden

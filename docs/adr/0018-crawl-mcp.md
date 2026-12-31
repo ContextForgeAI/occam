@@ -5,12 +5,12 @@
 
 ## Context
 
-Live comparison with scrapers that expose `crawl --mode map|full` (budgets, resume, JSONL) showed Occam’s `occam_map` + `occam_digest` (+ opt-in batch) as a workable but agent-hostile substitute. Roadmap listed resumable crawl as Deferred. Opt-in env-gated tools (`OCCAM_*_MCP`) remain the only expansion path while core tool freeze holds.
+For reading many pages of one site under a budget, with resume and JSONL output, `occam_map` + `occam_digest` (+ opt-in batch) was workable but agent-hostile: the agent had to chain the calls and track progress itself. Roadmap listed resumable crawl as Deferred. Opt-in env-gated tools (`OCCAM_*_MCP`) remain the only expansion path while core tool freeze holds.
 
 ## Decision
 
 1. Ship crawl as **`OCCAM_CRAWL_MCP=1`** opt-in tool(s), not as a nineteenth always-on core tool and not in default `reader`.
-2. MVP shape (Occam-shaped, not a Firecrawl clone):
+2. MVP shape, built on existing Occam parts:
    - Seed URL or URL list → sitemap-first discovery (reuse map) then BFS within budget.
    - Budgets: `max_pages`, depth, optional total token budget.
    - Per page: `TranscodePipeline` with passthrough `backend_policy` / `session_profile` / `playbook_policy`.
@@ -28,5 +28,5 @@ Live comparison with scrapers that expose `crawl --mode map|full` (budgets, resu
 ## Alternatives considered
 
 - Promote crawl into core eighteen — rejected (tool freeze + reader surface bloat).
-- Only document map→digest recipes — rejected as insufficient vs live competitor UX.
+- Only document map→digest recipes — rejected because the agent still has to orchestrate every step.
 - Bundle residential unlocker into crawl — rejected (product niche / honesty).

@@ -774,7 +774,6 @@ internal static class L0InfraUnitTests
     private static void RunDetailedTimingsGateTests(Action<string, bool> assert)
     {
         var prevTimings = Environment.GetEnvironmentVariable("OCCAM_TIMINGS");
-        var prevRetain = Environment.GetEnvironmentVariable("OCCAM_WRB_RETAIN_COMPILE");
         try
         {
             var outcome = new TranscodeOutcome(
@@ -798,7 +797,6 @@ internal static class L0InfraUnitTests
                     WorkerMode: "daemon"));
 
             Environment.SetEnvironmentVariable("OCCAM_TIMINGS", null);
-            Environment.SetEnvironmentVariable("OCCAM_WRB_RETAIN_COMPILE", null);
             var compact = OccamTranscodeResponseBuilder.BuildTimings(outcome, extraQueueMs: 1, extraCompileMs: 2, receiptSignMs: 3, serializeMs: 4);
             assert("detailed timings off: worker omitted", compact is not null && compact.Worker is null);
             assert("detailed timings off: host omitted", compact is not null && compact.Host is null);
@@ -811,7 +809,6 @@ internal static class L0InfraUnitTests
         finally
         {
             Environment.SetEnvironmentVariable("OCCAM_TIMINGS", prevTimings);
-            Environment.SetEnvironmentVariable("OCCAM_WRB_RETAIN_COMPILE", prevRetain);
         }
     }
 
@@ -4126,6 +4123,7 @@ internal static class L0InfraUnitTests
             "bravehtml suspicious flag detected",
             BraveHtmlParser.LooksLikeChallenge("<html><body>flagged as being suspicious captcha</body></html>"));
         assert("bravehtml challenge not on normal SERP", !BraveHtmlParser.LooksLikeChallenge(braveFixture));
+        // Several queries below come from an MIT-licensed benchmark; see THIRD_PARTY_NOTICES.md.
         assert(
             "search distinctive rewrite drops question words",
             SearchRelevance.DistinctiveQuery("what does CPU stand for") == "cpu");

@@ -1,8 +1,8 @@
 const MIN_BYTES = 64 * 1024;
 const MAX_BYTES = 16 * 1024 * 1024;
 // Q-012: the original 1 MiB default hard-failed (response_too_large) on common heavy-HTML
-// pages before extraction was even attempted — the 1k sweep flagged 44 such pages that
-// Firecrawl extracted fine (cnn, theguardian, bloomberg, cloudflare, gmail). Modern pages
+// pages before extraction was even attempted — the 1k sweep flagged such pages
+// (cnn, theguardian, bloomberg, cloudflare, gmail). Modern pages
 // routinely exceed 1 MiB of raw HTML while their extracted content is small, so 1 MiB was
 // just too low. 8 MiB covers the long tail while staying under the 16 MiB hard ceiling;
 // genuinely oversize pages still fail honestly (no partial-cited-as-full). Override via env.

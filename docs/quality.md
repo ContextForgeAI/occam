@@ -1,37 +1,20 @@
 # Quality and performance
 
-Compare Occam on a named corpus, a named tool, and a named profile. Do not treat one percentage as a success rate for the web.
-
-On 2026-12-26, Windows, WRB pin `52025c304f6cdd242eb6d3fef2f0cb3700838fbd`, Occam `occam_transcode` / `occam_search` / `occam_crawl` with `OCCAM_PROFILE=full` was compared with DonSeTch 5.8.1 on the same pin. Search used the unset default: a local SearXNG JSON instance on `127.0.0.1:8888` answered on that host. Without that instance the default remains DuckDuckGo + Mojeek + Bing.
-
-| Arm | Occam | DonSeTch 5.8.1 |
-|---|---|---|
-| Fetch retrieval | 41/48, tier 1 100%, tier 2 100%, tier 3 46.2%, false positives 0 | 42/48, tier 1 100%, tier 2 100%, tier 3 53.8%, false positives 0 |
-| Fetch speed, successful reads | median 1485 ms, p90 4109 ms | median 1364 ms, p90 2055 ms |
-| Search | recall 87.3%, precision 94.5%, coverage 100% | recall 49.1%, precision 100%, coverage 100% |
-| Crawl | coverage 52.0%, precision 52.7%, 89 pages | coverage 28.5%, precision 80.0%, 60 pages |
-
-Fetch misses on that Occam run were honest refusals: Crunchbase, Leboncoin, Indeed, Etsy, and Target. Live sites move. A later `occam` read of `https://www.etsy.com/` returned `http_403` after the capped browser retry. That is not a second scorecard. Crawl coverage stays below 100% where the WRB known URLs no longer match the live MDN and RFC paths. Occam does not rewrite those URLs.
-
-On 2026-12-29 UTC the same five crawl tasks were rerun after `occam_crawl` began filling titles and dropping duplicates. Coverage stayed at 52.0%, returned pages went from 89 to 84, and precision went from 52.7% to 63.7%. That gain comes from titles: WRB counts a page as relevant when the focus word appears in its title or URL, and crawl still selects the same pages.
-
-An earlier WRB note from 2026-12-12 remains a dated baseline: Occam HTTP-path median latency was on par with DonSeTch, and p90 was about 1.7× slower. That run also used `occam_transcode` with `OCCAM_PROFILE=full`. In the same 2026-12-12 run, default-profile `occam` matched `occam_transcode`: retrieval 111/111, false positives 0, median latency ratio 0.98.
-
-Retrieval here means the run returned usable text for the URL. It is not a global success rate, and a smaller token count is not a quality score.
+Each result below names its corpus, tool, and profile. Do not treat one percentage as a success rate for the web. A smaller token count is not a quality score.
 
 ## Passage selection on 28 held-out documentation pages
 
 On 2026-12-29 UTC, Windows, default profile `occam(url, task, budget)`. The 28 questions and their answer patterns were frozen before passage selection was implemented, and none of these pages was used to tune it. The set has 25 English and 3 Russian documentation pages, mostly about defaults, limits, and options. A hit means every answer pattern for the question matches the returned text.
 
-"Before" is 1.4.6 with the focus fallback. DonSeTch 5.9.1 ran `fetch --focus --max-chars`, with characters converted from the token budget using the page's own ratio, a floor of 200 characters, and one smaller retry when the result was more than 10% over. "Prefix" is the start of Occam's full extract.
+"Before" is 1.4.6 with the focus fallback. "Prefix" is the start of Occam's full extract.
 
-| Budget | Occam before | Occam after | DonSeTch 5.9.1 | Prefix |
-|---|---|---|---|---|
-| 128 | 6/28 | 17/28 | 9/28 | 0/28 |
-| 512 | 14/28 | 25/28 | 22/28 | 2/28 |
-| 1500 | 19/28 | 27/28 | 24/28 | 11/28 |
+| Budget | Occam before | Occam after | Prefix |
+|---|---|---|---|
+| 128 | 6/28 | 17/28 | 0/28 |
+| 512 | 14/28 | 25/28 | 2/28 |
+| 1500 | 19/28 | 27/28 | 11/28 |
 
-All fetches succeeded. One miss for both Occam columns at every budget is a Spring Boot properties page whose answer was absent from Occam's full extract. At 128, DonSeTch's output averaged 134 `o200k_base` tokens and Occam's 101. Pattern matching is imperfect: at 128 it rejected a correct `Default: 4.` from both Occam after and DonSeTch. The questions favor lookups of a single fact, and 28 pages cannot separate close scores.
+All fetches succeeded. One miss for both Occam columns at every budget is a Spring Boot properties page whose answer was absent from Occam's full extract. Pattern matching is imperfect: at 128 it rejected a correct `Default: 4.` from Occam after. The questions favor lookups of a single fact, and 28 pages cannot separate close scores.
 
 The 20 pages used during development went from 4, 11, and 14 hits to 15, 19, and 20 in an offline replay. On the 17 labeled pages below, the same replay kept 16, 17, and 17 when matching ignores case and Markdown formatting. The miss is MDN `Promise.then` at 128, where the opening definition is cut before it states the return.
 

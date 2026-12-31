@@ -143,6 +143,14 @@ Docs drifted historically because many agents hand-wrote prose from memory. The 
   proves it, "token reduction = quality". Report **per-tier** metrics — never a single global
   success rate as the headline; always declare the baseline for any reduction %.
 
+- **Describe Occam on its own terms.** Public docs, ADRs, changelog entries, code comments, branch
+ names, commit messages, and PR text explain what Occam does and why users need it. Do not name or
+ compare against other extraction, crawling, or search products, and do not justify a change by
+ what another product ships. Keep such comparisons, their harnesses, and results in local
+ `docs-internal/`. Supported integrations and required license attribution stay named. Write new test
+ queries and fixtures yourself; if third-party test data is reused, record its source and license
+ in `THIRD_PARTY_NOTICES.md`.
+
 Rationale + reusable assets harvested from the v1 predecessor: `docs-internal/DOC-SYSTEM-AND-HARVEST.md`.
 
 ---
@@ -284,7 +292,7 @@ Public operator variables are generated into `docs/configuration.md`. The names 
 | `OCCAM_DEBUG` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.ps1:67` |
 | `OCCAM_DOM_SKELETON_SCRIPT` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/DomSkeletonWorker.cs:175` |
 | `OCCAM_FEATURES` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/browser-extract.mjs:73` |
-| `OCCAM_FORCE_DOTNET_RUN` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/bench/run-wrb.mjs:150` |
+| `OCCAM_FORCE_DOTNET_RUN` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/launch-mcp-host.mjs:97` |
 | `OCCAM_HOST_RELEASE_VERSION` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `packages/occam-mcp/lib/host-release-version.mjs:12` |
 | `OCCAM_HTTP_DAEMON_SCRIPT` | network | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/HttpDaemonHost.cs:375` |
 | `OCCAM_HTTP_EXTRACT_SCRIPT` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Workers/WorkerPaths.cs:12` |
@@ -317,7 +325,6 @@ Public operator variables are generated into `docs/configuration.md`. The names 
 | `OCCAM_VERIFY_RELEASE_SIGNATURE_PATH` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:648` |
 | `OCCAM_VERIFY_RELEASE_SIGNATURE_URL` | install | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/get-ff-occam.sh:655` |
 | `OCCAM_VISUAL_MATRIX_SKIP` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/run-visual-matrix.ps1:13` |
-| `OCCAM_WRB_REF` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `scripts/bench/run-wrb.mjs:28` |
 | `WT_BROWSER_EXTRACT_VARIANT` | browser | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/lib/browser-extract-run.mjs:39` |
 | `WT_COOKIE_INJECT` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `workers/browser-extract/browser-extract.mjs:31` |
 | `WT_TOKEN_USD_PER_M` | runtime | Contributor, installer, or release plumbing. Not part of the public configuration page. | `src/FFOccamMcp.Core/Telemetry/OccamStderrAnsiSink.cs:291` |

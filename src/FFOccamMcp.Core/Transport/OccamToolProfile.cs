@@ -44,7 +44,7 @@ public static class OccamToolProfile
     ];
 
     /// <summary>
-    /// Slim default: capabilities + five web actions (DonSeTch-class agent UX + crawl).
+    /// Slim default: capabilities + five web actions (read, search, digest, map, crawl).
     /// Full-knob transcode / probe / extract / playbooks / evidence stay off this surface.
     /// </summary>
     private static readonly string[] ReaderTools =

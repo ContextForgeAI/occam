@@ -198,5 +198,4 @@ jobs:
       - name: Run against reference servers
         run: |
           echo "This job would run the eval harness against multiple MCP servers for comparison"
-          echo "e.g., FF-Occam MCP vs crawl4ai vs firecrawl vs jina.ai"
           echo "Implementation depends on available MCP server endpoints"

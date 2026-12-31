@@ -4,9 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "bench:extract": "node extract-bench.mjs",
-    "bench:wrb": "node run-wrb.mjs",
-    "test:wrb-runner": "python3 wrb/occam_runner_selftest.py",
+    "bench:token-budget": "node token-budget-docs.mjs",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

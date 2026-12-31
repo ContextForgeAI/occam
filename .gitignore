@@ -127,10 +127,6 @@ test_write.md
 /mdn.md
 /scripts/benchmark-run.mjs
 /scripts/save-md.mjs
-/scripts/bench/run-sweep-crawl4ai.cmd
-/scripts/bench/run-sweep-crawl4ai-2k.cmd
-/scripts/bench/run-sweep-detached.cmd
-/scripts/bench/extract-bench-results.json
 /corpora/lean-a-retest.jsonl
 /workers/browser-extract/test-lean-a.mjs
 

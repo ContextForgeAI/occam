@@ -4,7 +4,7 @@ Standardized evaluation harness for **any MCP server** implementing the FF-Occam
 
 ## Why?
 
-Different extraction tools (FF-Occam, crawl4ai, firecrawl, jina.ai, etc.) use different APIs and benchmarks. This harness provides:
+Different extraction tools use different APIs and benchmarks. This harness provides:
 
 - **Standardized corpora** — `l0-smoke`, `l4-genome`, `quality-audit-rotation`
 - **Unified metrics** — accuracy, latency, token efficiency, focus match honesty

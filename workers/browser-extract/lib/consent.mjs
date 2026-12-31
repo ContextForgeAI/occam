@@ -81,7 +81,7 @@ const OVERLAY_HIDE_CSS = [
 ].join("\n");
 
 export async function tryDismissConsent(page, { aggressive = false, recipe = null } = {}) {
-  // Brief settle only — long sleeps were burning WRB browser p90 on CMP-heavy pages.
+  // Brief settle only — long sleeps were burning browser p90 on CMP-heavy pages.
   if (aggressive) {
     await page.waitForTimeout(350);
   }

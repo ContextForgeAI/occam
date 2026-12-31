@@ -8,6 +8,10 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 ## [Unreleased]
 
+### Changed
+
+- **Quality notes:** `docs/quality.md` now covers Occam measurements on its own corpora, including misses and changes between releases.
+
 ## [1.4.7] — 2026-12-30
 
 ### Changed
@@ -88,7 +92,7 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 - **Focused crawl precision:** when `focus_query` already matches a path or title, crawl does not fill the remaining page window with unmatched contents or sitemap pages. Chapter pages beside a hit, and pages reached from that hit, still stay. When the seed is a docs section and that section already has a hit, crawl stays on that path.
 - **Search default:** when `OCCAM_SEARCH_PROVIDER` and `OCCAM_SEARCH_PROVIDERS` are unset, Occam uses a local SearXNG instance on `127.0.0.1:8888` if `/config` or JSON search answers. Otherwise the default stays DuckDuckGo + Mojeek + Bing. `OCCAM_SEARCH_PROVIDER=searxng` can use that local instance without `OCCAM_SEARCH_URL`. An empty successful SERP is `search_error`. An encyclopedia title that contains `Definition` is not treated as a dictionary page.
 - **Search relevance:** a multi-word proper name must appear in a hit, so a dictionary page for one leftover word is dropped. Dictionary pages at the head of a SERP are `search_error` unless the query asks for a definition, and that name must also appear in a title. A founder question needs a founding signal. Bing reads each snippet from the same result block as its title. A retry for a single-name founder question keeps the founder role. The superlative `most` is a weak retry token, so a population question retries as `population country`. A leading subject of ten or more letters still covers a missing field word, but a short object such as `cell` must appear.
-- **Search honesty:** WRB search results now keep `ok` and `failure_code`, so a blocked provider is not scored as an empty web. The default local search cap is 120 calls per provider per minute, so a 55-query pass is not cut off at 30 with a silent empty list.
+- **Search rate cap:** the default local search cap is 120 calls per provider per minute, so a longer run of queries is not cut off at 30 with a silent empty list.
 - **Search 403 cooldown:** HTTP `403` from a search arm pauses that arm for 20 seconds (`OCCAM_SEARCH_403_COOLDOWN_S`). Consecutive calls to the same arm keep a 300 ms gap (`OCCAM_SEARCH_PROVIDER_GAP_MS`). A hard block is not retried with a rewritten query.
 - **Crawl parallelism:** links-mode `occam_crawl` transcodes discovered pages in parallel, up to 4 HTTP pages at once. Pagination crawl stays serial. `OCCAM_CRAWL_PARALLEL=0` restores one-at-a-time fetches.
 - **Search recall:** default fan-out is DuckDuckGo + Mojeek + Bing. Bing `ck/a` wrappers unwrap to the destination URL already present in the result HTML. When a SERP misses the query terms, Occam retries that arm once with a multi-word proper name, a hyphenated term, or the distinctive query tokens. Question verbs are dropped from that retry, and a long leading token can yield to a shorter subject so the retry is not stripped to one dictionary word. A hit whose title names a five-letter subject such as mutex is kept even when the snippet omits the surrounding modifiers. `bravehtml` stays an opt-in HTML arm: Brave currently challenges this host's HTTP client and browser, and Occam does not solve that captcha or switch clients to get around it. Brave `/go/v1/` cloaks are not followed; the destination is taken from the cite line already in the SERP HTML. Mojeek and Startpage challenge pages return `search_http_202` instead of an empty parse miss. The Brave JSON API remains `OCCAM_SEARCH_PROVIDER=brave` and still needs a key.
@@ -146,7 +150,7 @@ Versions before 1.3.0 are in [CHANGELOG.archive.md](CHANGELOG.archive.md). Git h
 
 - **Stack Exchange question adapter:** `/questions/{id}` permalinks on Stack Overflow (and
   sibling SE sites) fetch via the public API (`backend=stackexchange_question`) when HTML is
-  Cloudflare-walled — closes the WRB Tier-2 SO gap without a CAPTCHA unlocker.
+  Cloudflare-walled, without a CAPTCHA unlocker.
 - **`OCCAM_EVIDENCE_MCP=1`:** registers `occam_verify` + canary tools (opt-in, like watch/crawl).
 - **ADR-0019 Accepted:** `occam_crawl` promoted into core catalog + default `reader` (soft cap 32/call). `OCCAM_CRAWL_MCP` is redundant for enable/disable.
 - **`OCCAM_CONNECT_ONLY`:** non-interactive opt-in to connect one (or comma-list) Tier-A host when

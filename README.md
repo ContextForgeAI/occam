@@ -75,7 +75,7 @@ occam read https://example.com --max-tokens 1500
 - `ok:false` means the page text is unknown. Read `failure.code` and do not fill the page in from memory.
 - Occam does not solve CAPTCHAs. A challenge comes back as `captcha_or_challenge`.
 - `thin_extract` is a failed extract, not proof that the page was short.
-- Receipts stay off until you turn evidence on. A dated latency comparison is in [Quality and performance](docs/quality.md).
+- Receipts stay off until you turn evidence on. Dated measurements of budgeted reads are in [Quality and performance](docs/quality.md).
 
 When a site has a local recipe, the read uses it. Those recipes are [playbooks](docs/playbooks.md). Saving one needs the `full` profile.
 
